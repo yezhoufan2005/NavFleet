@@ -55,7 +55,7 @@
     "lint-staged": "^17.6.1",
     "prettier": "^3.10.1",
     "typescript": "^5.9.3",
-    "typescript-eslint": "^8.73.0"
+    "typescript-eslint": "^8.74.0"
   },
   "lint-staged": {
     "*.{ts,mts,js,mjs,vue,json,md,yml,yaml,css}": "prettier --write"
