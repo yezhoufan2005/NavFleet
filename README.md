@@ -219,9 +219,9 @@ docker compose --env-file deploy/.env -f deploy/docker-compose.yml up -d --build
 scripts/dev.sh
 ```
 
-同时起后端（:3000）与 **v3 控制台**（:7070）—— 也就是 compose 实际部署的那一套。若检测到
+同时起后端（:3000）与控制台（:7070）。若检测到
 `127.0.0.1:1883` 上有 broker，会自动运行演示发布器，走的是真实链路，只有数据是演示数据。`--no-mock`
-关掉它，`--mock` 强制打开。`--legacy` 起已冻结的 v1.0.0 那套（:5173），只在验证回滚时需要。
+关掉它，`--mock` 强制打开。
 要验收**报表 / 会话 / 审计**页（这些靠 Mongo 聚合与落库，默认内存态 dev 后端没有），加 `--demo`：它
 额外起一个一次性 Mongo 容器并注入演示账号/角色/组与多日报表历史，前后端仍是热更新。
 
@@ -310,12 +310,11 @@ NavFleet/
 │  │  ├─ laneletOsm.ts   # Lanelet2 .osm 解析为 overlay
 │  │  └─ metrics.ts      # prom-client 注册表
 │  └─ test/              # Vitest + supertest
-├─ frontend-next/        # v3 控制台（navfleet-console）—— **默认部署的这一套**
+├─ frontend-next/        # 控制台（navfleet-console）
 │  ├─ src/               # 20 条产品路由、web history、Tailwind v4 双主题、Reka UI、ECharts（懒加载）
 │  └─ test/              # Vitest + jsdom + @vue/test-utils
-├─ frontend/             # v1.0.0 控制台 —— **已冻结**，保留作一行命令的回滚，不再是交付产物
 ├─ packages/shared/      # @navfleet/shared —— 领域类型单一来源
-├─ packages/fleet-core/  # @navfleet/fleet-core —— 两个前端共用的归一化 / 派生 / REST 访问逻辑
+├─ packages/fleet-core/  # @navfleet/fleet-core —— 控制台的归一化 / 派生 / REST 访问逻辑
 ├─ e2e/                  # Playwright + axe-core（另含独立的 screenshots.config.ts）
 ├─ config-runtime/       # 运行期配置与地图资源（热加载，不进镜像）
 ├─ deploy/               # compose 编排、nginx、mosquitto、prometheus、grafana、文档、脚本
@@ -423,13 +422,13 @@ MongoDB 承担恢复与查询，不在实时推送路径上。主要集合：
 profile **之前**插值整个文件 —— profiled 服务上一个必填的 `${VAR:?}` 会让所有没启用该 profile 的部署
 `up` 失败。
 
-| 叠加                                 | 作用                                                                      |
-| ------------------------------------ | ------------------------------------------------------------------------- |
-| `docker-compose.yml`                 | 基础：nginx / web / backend / mongo / mosquitto，三网段隔离               |
-| `docker-compose.tls.yml`             | TLS 终止、HSTS、HTTP 308 跳转、`COOKIE_SECURE` 强制 true                  |
-| `docker-compose.monitoring.yml`      | Prometheus + Alertmanager + Grafana，预置数据源、18 个面板、18 条告警规则 |
-| `docker-compose.backup.yml`          | 定时 mongodump，含恢复演练脚本                                            |
-| `docker-compose.legacy-frontend.yml` | 回滚：`web` 换回 v1.0.0 控制台（默认是 `frontend-next` 那套）             |
+| 叠加                            | 作用                                                                      |
+| ------------------------------- | ------------------------------------------------------------------------- |
+| `docker-compose.yml`            | 基础：nginx / web / backend / mongo / mosquitto，三网段隔离               |
+| `docker-compose.tls.yml`        | TLS 终止、HSTS、HTTP 308 跳转、`COOKIE_SECURE` 强制 true                  |
+| `docker-compose.monitoring.yml` | Prometheus + Alertmanager + Grafana，预置数据源、18 个面板、18 条告警规则 |
+| `docker-compose.backup.yml`     | 定时 mongodump，含恢复演练脚本                                            |
+| `docker-compose.rollback.yml`   | 回滚：`web` 改用已发布的控制台镜像                                        |
 
 ```bash
 # 基础 + TLS + 监控
@@ -489,15 +488,14 @@ npm run check:deploy       # 部署接线：nginx 上游 / 叠加文件 / 镜像
 只有第三个能回答这类问题：`/docs` 有没有真被边缘路由、`/metrics` 在边缘是不是 SPA 兜底、broker 凭据
 对不对、Mongo 落库到查询是否通。
 
-| 门禁     | 数量    | 说明                                                                                                    |
-| -------- | ------- | ------------------------------------------------------------------------------------------------------- |
-| 后端测试 | **612** | Vitest + supertest：路由、鉴权、校验、迁移、错误中间件、WS、配置注册表、Mongo 语句形状                  |
-| 前端测试 | **701** | Vitest + jsdom：store、实时链路、视图交互、composable（`navfleet-console`；fleet-core 另 168）          |
-| E2E      | **87**  | Playwright：登录、总览、地图、消息、历史回放、报表、大屏、404 + axe-core 无障碍审计（新旧两套前端各跑） |
-| 覆盖率   | ratchet | 前后端各有阈值，只许上调，不许为了让红变绿而下调                                                        |
+| 门禁     | 数量    | 说明                                                                                           |
+| -------- | ------- | ---------------------------------------------------------------------------------------------- |
+| 后端测试 | **612** | Vitest + supertest：路由、鉴权、校验、迁移、错误中间件、WS、配置注册表、Mongo 语句形状         |
+| 前端测试 | **701** | Vitest + jsdom：store、实时链路、视图交互、composable（`navfleet-console`；fleet-core 另 168） |
+| E2E      | **87**  | Playwright：登录、总览、地图、消息、历史回放、报表、大屏、404 + axe-core 无障碍审计（控制台）  |
+| 覆盖率   | ratchet | 前后端各有阈值，只许上调，不许为了让红变绿而下调                                               |
 
-CI 在 Node 22 / 24 上跑 **9 个 job**（deploy 接线、backend+shared×2、冻结前端×2、console×2、e2e、
-GitGuardian）。提交前 husky + lint-staged 会对暂存文件跑 prettier；完整门禁仍在 CI。约定式提交 +
+CI 在 Node 22 / 24 上跑部署接线、backend + shared、console 与 E2E 分片。提交前 husky + lint-staged 会对暂存文件跑 prettier；完整门禁仍在 CI。约定式提交 +
 release-please 自动出 CHANGELOG 与 GHCR 镜像。贡献流程见 [CONTRIBUTING.md](CONTRIBUTING.md)。
 
 ## 版本与发版
@@ -542,9 +540,6 @@ release-please 自动出 CHANGELOG 与 GHCR 镜像。贡献流程见 [CONTRIBUTI
 
 - **不做控制下发、不做多租户** —— 范围约束，不是待办。
 - **不做水平扩展**：状态在单进程内存里，与「内网单实例」的定位一致。
-- **`frontend/`（v1.0.0）已冻结**：代码全留、不再改动，回滚只需一行 `dockerfile:`。它有 12 个 `.vue`
-  仍是普通 `<script setup>`（未加 `lang="ts"`）——这**不再是待办**；部署的 `frontend-next/` 全部 SFC
-  都带 `lang="ts"`。
 - **MQTT 摄入队列有界**：broker 灌得足够快时丢最旧的可丢帧（仅遥测），深度与丢弃数上 `/metrics`。
 - **`prom-client` 上游已 deprecated**，待替换（上游采用度不足，暂缓）。
 - **axe 的 `incomplete` 桶未断言**：半透明与渐变表面会落入该桶而不产生违规，这类对比度问题仍需人工审阅。

@@ -1,14 +1,5 @@
 /**
- * The accessibility gate, shared by both consoles' audits.
- *
- * It lived twice — once in `specs/accessibility.spec.ts` and once in
- * `specs/console-accessibility.spec.ts` — as ~65 identical lines. A duplicated
- * *gate* is worse than duplicated test code: the day someone adds an impact level
- * to `BLOCKING_IMPACTS` or a tag to `TAGS`, only one console gets the stricter
- * audit, and nothing in either file says the other exists. The two specs still
- * differ in everything that is genuinely different (hash routing versus web
- * history, which routes exist, which viewports matter); what they share is the
- * definition of "accessible", and that belongs in one place.
+ * The accessibility gate: one definition of "accessible" for every audit spec.
  *
  * Only `serious` and `critical` findings fail a run. The lighter buckets are still
  * printed, but not asserted on: `moderate` colour-contrast results shift with

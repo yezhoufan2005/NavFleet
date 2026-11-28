@@ -2,7 +2,7 @@
 # ╔══════════════════════════════════════════════════════════════════════════╗
 # ║ scripts/dev.sh —— 开发脚本（热更新）                                        ║
 # ╠══════════════════════════════════════════════════════════════════════════╣
-# ║ 起后端 (tsx, :3000) + v3 控制台 (vite, :7070)，两端都热更新，用于日常改前端 ║
+# ║ 起后端 (tsx, :3000) + 控制台 (vite, :7070)，两端都热更新，用于日常改前端    ║
 # ║ /联调。三个脚本的分工见文件末尾 usage()。                                   ║
 # ║                                                                            ║
 # ║ 常用：                                                                     ║
@@ -11,7 +11,6 @@
 # ║                             首次补 7 天历史、之后只补空档——验收报表/回放用这个 ║
 # ║   scripts/dev.sh --mock     强制跑演示车队（需本机 1883 broker）             ║
 # ║   scripts/dev.sh --no-mock  只起前后端，不发布演示数据                        ║
-# ║   scripts/dev.sh --legacy   起 v1.0.0 旧控制台 (:5173) 而非 v3，仅回滚验证用  ║
 # ║   scripts/dev.sh -h         打印用法                                        ║
 # ║   前后端崩溃（报 npm error 退出）会自动重启，不必手动重跑 dev.sh            ║
 # ║   Ctrl+C 停止前后端（--demo 的 Mongo 容器保留，命令见收尾横幅）             ║
@@ -26,10 +25,8 @@ ADMIN_PASS="admin123"
 DEV_MONGO_CONTAINER="navfleet-dev-mongo"
 DEV_MONGO_URI=""
 
-# 默认起的是 compose 实际部署的那一套（v3 控制台）。此前这里是旧前端 —— 切换之后
-# 再默认起它，等于让每个照文档跑 dev 的人开发在一个已经退役的界面上。
 FRONTEND_WORKSPACE="frontend-next"
-FRONTEND_LABEL="v3 控制台"
+FRONTEND_LABEL="控制台"
 FRONTEND_URL="http://127.0.0.1:7070"
 
 usage() { sed -n '/^# ╔/,/^# ╚/p' "$0" | sed 's/^# \{0,1\}//'; }
@@ -41,11 +38,6 @@ while [[ $# -gt 0 ]]; do
     --mock) MOCK_MODE="force"; shift ;;
     --no-mock) MOCK_MODE="off"; shift ;;
     --demo) DEMO_MODE=1; shift ;;
-    --legacy)
-      FRONTEND_WORKSPACE="frontend"
-      FRONTEND_LABEL="v1.0.0 旧控制台（已冻结，仅回滚用）"
-      FRONTEND_URL="http://127.0.0.1:5173"
-      shift ;;
     -h|--help) usage; exit 0 ;;
     *) echo "未知参数: $1（-h 看用法）"; exit 1 ;;
   esac

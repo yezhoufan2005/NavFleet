@@ -39,20 +39,8 @@ services:
           memory: 128M
     restart: unless-stopped
 
-  # The served SPA. Named for the role rather than for either implementation, so
-  # that switching which console is deployed is one `dockerfile:` line and not a
-  # rename that ripples through nginx, depends_on, docs and container names.
-  #
-  # This is the v3 console (`frontend-next`). The v1.0.0 frontend
-  # is still in the repo and one command away:
-  #
-  #   docker compose --env-file deploy/.env -f deploy/docker-compose.yml \
-  #     -f deploy/docker-compose.legacy-frontend.yml up -d --build web
-  #
-  # The two images are not interchangeable in one respect: this one uses web
-  # history and therefore carries its own nginx conf for the index.html
-  # fallback, while the v1.0.0 one uses hash routing and needs none. Both listen
-  # on 8080 as uid 101, so the edge sees the same upstream either way.
+  # The served SPA: the console (`frontend-next`), listening on 8080 as uid 101. It
+  # carries its own nginx conf for the web-history index.html fallback.
   web:
     build:
       context: ..

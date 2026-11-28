@@ -7,8 +7,7 @@
 默认 Docker Compose 会启动完整闭环：
 
 - `nginx`：统一 Web 入口。
-- `web`：前端静态页面，由 `frontend-next/`（v3 控制台）构建。服务名取的是**角色**而不是
-  某一版实现，所以换用哪一套控制台只是一行 `dockerfile:`，见 [9.6 前端切换与回滚](#96-前端切换与回滚)。
+- `web`：控制台静态页面，由 `frontend-next/` 构建；回滚到已发布版本见 [9.6 控制台回滚](#96-控制台回滚)。
 - `backend`：后端 API、WebSocket、MQTT 客户端和配置热加载。
 - `mongo`：历史遥测、最新快照、告警存储。
 - `mosquitto`：MQTT Broker。
@@ -27,9 +26,8 @@ MQTT: mqtt://127.0.0.1:1883   # 仅宿主机本机可达，且需要凭据
 ```text
 /opt/navfleet/
 ├─ backend/
-├─ frontend/              # v1.0.0 控制台，回滚用
-├─ frontend-next/         # v3 控制台，默认部署的这一套
-├─ packages/              # shared / fleet-core，两个前端和后端都要用
+├─ frontend-next/         # 控制台
+├─ packages/              # shared / fleet-core
 ├─ config-runtime/
 │  ├─ fleet.json
 │  ├─ vehicles.json
@@ -115,7 +113,7 @@ docker info --format '{{.KernelVersion}}'
 至少需要包含：
 
 - `backend/`
-- `frontend/`（回滚用）与 `frontend-next/`（默认部署）
+- `frontend-next/`
 - `packages/`、根 `package.json` 与 `package-lock.json`
 - `config-runtime/`
 - `deploy/`
@@ -439,9 +437,6 @@ docker compose --env-file deploy/.env -f deploy/docker-compose.yml up -d --build
 - `/health` 代理到后端存活探针。
 - `/openapi.json` 代理到后端 OpenAPI 文档（后端侧已要求登录会话）。
 - `/docs` 交互式 API 文档（Swagger UI，同源自带资源、无 CDN；同样要求登录会话）。
-  这一条**以前只写在文档里、`locations.conf` 中并没有对应 location** —— 且切到 v3 之后
-  这个缺失不再像缺失：web history 兜底会让 `/docs` 返回 **200 + 控制台的 index.html**，
-  访问者看到的是控制台的「页面不存在」，而不是一个说得出问题的错误。现在真的路由了。
 - `/ws` 代理到后端 WebSocket。
 - `/scene-maps/` 代理到后端静态资源。
 
@@ -460,9 +455,8 @@ docker compose --env-file deploy/.env -f deploy/docker-compose.yml up -d --build
 > 自欺欺人 —— 所有客户端本来就都是内网地址。抓取方应在 compose 网络内直接访问
 > `backend:3000/metrics`。
 >
-> **口径更正（v3 控制台切换后）**：`http://主机:8080/metrics` 现在返回的是 **200 + SPA 的
-> index.html**，不再是 404 —— v3 用 web history，任何未知路径都由 `try_files` 兜给
-> index.html。抓取端看到的是「解析失败」而不是干净的 404，排查时容易看错方向。判断
+> `http://主机:8080/metrics` 返回的是 **200 + SPA 的 index.html**，不是 404——控制台用 web history，
+> 任何未知路径都由 `try_files` 兜给 index.html。抓取端看到的是「解析失败」而不是干净的 404，排查时容易看错方向。判断
 > 是否指错的办法是看响应体：是 HTML 就说明请求根本没到后端。
 
 ### 9.1 网络分段
@@ -704,10 +698,6 @@ cosign verify \
 
 Dockerfile 改动会触发 `image-smoke.yml` 在 PR 上做一次 **arm64 build-only（不推送）**，把跨架构构建的失败挡在发版之前。
 
-**`navfleet-frontend` 不再发布，停在 1.0.x。** 它装的是 v1.0.0 那套控制台，而 1.1.0 起
-部署的是 v3；继续用同一个名字推 1.1.0 会让 registry 里的标签说谎 —— 名字承诺的是这一版
-的界面，内容是上一版的。回滚不依赖 registry：回滚 overlay 从源码本地构建（见 9.6）。
-
 **发布前需要在仓库 Settings → Secrets and variables → Actions 配好两个 secret**：
 
 | Secret                       | 作用                                       |
@@ -730,31 +720,28 @@ gh workflow run publish-images.yml -f tag=v1.0.0
 > 触发其他 workflow，所以 v0.2.0 / v0.3.0 / v1.0.0 三个版本都没有自动产出镜像。现在改为
 > 由 release job 直接 `workflow_call` 调用，不再依赖那条永远不会触发的链路。
 
-### 9.6 前端切换与回滚
+### 9.6 控制台回滚
 
-`web` 服务的名字取的是**角色**（被服务的那套 SPA），不是某一版实现。默认构建
-`frontend-next/Dockerfile`，也就是 v3 控制台。回滚到 v1.0.0 那套是加一个 overlay：
+`web` 服务默认从源码构建控制台（`frontend-next/Dockerfile`）。新版本的控制台有问题、需要退回上一版时，
+改用一个已发布的签名镜像，不重新构建：
 
 ```bash
+cosign verify \
+  --certificate-identity-regexp '^https://github.com/<owner>/NavFleet/\.github/workflows/publish-images\.yml@.*' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  ghcr.io/<owner>/navfleet-console:<x.y.z>
+
+ROLLBACK_WEB_IMAGE=ghcr.io/<owner>/navfleet-console:<x.y.z> \
 docker compose --env-file deploy/.env -f deploy/docker-compose.yml \
-  -f deploy/docker-compose.legacy-frontend.yml up -d --build web
+  -f deploy/docker-compose.rollback.yml up -d web
 ```
 
-切回去把 `-f deploy/docker-compose.legacy-frontend.yml` 去掉再跑一遍即可。overlay 只覆盖
-`dockerfile` 一行，构建上下文、高德 ARG、网络、健康检查、资源上限全部从基础文件继承，
-**服务名不变**，所以 nginx 与 `depends_on` 都不用动 —— 这也是它必须共用一个服务名的原因：
-overlay 只能新增、不能删掉 `depends_on` 里的条目，另起一个服务会把两套镜像一起拉起来。
+`ROLLBACK_WEB_IMAGE` 也可以写进 `deploy/.env`。叠加文件 `docker-compose.rollback.yml` 只替换 `web` 的镜像，
+服务名、网络、健康检查与资源上限都继承基础文件，nginx 与 `depends_on` 不用改。回到当前源码：去掉这个叠加文件，
+执行 `up -d --build web`。
 
-回滚后有两件事会变，都是旧控制台本来的性质，不是故障：
-
-- **URL 回到 hash 路由**（`/#/`），从 v3 复制出去的深链接解析不了。边缘对未知路径的兜底
-  也随之消失：`/devices/agv-a01` 这类路径在 v3 下是 200，回滚后是 404。
-- **两套共用的四个 localStorage 键会带过去**（`navfleet:theme`、`:map-mode`、
-  `:acked-alerts`、`:ros-scene-views`）—— 同一个 origin、同一个操作员、同一套选择，这是
-  刻意的。v3 独有的那几个（侧栏、设备页版式、四个告警声音键）只是不被读，切回去还在。
-
-两个方向都在本机实测过：切到 v3 时 `/` 出 Reka UI 的 chunk、深链接 200；回滚后 `/` 出旧
-产物、深链接 404；两个方向的四个安全响应头都各只出现一次。
+只回滚控制台、不回滚后端时，旧控制台面对的是新后端：接口只增不改的版本之间可以这样做；跨越了接口变更的版本，
+后端也要回到同一版本（同样用已发布的 `navfleet-backend:<x.y.z>` 镜像）。
 
 ## 10. MQTT 部署策略
 

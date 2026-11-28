@@ -1,0 +1,16 @@
+# Runs a previously published console image instead of building the current source.
+#
+#   ROLLBACK_WEB_IMAGE=ghcr.io/<owner>/navfleet-console:<x.y.z> \
+#   docker compose --env-file deploy/.env -f deploy/docker-compose.yml \
+#     -f deploy/docker-compose.rollback.yml up -d web
+#
+# Only the image changes: the service name, network, healthcheck and limits come from the
+# base file, so nginx and `depends_on` need no edit. Drop the overlay and run `up -d --build web`
+# to return to the current source. Verify the image's signature first (deployment.md).
+services:
+  web:
+    image: ${ROLLBACK_WEB_IMAGE:?set ROLLBACK_WEB_IMAGE to the console image to roll back to}
+    pull_policy: always
+    # Without the reset, a plain `up` would build the current source and tag it with the
+    # rollback image's name.
+    build: !reset null

@@ -46,13 +46,6 @@ jobs:
         include:
           - name: backend
             dockerfile: backend/Dockerfile
-          # The console, not `frontend/Dockerfile`: since the switch to it
-          # this is the image compose deploys. Publishing the retiring one as
-          # `navfleet-frontend:1.1.0` (and `:latest`) would put a lie in the
-          # registry — the tag would claim to be that release's UI and contain
-          # the previous one. `navfleet-frontend` therefore stops at 1.0.x,
-          # which is exactly what it holds. The rollback overlay builds the old
-          # image locally from source and never pulls it.
           - name: console
             dockerfile: frontend-next/Dockerfile
     steps:

@@ -6,7 +6,7 @@ import globals from "globals";
 /**
  * Root ESLint config — the end-to-end suite only.
  *
- * `backend/` and `frontend/` own their own flat configs and are linted from
+ * Every workspace owns its own flat config and are linted from
  * inside their workspace (`npm run lint -w …`), so they are ignored here: the
  * e2e specs are the one source tree that lives outside a workspace. They run in
  * node (Playwright's runner) and lean on Playwright's own types, hence node
@@ -19,7 +19,7 @@ export default tseslint.config(
     ignores: [
       "node_modules/**",
       "backend/**",
-      "frontend/**",
+      "frontend-next/**",
       "packages/**",
       "playwright-report/**",
       "test-results/**",
