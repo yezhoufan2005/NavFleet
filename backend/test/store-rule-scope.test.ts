@@ -149,3 +149,39 @@ describe("a vehicle's first frame is visible to the alert.created listeners", ()
     expect(seen).toEqual([{ tags: [], formationIds: ["line-a"] }]);
   });
 });
+
+describe("an API rules write takes effect at once", () => {
+  it("re-evaluates rule alerts and pushes a snapshot without waiting for the file watcher", async () => {
+    let rules: AlertRulesConfig = lowBatteryScopedTo({ tags: ["dry"] });
+    const registry = {
+      async load(): Promise<void> {},
+      getFleetConfig: (): FleetConfig => ({ ...FLEET_CONFIG }),
+      getAlertRules: () => rules,
+      applyDeviceConfig: (snapshot: DeviceSnapshot): DeviceSnapshot => ({
+        ...snapshot,
+        tags: [...(MEMBERSHIP[snapshot.deviceId]?.tags ?? snapshot.tags)],
+        formationIds: [...(MEMBERSHIP[snapshot.deviceId]?.formationIds ?? snapshot.formationIds)],
+      }),
+      hasDeviceConfig: (deviceId: string): boolean => deviceId in MEMBERSHIP,
+      listScenes: () => [],
+      buildFormationSnapshots: () => [],
+      writeAlertRules: vi.fn((next: AlertRulesConfig) => {
+        rules = next;
+        return Promise.resolve(next);
+      }),
+    };
+    const store = new DashboardStore(
+      new QuietPersistence() as unknown as Persistence,
+      registry as unknown as ConfigRegistry,
+    );
+    await store.applyPayload(frame("agv-cold", 12), "mqtt");
+    expect(alertIds(store, "agv-cold")).not.toContain("agv-cold-low-soc");
+
+    const events: string[] = [];
+    store.on("event", (event: { type: string }) => events.push(event.type));
+    await store.writeAlertRules(lowBatteryScopedTo({ tags: ["cold"] }));
+
+    expect(alertIds(store, "agv-cold")).toContain("agv-cold-low-soc");
+    expect(events).toContain("fleet.snapshot");
+  });
+});

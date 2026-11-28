@@ -60,7 +60,13 @@ const enabledUser = (): UserRecord => ({
 });
 
 const startBridge = async (
-  options: { authEnabled?: boolean; lookupUser?: UserLookup; isSessionActive?: SessionCheck } = {},
+  options: {
+    authEnabled?: boolean;
+    lookupUser?: UserLookup;
+    isSessionActive?: SessionCheck;
+    corsOrigins?: string[];
+    nodeEnv?: string;
+  } = {},
 ): Promise<Harness> => {
   const store: StoreStub = Object.assign(new EventEmitter(), { snapshot: () => sampleSnapshot() });
   const server = http.createServer();
@@ -70,6 +76,8 @@ const startBridge = async (
     store as unknown as DashboardStore,
     {
       authEnabled: options.authEnabled ?? true,
+      corsOrigins: options.corsOrigins ?? [],
+      nodeEnv: options.nodeEnv ?? "production",
     } as unknown as AppConfig,
     options.lookupUser ?? (() => Promise.resolve(enabledUser())),
     options.isSessionActive,
@@ -194,6 +202,39 @@ describe("WebSocket upgrade", () => {
     await opened(authedConnect(harness));
 
     expect(harness.bridge.clientCount()).toBe(1);
+  });
+
+  it("accepts the console's own origin, and refuses a page on another origin with 403", async () => {
+    const harness = await startBridge();
+    const cookie = `${ACCESS_COOKIE}=${token()}`;
+    await opened(
+      connect(harness, "", {
+        headers: { Cookie: cookie },
+        origin: `http://127.0.0.1:${harness.port}`,
+      }),
+    );
+    const error = await failed(
+      connect(harness, "", { headers: { Cookie: cookie }, origin: "http://127.0.0.1:3001" }),
+    );
+    expect(error.message).toContain("403");
+    expect(harness.bridge.clientCount()).toBe(1);
+  });
+
+  it("accepts an origin listed in CORS_ORIGINS, and loopback origins outside production", async () => {
+    const cookie = `${ACCESS_COOKIE}=${token()}`;
+    const listed = await startBridge({ corsOrigins: ["https://console.example"] });
+    await opened(
+      connect(listed, "", { headers: { Cookie: cookie }, origin: "https://console.example" }),
+    );
+    const dev = await startBridge({ nodeEnv: "development" });
+    await opened(
+      connect(dev, "", { headers: { Cookie: cookie }, origin: "http://localhost:7070" }),
+    );
+    const prod = await startBridge();
+    const error = await failed(
+      connect(prod, "", { headers: { Cookie: cookie }, origin: "http://localhost:7070" }),
+    );
+    expect(error.message).toContain("403");
   });
 
   it("rejects the upgrade with 401 when the account is disabled", async () => {

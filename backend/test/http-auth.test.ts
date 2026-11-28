@@ -358,5 +358,25 @@ describe("POST /api/auth/change-password", () => {
     const cookies = response.headers["set-cookie"] as unknown as string[];
     expect(cookies.some((cookie) => cookie.startsWith("access_token="))).toBe(true);
     expect(cookies.some((cookie) => cookie.startsWith("refresh_token="))).toBe(true);
+    // An ordinary account keeps the ordinary session horizon.
+    expect(context.authService.createSession).toHaveBeenCalledWith(expect.any(Object), undefined);
+  });
+
+  it("keeps a kiosk account on the kiosk session horizon after it changes its password", async () => {
+    const context = createTestApp();
+    context.authService.changePassword.mockResolvedValue({
+      ...adminUser(),
+      role: "viewer",
+      kiosk: true,
+      tokenVersion: 1,
+    });
+
+    const response = await request(context.app)
+      .post("/api/auth/change-password")
+      .set("Cookie", sessionCookie())
+      .send({ oldPassword: "admin123", newPassword: "newpass1" });
+
+    expect(response.status).toBe(204);
+    expect(context.authService.createSession).toHaveBeenCalledWith(expect.any(Object), true);
   });
 });

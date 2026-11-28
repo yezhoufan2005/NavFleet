@@ -994,6 +994,18 @@ export class DashboardStore extends EventEmitter {
     return this.ingestingDevices?.get(deviceId) ?? this.devices.get(deviceId) ?? null;
   }
 
+  /**
+   * Run a config write, then make the fleet follow it: device names, formations and rule alerts are
+   * derived from config, so the store reloads and every client gets a fresh snapshot. Without this
+   * an API write only took effect when the file watcher happened to notice it.
+   */
+  private async applyConfigWrite<T>(write: () => Promise<T>): Promise<T> {
+    const result = await write();
+    await this.reloadConfig();
+    this.broadcast({ type: "fleet.snapshot", payload: this.snapshot() });
+    return result;
+  }
+
   getScenes(): SceneMapDefinition[] {
     return this.configRegistry.listScenes();
   }
@@ -1009,12 +1021,12 @@ export class DashboardStore extends EventEmitter {
   // ── Scene-map upload & management: write scenes.json + upload backdrops ──
   /** Validate + persist `scenes.json` (full array), reload, and return the configured scenes. */
   writeScenes(raw: unknown, expectedVersion?: string): Promise<SceneMapDefinition[]> {
-    return this.configRegistry.writeScenes(raw, expectedVersion);
+    return this.applyConfigWrite(() => this.configRegistry.writeScenes(raw, expectedVersion));
   }
 
   /** Validate + store an uploaded backdrop for a scene, reload, and return its /scene-maps/ URL. */
   writeSceneAsset(sceneId: string, kind: SceneAssetKind, buffer: Buffer): Promise<string> {
-    return this.configRegistry.writeSceneAsset(sceneId, kind, buffer);
+    return this.applyConfigWrite(() => this.configRegistry.writeSceneAsset(sceneId, kind, buffer));
   }
 
   /** The report-code dictionary in effect (built-in ⊕ deployment codebook). */
@@ -1034,7 +1046,9 @@ export class DashboardStore extends EventEmitter {
 
   /** Validate + persist a deployment codebook, reload, and return the merged table. */
   importCodebook(rawEntries: unknown, expectedVersion?: string): Promise<ReportCodeEntry[]> {
-    return this.configRegistry.importCodebook(rawEntries, expectedVersion);
+    return this.applyConfigWrite(() =>
+      this.configRegistry.importCodebook(rawEntries, expectedVersion),
+    );
   }
 
   // ── Device-onboarding wizard config: read + write vehicles/formations ──
@@ -1045,7 +1059,7 @@ export class DashboardStore extends EventEmitter {
 
   /** Validate + persist `vehicles.json`, reload, and return the configured vehicles. */
   writeVehicles(raw: unknown, expectedVersion?: string): Promise<DeviceConfig[]> {
-    return this.configRegistry.writeVehicles(raw, expectedVersion);
+    return this.applyConfigWrite(() => this.configRegistry.writeVehicles(raw, expectedVersion));
   }
 
   /** All configured formations (`formations.json` entries). */
@@ -1055,7 +1069,7 @@ export class DashboardStore extends EventEmitter {
 
   /** Validate (incl. device references) + persist `formations.json`, reload, return them. */
   writeFormations(raw: unknown, expectedVersion?: string): Promise<FormationConfig[]> {
-    return this.configRegistry.writeFormations(raw, expectedVersion);
+    return this.applyConfigWrite(() => this.configRegistry.writeFormations(raw, expectedVersion));
   }
 
   // ── Outbound-notification config (1.6.1): read + write notify.json ──
@@ -1066,7 +1080,7 @@ export class DashboardStore extends EventEmitter {
 
   /** Validate + persist `notify.json`, reload, and return the new config. */
   writeNotifyConfig(raw: unknown, expectedVersion?: string): Promise<NotifyConfig> {
-    return this.configRegistry.writeNotifyConfig(raw, expectedVersion);
+    return this.applyConfigWrite(() => this.configRegistry.writeNotifyConfig(raw, expectedVersion));
   }
 
   // ── Alert-rule config (1.6.1): read + write rules.json ──
@@ -1077,7 +1091,7 @@ export class DashboardStore extends EventEmitter {
 
   /** Validate + persist `rules.json`, reload, and return the new config. */
   writeAlertRules(raw: unknown, expectedVersion?: string): Promise<AlertRulesConfig> {
-    return this.configRegistry.writeAlertRules(raw, expectedVersion);
+    return this.applyConfigWrite(() => this.configRegistry.writeAlertRules(raw, expectedVersion));
   }
 
   // ── Scheduled-report config (1.6.1): read + write reports.json ──
@@ -1088,7 +1102,9 @@ export class DashboardStore extends EventEmitter {
 
   /** Validate + persist `reports.json`, reload, and return the new config. */
   writeReportsConfig(raw: unknown, expectedVersion?: string): Promise<ReportsConfig> {
-    return this.configRegistry.writeReportsConfig(raw, expectedVersion);
+    return this.applyConfigWrite(() =>
+      this.configRegistry.writeReportsConfig(raw, expectedVersion),
+    );
   }
 
   async getHistory(

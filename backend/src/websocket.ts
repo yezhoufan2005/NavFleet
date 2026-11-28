@@ -126,6 +126,31 @@ export const createWebSocketBridge = (
     socket.destroy();
   };
 
+  /**
+   * Whether a browser on `Origin` may open the stream. The session cookie is SameSite=Lax, which a
+   * page on another port of the same host (another tool on the server, say) still carries, so the
+   * cookie alone does not prove the page is the console. Allowed: the console's own origin (the
+   * Origin's host is the Host this request was sent to), an origin listed in CORS_ORIGINS, and,
+   * outside production, any loopback origin, which is how the dev server and the e2e suite proxy.
+   * A request with no Origin is not a browser page and has to bring a valid token anyway.
+   */
+  const originAllowed = (request: http.IncomingMessage): boolean => {
+    const origin = request.headers.origin;
+    if (!origin) return true;
+    if (config.corsOrigins.includes(origin)) return true;
+    let parsed: URL;
+    try {
+      parsed = new URL(origin);
+    } catch {
+      return false;
+    }
+    if (parsed.host === request.headers.host) return true;
+    return (
+      config.nodeEnv !== "production" &&
+      ["localhost", "127.0.0.1", "[::1]"].includes(parsed.hostname)
+    );
+  };
+
   server.on("upgrade", (request, socket, head) => {
     // The handshake socket is raw and pre-`ws`, so nothing else would be
     // listening if the peer vanished between the request and our reply below.
@@ -136,6 +161,16 @@ export const createWebSocketBridge = (
 
     const url = new URL(request.url || "", "http://localhost");
     if (url.pathname !== "/ws") {
+      socket.destroy();
+      return;
+    }
+
+    if (!originAllowed(request)) {
+      log.warn(
+        { origin: request.headers.origin },
+        "WebSocket upgrade from a foreign origin refused",
+      );
+      socket.write("HTTP/1.1 403 Forbidden\r\n\r\n");
       socket.destroy();
       return;
     }
@@ -303,6 +338,8 @@ export const createWebSocketBridge = (
           // Ignore client close errors during shutdown.
         }
       });
+      // Stops the heartbeat and re-validation timers (the server's "close" handler above).
+      wsServer.close();
     },
   };
 };

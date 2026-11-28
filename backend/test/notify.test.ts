@@ -478,6 +478,75 @@ describe("NotifyService.dispatch", () => {
       vi.useRealTimers();
     }
   });
+  it("pauses escalation while a critical is claimed and restarts it when the claim is released", async () => {
+    vi.useFakeTimers();
+    try {
+      const fetchImpl = vi.fn(() => Promise.resolve(respond(200))) as unknown as typeof fetch;
+      const primary = {
+        ...channel,
+        severities: ["critical"] as Severity[],
+        escalation: { afterSeconds: 300, channelId: "backup" },
+      };
+      const backup = { ...channel, id: "backup", severities: [] as Severity[] };
+      const { service, records } = makeService({
+        config: { channels: [primary, backup] },
+        fetchImpl,
+      });
+
+      await service.dispatch({
+        source: "mqtt",
+        deviceId: "agv-1",
+        alert: alertOf({ id: "a-crit", severity: "critical" }),
+      });
+      await vi.advanceTimersByTimeAsync(200_000);
+      service.onAlertAttended("agv-1:a-crit");
+      await vi.advanceTimersByTimeAsync(600_000);
+      expect(records).toHaveLength(1); // claimed: no escalation however long it waits
+
+      service.onAlertReopened("agv-1:a-crit");
+      await vi.advanceTimersByTimeAsync(299_000);
+      expect(records).toHaveLength(1); // the full delay again, counted from the release
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(records).toHaveLength(2);
+      expect(records[1]).toMatchObject({ channelId: "backup", status: "sent" });
+
+      // Fired once; reopening again does not send it a second time.
+      service.onAlertReopened("agv-1:a-crit");
+      await vi.advanceTimersByTimeAsync(600_000);
+      expect(records).toHaveLength(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("does not restart escalation for a message that has cleared", async () => {
+    vi.useFakeTimers();
+    try {
+      const fetchImpl = vi.fn(() => Promise.resolve(respond(200))) as unknown as typeof fetch;
+      const primary = {
+        ...channel,
+        severities: ["critical"] as Severity[],
+        escalation: { afterSeconds: 300, channelId: "backup" },
+      };
+      const backup = { ...channel, id: "backup", severities: [] as Severity[] };
+      const { service, records } = makeService({
+        config: { channels: [primary, backup] },
+        fetchImpl,
+      });
+      await service.dispatch({
+        source: "mqtt",
+        deviceId: "agv-1",
+        alert: alertOf({ id: "a-crit", severity: "critical" }),
+      });
+      service.onAlertAttended("agv-1:a-crit");
+      service.onAlertResolved("agv-1:a-crit");
+      service.onAlertReopened("agv-1:a-crit");
+      await vi.advanceTimersByTimeAsync(600_000);
+      expect(records).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe("NotifyService read APIs", () => {
