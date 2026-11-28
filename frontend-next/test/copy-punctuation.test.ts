@@ -24,10 +24,7 @@ import { join, relative, resolve } from "node:path";
  * quote acceptance reports verbatim — is documentation, and holding it to a UI convention
  * would be a rule about the wrong thing.
  */
-const TREES = [
-  resolve(__dirname, "../src"),
-  resolve(__dirname, "../../packages/fleet-core/src"),
-];
+const TREES = [resolve(__dirname, "../src"), resolve(__dirname, "../../packages/fleet-core/src")];
 
 const sourceFiles = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {

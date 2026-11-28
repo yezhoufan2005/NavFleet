@@ -34,12 +34,8 @@ describe("empty report shapes", () => {
 describe("formatBucketStart", () => {
   it("writes a bucket start as the deployment's local time", () => {
     // A UTC+8 day bucket starts at 16:00Z the day before; read raw, a spreadsheet dates it a day early.
-    expect(formatBucketStart("2026-10-29T16:00:00.000Z", "Asia/Shanghai")).toBe(
-      "2026-10-30 00:00",
-    );
-    expect(formatBucketStart("2026-10-29T16:00:00.000Z", "UTC")).toBe(
-      "2026-10-29 16:00",
-    );
+    expect(formatBucketStart("2026-10-29T16:00:00.000Z", "Asia/Shanghai")).toBe("2026-10-30 00:00");
+    expect(formatBucketStart("2026-10-29T16:00:00.000Z", "UTC")).toBe("2026-10-29 16:00");
     expect(formatBucketStart("not a date", "UTC")).toBe("not a date");
   });
 });
@@ -108,9 +104,7 @@ describe("buildBatteryCsv", () => {
       "Asia/Shanghai",
     );
     const [header, row] = csv.split("\n");
-    expect(header).toBe(
-      "设备ID,设备名称,时间桶（Asia/Shanghai）,电量均值,电量最低,电量最高",
-    );
+    expect(header).toBe("设备ID,设备名称,时间桶（Asia/Shanghai）,电量均值,电量最低,电量最高");
     // No online-rate columns; the null mean is a blank cell, not 0.
     expect(row).toBe("agv-1,agv-1,2026-10-30 00:00,,12,88");
   });

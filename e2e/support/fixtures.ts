@@ -48,10 +48,7 @@ export const test = base.extend<{
         // Chromium also logs a bare "Failed to load resource: …" for every
         // non-2xx response, with no URL in the text. Those are reported by the
         // response listener below instead, where the allowlist can match a URL.
-        if (
-          message.type() === "error" &&
-          !message.text().startsWith("Failed to load resource")
-        ) {
+        if (message.type() === "error" && !message.text().startsWith("Failed to load resource")) {
           issues.push(`console.error: ${message.text()}`);
         }
       });
@@ -76,11 +73,7 @@ export const test = base.extend<{
           return;
         }
         const url = response.url();
-        if (
-          allowed.some(
-            (entry) => entry.status === status && entry.url.test(url),
-          )
-        ) {
+        if (allowed.some((entry) => entry.status === status && entry.url.test(url))) {
           return;
         }
         issues.push(`HTTP ${status}: ${url}`);

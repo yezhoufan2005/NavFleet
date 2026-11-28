@@ -2,11 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { createPinia, setActivePinia } from "pinia";
-import {
-  createMemoryHistory,
-  createRouter,
-  createWebHistory,
-} from "vue-router";
+import { createMemoryHistory, createRouter, createWebHistory } from "vue-router";
 import type { Router } from "vue-router";
 import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import { fleetApi } from "@navfleet/fleet-core";
@@ -123,9 +119,7 @@ describe("the counts", () => {
     expect(tiles[0]?.text()).toContain("无告警级");
     // A healthy fleet tones none of the supporting tiles.
     for (const tile of tiles) {
-      expect(["warning", "critical"]).not.toContain(
-        tile.attributes("data-tone"),
-      );
+      expect(["warning", "critical"]).not.toContain(tile.attributes("data-tone"));
     }
   });
 
@@ -149,10 +143,7 @@ describe("the counts", () => {
     // 提示-only used to fall through to the amber `warning` branch, so the card's chrome
     // disagreed with its own composition bar (already blue). Now the tone follows the
     // worst severity present: no 告警, no 预警 → notice.
-    store.ingestPayload(
-      snapshot([device({ info_code: code(1501, "巡检轮次已完成") })]),
-      "api",
-    );
+    store.ingestPayload(snapshot([device({ info_code: code(1501, "巡检轮次已完成") })]), "api");
     const wrapper = await mountPage();
     const alertsTile = wrapper.findAll("article")[0];
     expect(alertsTile?.attributes("data-tone")).toBe("notice");
@@ -219,14 +210,9 @@ describe("where a tile's tone lives", () => {
      * row's 60% and the dark amber card came out olive — the same "the hue does not read"
      * failure this change exists to remove, reintroduced in the other theme.
      */
-    const source = readFileSync(
-      resolve(__dirname, "../src/views/OverviewView.vue"),
-      "utf8",
-    );
+    const source = readFileSync(resolve(__dirname, "../src/views/OverviewView.vue"), "utf8");
     expect(source).toMatch(/\.stat-tile\s*\{\s*--tile-wash:\s*2\d%/);
-    expect(source).toMatch(
-      /:root\[data-theme="dark"\]\s\.stat-tile\s*\{\s*--tile-wash:\s*0%/,
-    );
+    expect(source).toMatch(/:root\[data-theme="dark"\]\s\.stat-tile\s*\{\s*--tile-wash:\s*0%/);
     expect(source).toMatch(/prefers-color-scheme:\s*dark/);
   });
 });
@@ -252,9 +238,7 @@ describe("who needs attention", () => {
     );
     const wrapper = await mountPage();
 
-    const rows = wrapper
-      .find("section[aria-labelledby='attention-heading']")
-      .findAll("li");
+    const rows = wrapper.find("section[aria-labelledby='attention-heading']").findAll("li");
     expect(rows).toHaveLength(3);
     // critical, then warning, then offline — the fleet-core severity order.
     expect(rows[0]?.text()).toContain("告警车");
@@ -279,9 +263,7 @@ describe("who needs attention", () => {
       "api",
     );
     const wrapper = await mountPage();
-    const row = wrapper
-      .find("section[aria-labelledby='attention-heading']")
-      .find("li");
+    const row = wrapper.find("section[aria-labelledby='attention-heading']").find("li");
     expect(row.text()).toContain("充电中");
     expect(row.text()).toContain("37%");
   });
@@ -304,9 +286,7 @@ describe("who needs attention", () => {
     );
     const wrapper = await mountPage();
 
-    const list = wrapper.find(
-      "section[aria-labelledby='attention-heading'] ul",
-    );
+    const list = wrapper.find("section[aria-labelledby='attention-heading'] ul");
     expect(list.findAll("li")).toHaveLength(6);
     expect(list.classes()).toContain("overflow-y-auto");
 
@@ -315,19 +295,13 @@ describe("who needs attention", () => {
     // beside it and the list scrolls within it. No fixed max-height, no `min-height` row pin.
     expect(list.classes()).toContain("absolute");
     expect(list.element.parentElement?.className).toContain("flex-1");
-    const source = readFileSync(
-      resolve(__dirname, "../src/views/OverviewView.vue"),
-      "utf8",
-    );
+    const source = readFileSync(resolve(__dirname, "../src/views/OverviewView.vue"), "utf8");
     expect(source).not.toMatch(/\.attention-list > li \{\s*min-height/);
     expect(source).not.toMatch(/\.attention-list \{[^}]*max-height/);
   });
 
   it("shows the reported code rather than a bare severity", async () => {
-    store.ingestPayload(
-      snapshot([device({ error_code: code(5102, "路径规划超时") })]),
-      "api",
-    );
+    store.ingestPayload(snapshot([device({ error_code: code(5102, "路径规划超时") })]), "api");
     const wrapper = await mountPage();
     expect(wrapper.text()).toContain("路径规划超时");
   });
@@ -374,9 +348,7 @@ describe("who needs attention", () => {
   it("says an offline vehicle's state may be stale instead of showing its last code", async () => {
     // Reporting a stale error as current would claim knowledge we do not have.
     store.ingestPayload(
-      snapshot([
-        device({ online: false, error_code: code(5102, "路径规划超时") }),
-      ]),
+      snapshot([device({ online: false, error_code: code(5102, "路径规划超时") })]),
       "api",
     );
     const wrapper = await mountPage();
@@ -386,10 +358,7 @@ describe("who needs attention", () => {
   });
 
   it("says so in one line when the whole fleet is healthy", async () => {
-    store.ingestPayload(
-      snapshot([device(), device({ deviceId: "agv-02" })]),
-      "api",
-    );
+    store.ingestPayload(snapshot([device(), device({ deviceId: "agv-02" })]), "api");
     const wrapper = await mountPage();
 
     expect(wrapper.text()).toContain("全部 2 台设备状态正常");
@@ -435,9 +404,7 @@ describe("who needs attention", () => {
       expect(tile.text()).not.toContain("无告警级");
     }
     // The 车队状态 card must not claim a count before the snapshot either — it shows 共 — 台.
-    expect(
-      wrapper.get("[aria-labelledby='status-heading']").text(),
-    ).not.toContain("共 0 台");
+    expect(wrapper.get("[aria-labelledby='status-heading']").text()).not.toContain("共 0 台");
     // Both the value and the note are stood in for, three tiles × two.
     expect(wrapper.findAll("article .skeleton")).toHaveLength(6);
   });
@@ -475,11 +442,9 @@ describe("who needs attention", () => {
     const wrapper = await mountPage();
 
     // No cap: every one of the nine abnormal vehicles is a row (the panel scrolls).
-    expect(
-      wrapper
-        .find("section[aria-labelledby='attention-heading']")
-        .findAll("li"),
-    ).toHaveLength(9);
+    expect(wrapper.find("section[aria-labelledby='attention-heading']").findAll("li")).toHaveLength(
+      9,
+    );
     // 查看全部设备 still leads to the whole fleet, including the healthy ones this omits.
     expect(wrapper.find("a[href='/devices']").exists()).toBe(true);
   });
@@ -490,10 +455,7 @@ describe("freshness", () => {
     // A skewed browser clock is how a freshness line ends up reading "-8 秒前", so the
     // relative age is measured on the browser's own clock and the server's timestamp
     // is shown as an absolute time instead of being subtracted from it.
-    store.ingestPayload(
-      snapshot([device()], { updatedAt: "2026-08-30T02:00:00.000Z" }),
-      "api",
-    );
+    store.ingestPayload(snapshot([device()], { updatedAt: "2026-08-30T02:00:00.000Z" }), "api");
     const wrapper = await mountPage();
 
     expect(wrapper.find("[role='status']").text()).toMatch(/\d+ 秒前/);
@@ -576,9 +538,7 @@ describe("formations", () => {
     const wrapper = await mountPage();
 
     expect(wrapper.findAll("#formations-heading ~ ul li")).toHaveLength(7);
-    expect(wrapper.find("#formations-heading ~ ul").classes()).toContain(
-      "overflow-y-auto",
-    );
+    expect(wrapper.find("#formations-heading ~ ul").classes()).toContain("overflow-y-auto");
   });
 
   it("sizes the panel to three rows rather than to a round number of pixels", () => {
@@ -590,14 +550,9 @@ describe("formations", () => {
      * different number of formations per deployment. Pinning the row is what makes "three"
      * true, and it is why the rule and the `min-height` have to agree on one variable.
      */
-    const source = readFileSync(
-      resolve(__dirname, "../src/views/OverviewView.vue"),
-      "utf8",
-    );
+    const source = readFileSync(resolve(__dirname, "../src/views/OverviewView.vue"), "utf8");
     expect(source).toMatch(/max-height:\s*calc\(3 \* var\(--formation-row\)/);
-    expect(source).toMatch(
-      /\.formation-list > li \{\s*min-height:\s*var\(--formation-row\)/,
-    );
+    expect(source).toMatch(/\.formation-list > li \{\s*min-height:\s*var\(--formation-row\)/);
     // Not `not.toContain("max-h-52")`: the comment above the list names the class it
     // replaced, and an assertion that cannot tell a utility from prose about it would fail
     // on the explanation rather than on the code.
@@ -645,9 +600,7 @@ describe("formations", () => {
       "api",
     );
     const wrapper = await mountPage();
-    const tile = wrapper
-      .findAll("article")
-      .find((item) => item.text().includes("编队"));
+    const tile = wrapper.findAll("article").find((item) => item.text().includes("编队"));
 
     // The note now carries the 满员在线 ratio (feeds the tile's mini bar) rather than a
     // navigation hint, but the point of this test stands: the tile is an <article>, not a

@@ -48,8 +48,7 @@ const emit = defineEmits<{ logout: [] }>();
 
 const route = useRoute();
 const router = useRouter();
-const { mode, drawerOpen, isDrawer, labelled, toggle, closeDrawer } =
-  useSidebar();
+const { mode, drawerOpen, isDrawer, labelled, toggle, closeDrawer } = useSidebar();
 
 const mainRegion = useTemplateRef<HTMLElement>("mainRegion");
 
@@ -92,12 +91,7 @@ onBeforeUnmount(stopNavigationFocus);
       跳到主内容
     </a>
 
-    <AppTopBar
-      :user="user"
-      :sidebar-mode="mode"
-      @toggle-nav="toggle"
-      @logout="emit('logout')"
-    />
+    <AppTopBar :user="user" :sidebar-mode="mode" @toggle-nav="toggle" @logout="emit('logout')" />
 
     <!-- `relative` anchors the page progress line to this row's top edge, i.e. flush under the
          top bar's bottom border; it is absolute, so the row's content never moves for it. -->
@@ -121,9 +115,7 @@ onBeforeUnmount(stopNavigationFocus);
           >
             <VisuallyHidden>
               <DialogTitle>导航</DialogTitle>
-              <DialogDescription>
-                选择要打开的分区，按 Esc 关闭
-              </DialogDescription>
+              <DialogDescription> 选择要打开的分区，按 Esc 关闭 </DialogDescription>
             </VisuallyHidden>
             <div class="flex justify-end border-b border-border p-2">
               <DialogClose

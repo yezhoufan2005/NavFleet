@@ -16,11 +16,7 @@ let calls: FetchCall[];
 /** The request target as a string. `String(input)` cannot do this: `Request` has no
  *  meaningful `toString`, so a `Request` argument would have recorded "[object Request]". */
 const urlOf = (input: RequestInfo | URL): string =>
-  typeof input === "string"
-    ? input
-    : input instanceof URL
-      ? input.href
-      : input.url;
+  typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
 
 const stubFetch = (status = 200, body: unknown = {}): void => {
   const fetchStub = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
@@ -124,9 +120,7 @@ describe("fleetApi", () => {
       status: "active",
     });
 
-    expect(calls[0]?.url).toBe(
-      "/api/v1/alerts?severity=critical&deviceId=agv-1&status=active",
-    );
+    expect(calls[0]?.url).toBe("/api/v1/alerts?severity=critical&deviceId=agv-1&status=active");
   });
 
   // ── Admin ──────────────────────────────────────────────────────
@@ -165,9 +159,7 @@ describe("fleetApi", () => {
     await expect(fleetApi.resetPassword("bob", PW)).resolves.toBeUndefined();
     await expect(fleetApi.deleteUser("bob")).resolves.toBeUndefined();
     await expect(fleetApi.forceLogout("bob")).resolves.toBeUndefined();
-    await expect(
-      fleetApi.revokeUserSession("bob", "sid-1"),
-    ).resolves.toBeUndefined();
+    await expect(fleetApi.revokeUserSession("bob", "sid-1")).resolves.toBeUndefined();
   });
 
   it("lists and revokes a user's sessions, and queries the audit log", async () => {
@@ -236,25 +228,20 @@ describe("fleetApi", () => {
         version: 3,
       },
     });
-    const err = await fleetApi
-      .claimAlert("agv-01", "err-1", 0)
-      .catch((e: unknown) => e);
+    const err = await fleetApi.claimAlert("agv-01", "err-1", 0).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(ApiError);
     const apiError = err as ApiError;
     expect(apiError.status).toBe(409);
     expect(apiError.message).toBe("already_claimed");
-    expect(
-      (apiError.data as { current?: { claimedBy?: string } }).current
-        ?.claimedBy,
-    ).toBe("zhaoyun");
+    expect((apiError.data as { current?: { claimedBy?: string } }).current?.claimedBy).toBe(
+      "zhaoyun",
+    );
   });
 
   it("reads the outbound send log with filters and the effective channels", async () => {
     stubFetch(200, { items: [] });
     await fleetApi.getNotifyLog({ deviceId: "agv-1", status: "failed" });
-    expect(calls.at(-1)?.url).toBe(
-      "/api/v1/notify/log?deviceId=agv-1&status=failed",
-    );
+    expect(calls.at(-1)?.url).toBe("/api/v1/notify/log?deviceId=agv-1&status=failed");
 
     stubFetch(200, { channels: [] });
     await fleetApi.getNotifyConfig();
@@ -333,9 +320,7 @@ describe("fleetApi", () => {
   it("reads the server-side alert-stats report, forwarding the range", async () => {
     stubFetch(200, { total: 0, available: true });
     await fleetApi.getAlertStatsReport({ from: "2026-09-01T00:00:00Z" });
-    expect(calls.at(-1)?.url).toBe(
-      "/api/v1/reports/alerts?from=2026-09-01T00%3A00%3A00Z",
-    );
+    expect(calls.at(-1)?.url).toBe("/api/v1/reports/alerts?from=2026-09-01T00%3A00%3A00Z");
 
     stubFetch(200, { total: 0, available: false });
     await fleetApi.getAlertStatsReport();
@@ -377,9 +362,7 @@ describe("设备接入向导 config", () => {
 
   it("PUTs the whole array in a keyed body", async () => {
     stubFetch(200, { vehicles: [] });
-    await fleetApi.putVehicleConfig([
-      { deviceId: "agv-1", deviceName: "一号" },
-    ]);
+    await fleetApi.putVehicleConfig([{ deviceId: "agv-1", deviceName: "一号" }]);
     expect(calls.at(-1)?.url).toBe("/api/v1/vehicles");
     expect(calls.at(-1)?.init.method).toBe("PUT");
     expect(JSON.parse(calls.at(-1)?.init.body as string)).toEqual({
@@ -393,9 +376,7 @@ describe("设备接入向导 config", () => {
     expect(calls.at(-1)?.url).toBe("/api/v1/formation-config");
     expect(calls.at(-1)?.init.method).toBe("PUT");
     expect(JSON.parse(calls.at(-1)?.init.body as string)).toEqual({
-      formations: [
-        { formationId: "f", formationName: "F", deviceIds: ["agv-1"] },
-      ],
+      formations: [{ formationId: "f", formationName: "F", deviceIds: ["agv-1"] }],
     });
   });
 });
@@ -424,9 +405,7 @@ describe("场景地图管理", () => {
   it("uploads a backdrop as a raw PUT body and returns the URL", async () => {
     stubFetch(200, { url: "/scene-maps/yard/image.svg" });
     const file = new Blob(["<svg></svg>"], { type: "image/svg+xml" });
-    await expect(
-      fleetApi.uploadSceneAsset("yard", "image", file),
-    ).resolves.toEqual({
+    await expect(fleetApi.uploadSceneAsset("yard", "image", file)).resolves.toEqual({
       url: "/scene-maps/yard/image.svg",
     });
     expect(calls.at(-1)?.url).toBe("/api/v1/scenes/yard/asset/image");
@@ -524,11 +503,7 @@ describe("fleetApi — RBAC roles & groups (1.6.1)", () => {
 });
 
 describe("fleetApi — config versions (ETag / If-Match)", () => {
-  const stubWithEtag = (
-    etag: string | null,
-    status = 200,
-    body: unknown = {},
-  ): void => {
+  const stubWithEtag = (etag: string | null, status = 200, body: unknown = {}): void => {
     const fetchStub = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       calls.push({ url: urlOf(input), init: init ?? {} });
       return Promise.resolve({
@@ -548,30 +523,22 @@ describe("fleetApi — config versions (ETag / If-Match)", () => {
     await fleetApi.getAlertRules();
     await fleetApi.putAlertRules({} as never);
     const put = calls.at(-1)!;
-    expect((put.init.headers as Record<string, string>)["If-Match"]).toBe(
-      '"v-rules-1"',
-    );
+    expect((put.init.headers as Record<string, string>)["If-Match"]).toBe('"v-rules-1"');
 
     // Another file's save carries no version it never read.
     await fleetApi.putReportsConfig({ schedules: [] });
-    expect(
-      (calls.at(-1)!.init.headers as Record<string, string>)["If-Match"],
-    ).toBeUndefined();
+    expect((calls.at(-1)!.init.headers as Record<string, string>)["If-Match"]).toBeUndefined();
   });
 
   it("pairs the raw notify read with the notify write, but not the redacted view", async () => {
     stubWithEtag('"v-notify"', 200, { config: { channels: [] }, channels: [] });
     await fleetApi.getNotifyConfig();
     await fleetApi.putNotifyConfig({ channels: [] });
-    expect(
-      (calls.at(-1)!.init.headers as Record<string, string>)["If-Match"],
-    ).toBeUndefined();
+    expect((calls.at(-1)!.init.headers as Record<string, string>)["If-Match"]).toBeUndefined();
 
     await fleetApi.getNotifyConfigRaw();
     await fleetApi.putNotifyConfig({ channels: [] });
-    expect(
-      (calls.at(-1)!.init.headers as Record<string, string>)["If-Match"],
-    ).toBe('"v-notify"');
+    expect((calls.at(-1)!.init.headers as Record<string, string>)["If-Match"]).toBe('"v-notify"');
   });
 
   it("surfaces a conflict as config_conflict", async () => {
@@ -590,16 +557,11 @@ describe("fleetApi — field-level errors", () => {
   it("carries a validation 400's issues on the ApiError", async () => {
     stubFetch(400, {
       error: "invalid_request",
-      issues: [
-        { path: "username", message: "用户名只能包含字母、数字和 . _ -" },
-        { bogus: 1 },
-      ],
+      issues: [{ path: "username", message: "用户名只能包含字母、数字和 . _ -" }, { bogus: 1 }],
     });
     await expect(fleetApi.getUsers()).rejects.toMatchObject({
       message: "invalid_request",
-      issues: [
-        { path: "username", message: "用户名只能包含字母、数字和 . _ -" },
-      ],
+      issues: [{ path: "username", message: "用户名只能包含字母、数字和 . _ -" }],
     });
   });
 });

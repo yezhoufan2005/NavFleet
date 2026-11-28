@@ -164,8 +164,7 @@ export const buildTimeSeriesOption = ({
   // End labels and a right-side legend both claim the right margin, so they are mutually
   // exclusive: with the legend on the right, identity comes from it, not from end labels.
   // A right value axis also owns that margin, and there identity comes from the (top) legend.
-  const directLabels =
-    series.length <= DIRECT_LABEL_LIMIT && !legendRight && !hasRightAxis;
+  const directLabels = series.length <= DIRECT_LABEL_LIMIT && !legendRight && !hasRightAxis;
   // The unit that belongs to a series, by the axis it reads — for the tooltip and nothing
   // else. Left is the chart unit; right is the second axis's own unit.
   const unitFor = (entry: TimeSeries): string =>
@@ -245,11 +244,8 @@ export const buildTimeSeriesOption = ({
               }[];
               const head = items[0]?.axisValueLabel ?? "";
               const rows = items.map((item) => {
-                const raw = Array.isArray(item.value)
-                  ? item.value[1]
-                  : item.value;
-                const shown =
-                  typeof raw === "number" ? raw.toFixed(2) : String(raw ?? "");
+                const raw = Array.isArray(item.value) ? item.value[1] : item.value;
+                const shown = typeof raw === "number" ? raw.toFixed(2) : String(raw ?? "");
                 const entry = series[item.seriesIndex];
                 const u = entry ? unitFor(entry) : "";
                 return `${item.marker}${item.seriesName}: ${shown}${u}`;
@@ -259,9 +255,7 @@ export const buildTimeSeriesOption = ({
           }
         : {
             valueFormatter: (value) =>
-              typeof value === "number"
-                ? `${value.toFixed(2)}${unit ?? ""}`
-                : String(value),
+              typeof value === "number" ? `${value.toFixed(2)}${unit ?? ""}` : String(value),
           }),
     },
     xAxis: {

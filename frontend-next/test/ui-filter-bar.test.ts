@@ -23,9 +23,7 @@ describe("UiFilterBar", () => {
     const wrapper = mount(UiFilterBar, {
       props: { ariaLabel: "发送记录筛选" },
     });
-    expect(wrapper.find("section").attributes("aria-label")).toBe(
-      "发送记录筛选",
-    );
+    expect(wrapper.find("section").attributes("aria-label")).toBe("发送记录筛选");
   });
 });
 

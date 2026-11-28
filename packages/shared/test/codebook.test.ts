@@ -54,20 +54,14 @@ describe("parseCodebook", () => {
   });
 
   it("rejects a duplicate code", () => {
-    expect(() => parseCodebook([entry(), entry()])).toThrow(
-      /duplicate code: 2301/,
-    );
+    expect(() => parseCodebook([entry(), entry()])).toThrow(/duplicate code: 2301/);
   });
 
   it.each([
     ["code", entry({ code: 0 }), /code must be a positive integer/],
     ["code", entry({ code: 1.5 }), /code must be a positive integer/],
     ["channel", { ...entry(), channel: "alarm" }, /channel must be/],
-    [
-      "subsystem",
-      { ...entry(), subsystem: "wheels" },
-      /subsystem is not a known/,
-    ],
+    ["subsystem", { ...entry(), subsystem: "wheels" }, /subsystem is not a known/],
     ["impact", { ...entry(), impact: "meh" }, /impact is not a known/],
     ["label", entry({ label: "  " }), /label must be a non-empty string/],
     ["hint", entry({ hint: "" }), /hint must be a non-empty string/],
@@ -111,17 +105,13 @@ describe("mergeCodebook", () => {
   });
 
   it("returns the base unchanged when there are no overrides", () => {
-    expect(mergeCodebook(DEFAULT_REPORT_CODES, [])).toHaveLength(
-      DEFAULT_REPORT_CODES.length,
-    );
+    expect(mergeCodebook(DEFAULT_REPORT_CODES, [])).toHaveLength(DEFAULT_REPORT_CODES.length);
   });
 });
 
 describe("describeCodeWith / describeDeviceCodesWith against a codebook", () => {
   it("describes a code using the given codebook, not the built-in one", () => {
-    const index = buildCodebookIndex([
-      entry({ code: 2301, label: "本厂电量低" }),
-    ]);
+    const index = buildCodebookIndex([entry({ code: 2301, label: "本厂电量低" })]);
     expect(describeCodeWith(index, state(2301))?.label).toBe("本厂电量低");
   });
 

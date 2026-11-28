@@ -4,25 +4,14 @@ import { createMemoryHistory, createRouter } from "vue-router";
 import type { Router } from "vue-router";
 import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import { fleetApi, ApiError } from "@navfleet/fleet-core";
-import {
-  capabilitiesForRole,
-  type UserRole,
-  type AlertDispositionPayload,
-} from "@navfleet/shared";
+import { capabilitiesForRole, type UserRole, type AlertDispositionPayload } from "@navfleet/shared";
 import AlertsView from "@/views/AlertsView.vue";
 import UiMultiSelect from "@/components/ui/UiMultiSelect.vue";
 import NotificationHost from "@/components/NotificationHost.vue";
 import { useFleetStore } from "@/stores/fleet";
 import { useAuth, __resetAuth } from "@/composables/useAuth";
-import {
-  ALERT_ACK_STORAGE_KEY,
-  useAlertAck,
-  __resetAlertAck,
-} from "@/composables/useAlertAck";
-import {
-  useNotifications,
-  __resetNotifications,
-} from "@/composables/useNotifications";
+import { ALERT_ACK_STORAGE_KEY, useAlertAck, __resetAlertAck } from "@/composables/useAlertAck";
+import { useNotifications, __resetNotifications } from "@/composables/useNotifications";
 
 /**
  * The alert centre. Most of these cover the task-flow audit's list — the things that were
@@ -56,9 +45,7 @@ let ackSpy: ReturnType<typeof vi.spyOn>;
 let claimSpy: ReturnType<typeof vi.spyOn>;
 
 /** A disposition payload for the action mocks; override per state. */
-const payload = (
-  over: Partial<AlertDispositionPayload> = {},
-): AlertDispositionPayload => ({
+const payload = (over: Partial<AlertDispositionPayload> = {}): AlertDispositionPayload => ({
   deviceId: "agv-01",
   alertId: "err-1",
   version: 1,
@@ -129,10 +116,8 @@ const multiByLabel = (wrapper: AlertsWrapper, label: string) =>
   wrapper
     .findAllComponents(UiMultiSelect)
     .find((component) => component.props("ariaLabel") === label)!;
-const deviceSelect = (wrapper: AlertsWrapper) =>
-  multiByLabel(wrapper, "设备筛选");
-const severitySelect = (wrapper: AlertsWrapper) =>
-  multiByLabel(wrapper, "严重度筛选");
+const deviceSelect = (wrapper: AlertsWrapper) => multiByLabel(wrapper, "设备筛选");
+const severitySelect = (wrapper: AlertsWrapper) => multiByLabel(wrapper, "严重度筛选");
 
 /** A fleet whose alerts span all three severities and two vehicles. */
 const seedMixed = () =>
@@ -177,9 +162,7 @@ beforeEach(() => {
   // Disposition writes succeed by default; tests that need a failure/conflict re-mock.
   ackSpy = vi.spyOn(fleetApi, "ignoreAlert").mockResolvedValue(dispoPayload());
   vi.spyOn(fleetApi, "unignoreAlert").mockResolvedValue(unhandledPayload());
-  claimSpy = vi
-    .spyOn(fleetApi, "claimAlert")
-    .mockResolvedValue(investigatingPayload());
+  claimSpy = vi.spyOn(fleetApi, "claimAlert").mockResolvedValue(investigatingPayload());
   vi.spyOn(fleetApi, "releaseAlert").mockResolvedValue(unhandledPayload());
   store = useFleetStore();
   signIn();
@@ -207,9 +190,7 @@ describe("the list", () => {
 
     seedMixed();
     const filtered = await mountAlerts("?q=不存在的关键词");
-    expect(filtered.find("[role='status']").text()).toContain(
-      "没有符合当前筛选条件",
-    );
+    expect(filtered.find("[role='status']").text()).toContain("没有符合当前筛选条件");
   });
 
   it("links each row to the vehicle it came from", async () => {
@@ -272,10 +253,7 @@ describe("filters live in the URL", () => {
     seedMixed();
     const wrapper = await mountAlerts("?severity=critical,warning");
 
-    expect(severitySelect(wrapper).props("modelValue")).toEqual([
-      "critical",
-      "warning",
-    ]);
+    expect(severitySelect(wrapper).props("modelValue")).toEqual(["critical", "warning"]);
     // critical + warning rows survive; the notice one does not.
     expect(wrapper.findAll("li")).toHaveLength(2);
   });
@@ -434,9 +412,7 @@ describe("the controls the template wires up", () => {
     expect(wrapper.findAll("li")).toHaveLength(10);
     expect(wrapper.text()).toContain("第 2 / 3 页");
 
-    const previous = wrapper
-      .findAll("button")
-      .find((b) => b.text() === "上一页");
+    const previous = wrapper.findAll("button").find((b) => b.text() === "上一页");
     await previous?.trigger("click");
     await flushPromises();
     expect(router.currentRoute.value.query.page).toBeUndefined();
@@ -486,12 +462,7 @@ describe("handling (server-backed)", () => {
     await ignore.trigger("click");
     await flushPromises();
 
-    expect(ackSpy).toHaveBeenCalledWith(
-      ref.deviceId,
-      ref.id,
-      undefined,
-      undefined,
-    );
+    expect(ackSpy).toHaveBeenCalledWith(ref.deviceId, ref.id, undefined, undefined);
     // The row now reads 已忽略 and offers 取消忽略.
     const after = wrapper.findAll("li")[0]!;
     expect(after.text()).toContain("已忽略");
@@ -565,9 +536,7 @@ describe("handling (server-backed)", () => {
     await flushPromises();
 
     // Back to 待处理 (the optimistic ignore was rolled back) and a permission toast.
-    expect(wrapper.findAll("li")[0]!.attributes("data-disposition")).toBe(
-      "unhandled",
-    );
+    expect(wrapper.findAll("li")[0]!.attributes("data-disposition")).toBe("unhandled");
     expect(useNotifications().items.at(-1)?.message).toContain("权限");
   });
 
@@ -586,9 +555,7 @@ describe("handling (server-backed)", () => {
     });
     await flushPromises();
 
-    const row = wrapper
-      .findAll("li")
-      .find((li) => li.attributes("data-disposition") === "ignored");
+    const row = wrapper.findAll("li").find((li) => li.attributes("data-disposition") === "ignored");
     expect(row?.text()).toContain("已忽略 · someone-else");
   });
 
@@ -626,17 +593,13 @@ describe("handling (server-backed)", () => {
     seedMixed();
     const wrapper = await mountAlerts();
 
-    const bulk = wrapper
-      .findAll("button")
-      .find((button) => button.text().includes("忽略当前筛选"));
+    const bulk = wrapper.findAll("button").find((button) => button.text().includes("忽略当前筛选"));
     await bulk?.trigger("click");
     await flushPromises();
 
     // All three are now ignored (faded), still shown under 全部.
     expect(
-      wrapper
-        .findAll("li")
-        .every((li) => li.attributes("data-disposition") === "ignored"),
+      wrapper.findAll("li").every((li) => li.attributes("data-disposition") === "ignored"),
     ).toBe(true);
     const toast = useNotifications().items.at(-1);
     expect(toast?.message).toContain("已忽略 3 条");
@@ -645,18 +608,14 @@ describe("handling (server-backed)", () => {
     toast!.action!.handler();
     await flushPromises();
     expect(
-      wrapper
-        .findAll("li")
-        .every((li) => li.attributes("data-disposition") === "unhandled"),
+      wrapper.findAll("li").every((li) => li.attributes("data-disposition") === "unhandled"),
     ).toBe(true);
   });
 
   it("collapses a whole-batch ignore failure into a single error toast", async () => {
     // A bulk ignore fans out with `Promise.all`; if the backend is down, every ref fails.
     seedMixed();
-    const ignoreAlert = vi
-      .spyOn(fleetApi, "ignoreAlert")
-      .mockRejectedValue(new Error("HTTP 503"));
+    const ignoreAlert = vi.spyOn(fleetApi, "ignoreAlert").mockRejectedValue(new Error("HTTP 503"));
     const wrapper = await mountAlerts();
 
     await wrapper
@@ -666,9 +625,7 @@ describe("handling (server-backed)", () => {
     await flushPromises();
 
     expect(ignoreAlert.mock.calls.length).toBeGreaterThan(1);
-    const errors = useNotifications().items.filter(
-      (item) => item.type === "error",
-    );
+    const errors = useNotifications().items.filter((item) => item.type === "error");
     expect(errors).toHaveLength(1);
   });
 
@@ -680,9 +637,7 @@ describe("handling (server-backed)", () => {
 
     const rowButtons = wrapper.findAll("li")[0]!.findAll("button");
     expect(rowButtons).toHaveLength(0);
-    expect(
-      wrapper.findAll("button").some((b) => b.text().includes("忽略当前筛选")),
-    ).toBe(false);
+    expect(wrapper.findAll("button").some((b) => b.text().includes("忽略当前筛选"))).toBe(false);
   });
 });
 
@@ -717,9 +672,11 @@ describe("what a row says without being read", () => {
     seedMixed();
     const wrapper = await mountAlerts();
 
-    expect(
-      wrapper.findAll("li").map((row) => row.attributes("data-severity")),
-    ).toEqual(["critical", "warning", "notice"]);
+    expect(wrapper.findAll("li").map((row) => row.attributes("data-severity"))).toEqual([
+      "critical",
+      "warning",
+      "notice",
+    ]);
     for (const row of wrapper.findAll("li")) {
       expect(row.classes()).toContain("alert-row");
     }
@@ -731,9 +688,7 @@ describe("what a row says without being read", () => {
     const wrapper = await mountAlerts();
 
     expect(wrapper.text()).toContain("B07 巡检车");
-    expect(
-      wrapper.findAll("li").filter((row) => row.attributes("data-focused")),
-    ).toHaveLength(0);
+    expect(wrapper.findAll("li").filter((row) => row.attributes("data-focused"))).toHaveLength(0);
   });
 
   it("fades an ignored row instead of making it identical", async () => {
@@ -804,9 +759,7 @@ describe("acting on more than one row", () => {
   it("ignores the whole filtered set, not just the visible page", async () => {
     seedMixed();
     const wrapper = await mountAlerts();
-    const bulk = wrapper
-      .findAll("button")
-      .find((button) => button.text().includes("忽略当前筛选"));
+    const bulk = wrapper.findAll("button").find((button) => button.text().includes("忽略当前筛选"));
 
     expect(bulk?.text()).toContain("3");
   });
@@ -814,9 +767,7 @@ describe("acting on more than one row", () => {
   it("respects the filter it says it respects", async () => {
     seedMixed();
     const wrapper = await mountAlerts("?severity=critical");
-    const bulk = wrapper
-      .findAll("button")
-      .find((button) => button.text().includes("忽略当前筛选"));
+    const bulk = wrapper.findAll("button").find((button) => button.text().includes("忽略当前筛选"));
 
     expect(bulk?.text()).toContain("1");
   });
@@ -831,18 +782,14 @@ describe("acting on more than one row", () => {
     await flushPromises();
     __resetNotifications();
 
-    const clear = wrapper
-      .findAll("button")
-      .find((button) => button.text().includes("取消忽略"));
+    const clear = wrapper.findAll("button").find((button) => button.text().includes("取消忽略"));
     expect(clear?.text()).toContain("3");
 
     await clear!.trigger("click");
     await flushPromises();
 
     expect(
-      wrapper
-        .findAll("li")
-        .every((li) => li.attributes("data-disposition") === "unhandled"),
+      wrapper.findAll("li").every((li) => li.attributes("data-disposition") === "unhandled"),
     ).toBe(true);
     const toast = useNotifications().items.at(-1);
     expect(toast?.message).toContain("已取消忽略 3 条");
@@ -854,9 +801,7 @@ describe("acting on more than one row", () => {
     const wrapper = await mountAlerts();
 
     // Nothing present is ignored yet, so the 取消忽略 control does not appear.
-    expect(
-      wrapper.findAll("button").some((b) => b.text().includes("取消忽略")),
-    ).toBe(false);
+    expect(wrapper.findAll("button").some((b) => b.text().includes("取消忽略"))).toBe(false);
   });
 
   it("shows the 取消忽略 count once rows are ignored", async () => {
@@ -865,9 +810,7 @@ describe("acting on more than one row", () => {
     await wrapper.findAll("li")[0]!.findAll("button").at(-1)!.trigger("click");
     await flushPromises();
 
-    const clear = wrapper
-      .findAll("button")
-      .find((button) => button.text().includes("取消忽略"));
+    const clear = wrapper.findAll("button").find((button) => button.text().includes("取消忽略"));
     expect(clear?.text()).toContain("1");
   });
 });
@@ -886,9 +829,7 @@ describe("selecting rows to ignore (忽略选中)", () => {
     await selectBoxes(wrapper)[0]!.setValue(true);
     await flushPromises();
 
-    const confirm = wrapper
-      .findAll("button")
-      .find((button) => button.text().includes("忽略选中"));
+    const confirm = wrapper.findAll("button").find((button) => button.text().includes("忽略选中"));
     expect(confirm?.text()).toContain("1");
 
     await confirm!.trigger("click");
@@ -896,9 +837,7 @@ describe("selecting rows to ignore (忽略选中)", () => {
 
     // Exactly the ticked occurrence was written, and the button is gone (selection cleared).
     expect(ackSpy).toHaveBeenCalledWith(ref.deviceId, ref.id);
-    expect(
-      wrapper.findAll("button").some((b) => b.text().includes("忽略选中")),
-    ).toBe(false);
+    expect(wrapper.findAll("button").some((b) => b.text().includes("忽略选中"))).toBe(false);
   });
 
   it("shows no select checkbox to a viewer", async () => {
@@ -912,9 +851,7 @@ describe("selecting rows to ignore (忽略选中)", () => {
 
 describe("the 消息史 tab", () => {
   it("shows the history panel on the /alerts/history route and hides the live-only controls", async () => {
-    const spy = vi
-      .spyOn(fleetApi, "getAlerts")
-      .mockResolvedValue({ items: [] });
+    const spy = vi.spyOn(fleetApi, "getAlerts").mockResolvedValue({ items: [] });
     const wrapper = await mountAlerts();
 
     // Live tab: the live-only 处置 segmented filter is present.
@@ -925,9 +862,7 @@ describe("the 消息史 tab", () => {
     await router.push("/alerts/history");
     await flushPromises();
 
-    expect(spy).toHaveBeenCalledWith(
-      expect.objectContaining({ status: "cleared", limit: 10000 }),
-    );
+    expect(spy).toHaveBeenCalledWith(expect.objectContaining({ status: "cleared", limit: 10000 }));
     expect(wrapper.text()).toContain("暂无已清除");
     expect(wrapper.text()).not.toContain("处置");
 
@@ -946,18 +881,10 @@ describe("the 消息史 tab", () => {
 
     // All three vehicles stay offered despite 严重度=预警 (live would narrow to just agv-02).
     const devices = deviceSelect(wrapper).props("options");
-    expect(devices.map((option) => option.value).sort()).toEqual([
-      "agv-01",
-      "agv-02",
-      "agv-03",
-    ]);
+    expect(devices.map((option) => option.value).sort()).toEqual(["agv-01", "agv-02", "agv-03"]);
     // All three severities stay offered too.
     const severities = severitySelect(wrapper).props("options");
-    expect(severities.map((option) => option.value)).toEqual([
-      "critical",
-      "warning",
-      "notice",
-    ]);
+    expect(severities.map((option) => option.value)).toEqual(["critical", "warning", "notice"]);
   });
 
   it("在消息史默认把最近 10 天窗口回填到起止输入，而不是留空", async () => {
@@ -1000,10 +927,7 @@ describe("useAlertAck — the bulk ignore + legacy migration layer", () => {
   it("migrates still-active localStorage acks, then drops the key", async () => {
     seedMixed();
     const ref = criticalRef();
-    localStorage.setItem(
-      ALERT_ACK_STORAGE_KEY,
-      JSON.stringify([ref.id, "long-gone"]),
-    );
+    localStorage.setItem(ALERT_ACK_STORAGE_KEY, JSON.stringify([ref.id, "long-gone"]));
     // The migration only runs where the caller can actually confirm (apiReady + operator).
     store.state.realtime.apiReady = true;
     const ack = useAlertAck();

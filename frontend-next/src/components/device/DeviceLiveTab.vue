@@ -51,9 +51,7 @@ onMounted(() => {
   // built-in table backs `describeDevice`, so the card renders rather than flashing empty.
   void codebook.load();
 });
-const codes = computed(() =>
-  device.value ? codebook.describeDevice(device.value) : [],
-);
+const codes = computed(() => (device.value ? codebook.describeDevice(device.value) : []));
 
 /**
  * The top row's shape. Both cards with content: half each. One with content: it takes the row and
@@ -64,11 +62,7 @@ const codes = computed(() =>
 const hasCodes = computed(() => codes.value.length > 0);
 const hasTask = computed(() => Boolean(device.value?.task));
 const topColumns = computed(() =>
-  hasCodes.value === hasTask.value
-    ? "1fr 1fr"
-    : hasCodes.value
-      ? "1fr 3.25rem"
-      : "3.25rem 1fr",
+  hasCodes.value === hasTask.value ? "1fr 1fr" : hasCodes.value ? "1fr 3.25rem" : "3.25rem 1fr",
 );
 /** A placeholder beside an open card is a vertical strip; with both empty, both lie flat. */
 const foldVertical = computed(() => hasCodes.value !== hasTask.value);
@@ -87,8 +81,7 @@ interface Row {
  * `formatEnum`/`formatNumber` return "--" for absent data; normalise that here.
  */
 const MISSING = "缺失";
-const orMissing = (value: string): string =>
-  value === "--" || value === "" ? MISSING : value;
+const orMissing = (value: string): string => (value === "--" || value === "" ? MISSING : value);
 
 /** Pose, both fixes — the gap between them is the information; absent fixes read 缺失. */
 const poseRows = computed<Row[]>(() => {
@@ -151,9 +144,7 @@ const taskRows = computed<Row[]>(() => [
   {
     label: "平台任务",
     help: FIELD_HELP.device.platformTask,
-    value: orMissing(
-      formatEnum(device.value?.platformTaskStatus, taskStatusMap),
-    ),
+    value: orMissing(formatEnum(device.value?.platformTaskStatus, taskStatusMap)),
     title: describeEnum(device.value?.platformTaskStatus, taskStatusMap),
   },
 ]);
@@ -185,9 +176,7 @@ const gpsRows = computed<Row[]>(() => {
   return [
     {
       label: "经纬度",
-      value: present
-        ? `${formatNumber(gps?.lng, 6)}, ${formatNumber(gps?.lat, 6)}`
-        : MISSING,
+      value: present ? `${formatNumber(gps?.lng, 6)}, ${formatNumber(gps?.lat, 6)}` : MISSING,
     },
     {
       label: "航向",
@@ -203,9 +192,7 @@ const sceneRows = computed<Row[]>(() => {
   return [
     {
       label: "当前场景",
-      value: sceneId
-        ? (definition?.sceneName as string) || sceneId
-        : "未配置场景",
+      value: sceneId ? (definition?.sceneName as string) || sceneId : "未配置场景",
     },
     {
       label: "最后上报",

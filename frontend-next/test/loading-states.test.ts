@@ -3,10 +3,7 @@ import { mount } from "@vue/test-utils";
 import { nextTick } from "vue";
 import UiLoading from "@/components/ui/UiLoading.vue";
 import UiBusyRegion from "@/components/ui/UiBusyRegion.vue";
-import {
-  __resetPageProgress,
-  pageProgressActive,
-} from "@/composables/usePageProgress";
+import { __resetPageProgress, pageProgressActive } from "@/composables/usePageProgress";
 
 /**
  * The loading standard: a first load shows a skeleton in the content's shape, a re-query keeps

@@ -26,17 +26,11 @@ type UnknownRecord = Record<string, unknown>;
 const isRecord = (value: unknown): value is UnknownRecord =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 const text = (value: unknown): string =>
-  typeof value === "string"
-    ? value.trim()
-    : typeof value === "number"
-      ? String(value)
-      : "";
+  typeof value === "string" ? value.trim() : typeof value === "number" ? String(value) : "";
 const textOrNull = (value: unknown): string | null => text(value) || null;
 const positiveInt = (value: unknown): number | null => {
   const number = typeof value === "string" ? Number(value) : value;
-  return typeof number === "number" && Number.isInteger(number) && number > 0
-    ? number
-    : null;
+  return typeof number === "number" && Number.isInteger(number) && number > 0 ? number : null;
 };
 
 /**
@@ -68,22 +62,17 @@ export const parseDeviceTask = (
     step: step !== null && steps !== null ? Math.min(step, steps) : step,
     steps,
     stepName: text(task.step_name ?? task.stepName),
-    startedAt:
-      startedAt === undefined || startedAt === null ? null : toIso(startedAt),
+    startedAt: startedAt === undefined || startedAt === null ? null : toIso(startedAt),
   };
 };
 
 /** 「取货位 P03 → 卸货位 D07」；只有一端时只写那一端，两端都没有为空串。 */
 export const formatTaskRoute = (task: DeviceTask): string =>
-  task.from && task.to
-    ? `${task.from} → ${task.to}`
-    : (task.to ?? task.from ?? "");
+  task.from && task.to ? `${task.from} → ${task.to}` : (task.to ?? task.from ?? "");
 
 /** 「第 2 / 4 步 · 装货」；没有步数时只写步骤名。 */
 export const formatTaskStep = (task: DeviceTask): string => {
   const count =
-    task.step !== null && task.steps !== null
-      ? `第 ${task.step} / ${task.steps} 步`
-      : "";
+    task.step !== null && task.steps !== null ? `第 ${task.step} / ${task.steps} 步` : "";
   return [count, task.stepName].filter(Boolean).join(" · ");
 };

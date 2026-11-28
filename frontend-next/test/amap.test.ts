@@ -37,9 +37,7 @@ const settledWithin = async <T>(
       (value) => ({ ok: true as const, value }),
       (error: unknown) => ({ ok: false as const, error }),
     ),
-    new Promise<typeof TIMEOUT>((resolve) =>
-      setTimeout(() => resolve(TIMEOUT), ms),
-    ),
+    new Promise<typeof TIMEOUT>((resolve) => setTimeout(() => resolve(TIMEOUT), ms)),
   ]);
   if (outcome === TIMEOUT) {
     throw new Error("promise never settled — the loader is hanging");
@@ -121,9 +119,7 @@ describe("loading the script", () => {
     void amap.loadAmap();
     void amap.loadAmap();
 
-    expect(
-      document.querySelectorAll('script[data-amap-loader="true"]'),
-    ).toHaveLength(1);
+    expect(document.querySelectorAll('script[data-amap-loader="true"]')).toHaveLength(1);
   });
 
   it("rejects when the script loads but leaves no AMap object", async () => {
@@ -134,8 +130,7 @@ describe("loading the script", () => {
 
     const outcome = await settledWithin(pending);
     expect(outcome.ok).toBe(false);
-    if (!outcome.ok)
-      expect(messageOf(outcome.error)).toContain("AMap 对象不可用");
+    if (!outcome.ok) expect(messageOf(outcome.error)).toContain("AMap 对象不可用");
   });
 });
 
@@ -155,8 +150,7 @@ describe("the second attempt", () => {
 
     const second = await settledWithin(amap.loadAmap());
     expect(second.ok).toBe(false);
-    if (!second.ok)
-      expect(messageOf(second.error)).toContain("AMap 对象不可用");
+    if (!second.ok) expect(messageOf(second.error)).toContain("AMap 对象不可用");
   });
 
   it("succeeds on a retry once the SDK has appeared", async () => {

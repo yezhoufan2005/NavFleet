@@ -56,8 +56,7 @@ const LABELS: Readonly<Record<string, string>> = {
   "navfleet:ros-scene-views:v2": "场景地图视图记忆",
 };
 
-const areaOf = (area: StorageArea): Storage =>
-  area === "local" ? localStorage : sessionStorage;
+const areaOf = (area: StorageArea): Storage => (area === "local" ? localStorage : sessionStorage);
 
 const readArea = (area: StorageArea): StoredEntry[] => {
   const entries: StoredEntry[] = [];

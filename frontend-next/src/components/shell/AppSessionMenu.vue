@@ -130,12 +130,8 @@ const onThemeChange = (value: unknown): void => {
         phone — and these two were 130 of the 477px the bar summed to at 390px. The
         trigger keeps an accessible name through the avatar's own text.
       -->
-      <span v-overflow-title class="hidden max-w-32 truncate sm:inline">{{
-        user.username
-      }}</span>
-      <span class="hidden text-2xs text-ink-muted sm:inline">{{
-        ROLE_LABELS[user.role]
-      }}</span>
+      <span v-overflow-title class="hidden max-w-32 truncate sm:inline">{{ user.username }}</span>
+      <span class="hidden text-2xs text-ink-muted sm:inline">{{ ROLE_LABELS[user.role] }}</span>
     </DropdownMenuTrigger>
 
     <DropdownMenuPortal>
@@ -158,14 +154,9 @@ const onThemeChange = (value: unknown): void => {
         -->
         <DropdownMenuLabel class="px-2 py-1 text-2xs text-ink-subtle">
           主题 ·
-          <span class="text-ink-muted"
-            >当前生效：{{ resolved === "dark" ? "深色" : "浅色" }}</span
-          >
+          <span class="text-ink-muted">当前生效：{{ resolved === "dark" ? "深色" : "浅色" }}</span>
         </DropdownMenuLabel>
-        <DropdownMenuRadioGroup
-          :model-value="preference"
-          @update:model-value="onThemeChange"
-        >
+        <DropdownMenuRadioGroup :model-value="preference" @update:model-value="onThemeChange">
           <DropdownMenuRadioItem
             v-for="option in THEME_OPTIONS"
             :key="option.value"
@@ -173,10 +164,7 @@ const onThemeChange = (value: unknown): void => {
             class="flex cursor-default items-center justify-between rounded-sm px-2 py-1.5 text-sm text-ink-muted select-none data-[highlighted]:bg-surface-sunken data-[highlighted]:text-ink data-[state=checked]:text-ink"
           >
             {{ option.label }}
-            <span
-              v-if="preference === option.value"
-              class="text-brand-ink"
-              aria-hidden="true"
+            <span v-if="preference === option.value" class="text-brand-ink" aria-hidden="true"
               >✓</span
             >
           </DropdownMenuRadioItem>
@@ -184,9 +172,7 @@ const onThemeChange = (value: unknown): void => {
 
         <DropdownMenuSeparator class="my-1 h-px bg-border" />
 
-        <DropdownMenuLabel class="px-2 py-1 text-2xs text-ink-subtle">
-          告警声音
-        </DropdownMenuLabel>
+        <DropdownMenuLabel class="px-2 py-1 text-2xs text-ink-subtle"> 告警声音 </DropdownMenuLabel>
         <!-- `@select.prevent` so toggling does not close the menu: someone adjusting
              sound usually adjusts more than one of these. -->
         <DropdownMenuCheckboxItem
@@ -199,12 +185,7 @@ const onThemeChange = (value: unknown): void => {
             <UiSoundIcon crossed />
             静音
           </span>
-          <span
-            v-if="sound.muted.value"
-            class="text-brand-ink"
-            aria-hidden="true"
-            >✓</span
-          >
+          <span v-if="sound.muted.value" class="text-brand-ink" aria-hidden="true">✓</span>
         </DropdownMenuCheckboxItem>
         <DropdownMenuRadioGroup
           :model-value="sound.volume.value"
@@ -238,9 +219,7 @@ const onThemeChange = (value: unknown): void => {
           equal settings, and the two 关闭 / 静音 rows next to each other look like the
           same switch written twice.
         -->
-        <DropdownMenuLabel class="px-2 py-1 text-2xs text-ink-subtle">
-          免打扰
-        </DropdownMenuLabel>
+        <DropdownMenuLabel class="px-2 py-1 text-2xs text-ink-subtle"> 免打扰 </DropdownMenuLabel>
         <DropdownMenuRadioGroup
           :model-value="sound.quietHours.value"
           @update:model-value="onQuietChange"

@@ -5,10 +5,7 @@ import {
   AUTH_REFRESH_INTERVAL_MS,
   AUTH_RETRY_DELAYS_MS,
 } from "@/composables/useAuth";
-import {
-  useNotifications,
-  __resetNotifications,
-} from "@/composables/useNotifications";
+import { useNotifications, __resetNotifications } from "@/composables/useNotifications";
 
 /**
  * The session, including the part v1.0.0 got wrong.
@@ -339,9 +336,7 @@ describe("token refresh", () => {
     await vi.advanceTimersByTimeAsync(last * 3);
 
     expect(auth.state.status).toBe("authenticated");
-    expect(
-      items.filter((item) => item.message.includes("将持续自动重试")),
-    ).toHaveLength(1);
+    expect(items.filter((item) => item.message.includes("将持续自动重试"))).toHaveLength(1);
 
     // The backend comes back: the next retry succeeds and the normal interval resumes.
     fetchMock.mockResolvedValue(jsonResponse({ user: ADMIN }));
@@ -382,17 +377,13 @@ describe("changePassword", () => {
   });
 
   it("maps a wrong current password (400 invalid_credentials) to a message", async () => {
-    fetchMock.mockResolvedValue(
-      jsonResponse({ error: "invalid_credentials" }, 400),
-    );
+    fetchMock.mockResolvedValue(jsonResponse({ error: "invalid_credentials" }, 400));
     const result = await useAuth().changePassword("wrong", NEW_PW);
     expect(result).toEqual({ ok: false, message: "当前密码不正确" });
   });
 
   it("maps a rejected new password (400 invalid_request) to a message", async () => {
-    fetchMock.mockResolvedValue(
-      jsonResponse({ error: "invalid_request" }, 400),
-    );
+    fetchMock.mockResolvedValue(jsonResponse({ error: "invalid_request" }, 400));
     const result = await useAuth().changePassword(OLD_PW, "weak");
     expect(result).toEqual({ ok: false, message: "新密码不符合要求" });
   });
@@ -414,12 +405,8 @@ describe("changePassword", () => {
 
 describe("own sessions", () => {
   it("lists the caller's sessions and throws when the request fails", async () => {
-    fetchMock.mockResolvedValue(
-      jsonResponse({ sessions: [{ sessionId: "sid-1" }] }),
-    );
-    await expect(useAuth().getMySessions()).resolves.toEqual([
-      { sessionId: "sid-1" },
-    ]);
+    fetchMock.mockResolvedValue(jsonResponse({ sessions: [{ sessionId: "sid-1" }] }));
+    await expect(useAuth().getMySessions()).resolves.toEqual([{ sessionId: "sid-1" }]);
     expect(lastCall()[0]).toBe("/api/auth/sessions");
 
     fetchMock.mockResolvedValue(new Response(null, { status: 500 }));

@@ -60,9 +60,7 @@ const loadFromStorage = (): SavedSceneViews => {
     const raw = storage.getItem(ROS_VIEW_STORAGE_KEY);
     if (!raw) return {};
     const parsed: unknown = JSON.parse(raw);
-    return parsed && typeof parsed === "object"
-      ? (parsed as SavedSceneViews)
-      : {};
+    return parsed && typeof parsed === "object" ? (parsed as SavedSceneViews) : {};
   } catch {
     return {};
   }

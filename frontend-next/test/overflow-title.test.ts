@@ -18,8 +18,7 @@ const sized = (el: HTMLElement, box: number, content: number): void => {
 
 const host = (text: () => string, override?: () => string | undefined) =>
   defineComponent({
-    setup: () => () =>
-      withDirectives(h("span", text()), [[vOverflowTitle, override?.()]]),
+    setup: () => () => withDirectives(h("span", text()), [[vOverflowTitle, override?.()]]),
   });
 
 describe("v-overflow-title", () => {

@@ -1,15 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { defineComponent, h, nextTick } from "vue";
 import { enableAutoUnmount, mount } from "@vue/test-utils";
-import {
-  PLAYBACK_SPEEDS,
-  delayFor,
-  useHistoryPlayback,
-} from "@/composables/useHistoryPlayback";
-import type {
-  HistorySample,
-  TrailPoint,
-} from "@/composables/useHistoryPlayback";
+import { PLAYBACK_SPEEDS, delayFor, useHistoryPlayback } from "@/composables/useHistoryPlayback";
+import type { HistorySample, TrailPoint } from "@/composables/useHistoryPlayback";
 
 /**
  * Playback, and mostly the trail — because the trail is where v1.0.0's one confirmed

@@ -98,9 +98,7 @@ describe("evaluateRuleAlerts — offline", () => {
       ...DEFAULT_ALERT_RULES,
       offline: { enabled: false },
     };
-    expect(
-      evaluateRuleAlerts(deviceWith({ online: false }), rules),
-    ).toHaveLength(0);
+    expect(evaluateRuleAlerts(deviceWith({ online: false }), rules)).toHaveLength(0);
   });
 });
 
@@ -141,9 +139,7 @@ describe("deviceMatchesScope", () => {
   it("matches everything when the scope is absent or empty", () => {
     expect(deviceMatchesScope(device)).toBe(true);
     expect(deviceMatchesScope(device, {})).toBe(true);
-    expect(
-      deviceMatchesScope(device, { deviceIds: [], formationIds: [], tags: [] }),
-    ).toBe(true);
+    expect(deviceMatchesScope(device, { deviceIds: [], formationIds: [], tags: [] })).toBe(true);
   });
 
   it("matches on any single listed dimension (union, not intersection)", () => {
@@ -187,48 +183,30 @@ describe("applyRuleDebounce", () => {
 
   it("is a no-op when debounce is off (the default)", () => {
     const previous = [lowSocAt("2026-09-18T00:00:59.000Z")];
-    expect(
-      applyRuleDebounce("agv-1", previous, [], DEFAULT_ALERT_RULES, nowMs),
-    ).toEqual([]);
+    expect(applyRuleDebounce("agv-1", previous, [], DEFAULT_ALERT_RULES, nowMs)).toEqual([]);
   });
 
   it("leaves a still-firing alert untouched", () => {
     const current = [lowSocAt("2026-09-18T00:01:00.000Z")];
-    expect(
-      applyRuleDebounce(
-        "agv-1",
-        current,
-        current,
-        rulesWithDebounce(60),
-        nowMs,
-      ),
-    ).toBe(current);
+    expect(applyRuleDebounce("agv-1", current, current, rulesWithDebounce(60), nowMs)).toBe(
+      current,
+    );
   });
 
   it("retains a just-cleared alert while inside the window", () => {
     const previous = [lowSocAt("2026-09-18T00:00:30.000Z")]; // 30s ago, window 60s
-    const retained = applyRuleDebounce(
-      "agv-1",
-      previous,
-      [],
-      rulesWithDebounce(60),
-      nowMs,
-    );
+    const retained = applyRuleDebounce("agv-1", previous, [], rulesWithDebounce(60), nowMs);
     expect(retained).toHaveLength(1);
     expect(retained[0]?.id).toBe("agv-1-low-soc");
   });
 
   it("lets the alert clear once the window has lapsed", () => {
     const previous = [lowSocAt("2026-09-18T00:00:00.000Z")]; // 60s ago, window 30s
-    expect(
-      applyRuleDebounce("agv-1", previous, [], rulesWithDebounce(30), nowMs),
-    ).toEqual([]);
+    expect(applyRuleDebounce("agv-1", previous, [], rulesWithDebounce(30), nowMs)).toEqual([]);
   });
 
   it("does nothing when there was no previous alert to retain", () => {
-    expect(
-      applyRuleDebounce("agv-1", [], [], rulesWithDebounce(60), nowMs),
-    ).toEqual([]);
+    expect(applyRuleDebounce("agv-1", [], [], rulesWithDebounce(60), nowMs)).toEqual([]);
   });
 });
 

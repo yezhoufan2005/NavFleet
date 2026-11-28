@@ -23,11 +23,7 @@ services:
       - ./nginx/locations.conf:/etc/nginx/locations.conf:ro
       - ./nginx/security-headers.conf:/etc/nginx/security-headers.conf:ro
     healthcheck:
-      test:
-        [
-          "CMD-SHELL",
-          "wget -qO /dev/null http://127.0.0.1:8080/health || exit 1",
-        ]
+      test: ["CMD-SHELL", "wget -qO /dev/null http://127.0.0.1:8080/health || exit 1"]
       interval: 15s
       timeout: 5s
       retries: 5

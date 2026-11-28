@@ -29,10 +29,11 @@ import {
  * sample-weighted means with their zero-guards, the null-soc skips, and CSV escaping.
  */
 
-const report = (
-  devices: AvailabilityReport["devices"],
-  available = true,
-): AvailabilityReport => ({ bucket: "day", devices, available });
+const report = (devices: AvailabilityReport["devices"], available = true): AvailabilityReport => ({
+  bucket: "day",
+  devices,
+  available,
+});
 
 const iso = (h: number) => new Date(Date.UTC(2026, 8, 1, h)).toISOString();
 
@@ -48,9 +49,7 @@ describe("windowForPreset", () => {
       from: new Date(now - 24 * 3_600_000).toISOString(),
       to: new Date(now).toISOString(),
     });
-    expect(windowForPreset("7d", now).from).toBe(
-      new Date(now - 7 * 24 * 3_600_000).toISOString(),
-    );
+    expect(windowForPreset("7d", now).from).toBe(new Date(now - 7 * 24 * 3_600_000).toISOString());
     expect(windowForPreset("30d", now).from).toBe(
       new Date(now - 30 * 24 * 3_600_000).toISOString(),
     );
@@ -175,9 +174,7 @@ describe("sparklinePoints", () => {
 
   it("returns an empty string for fewer than two points (nothing to draw)", () => {
     expect(sparklinePoints([], 100, 20)).toBe("");
-    expect(sparklinePoints([{ name: "x", points: [[0, 5]] }], 100, 20)).toBe(
-      "",
-    );
+    expect(sparklinePoints([{ name: "x", points: [[0, 5]] }], 100, 20)).toBe("");
   });
 });
 
@@ -427,9 +424,7 @@ describe("availabilityCsv", () => {
       "设备ID,设备名称,时间桶（Asia/Shanghai）,在线帧,总帧,在线秒数,统计秒数,在线率(%),电量均值,电量最低,电量最高",
     );
     // 2026-09-01T00:00Z is 08:00 in UTC+8; a raw UTC string read as the day before in a spreadsheet.
-    expect(lines[1]).toBe(
-      "agv-1,A01 巡检车,2026-09-01 08:00,9,10,9,10,90.0,82.5,70,",
-    );
+    expect(lines[1]).toBe("agv-1,A01 巡检车,2026-09-01 08:00,9,10,9,10,90.0,82.5,70,");
     // A null soc is an empty cell (no sample), never 0 — 0 would read as "flat battery".
     expect(lines[2]).toBe("agv-1,A01 巡检车,2026-09-01 09:00,4,4,4,4,100.0,,,");
   });
@@ -441,9 +436,7 @@ describe("availabilityCsv", () => {
 });
 
 describe("buildAlertStatsCsv (1.6.1 export parity)", () => {
-  const alertReport = (
-    over: Partial<AlertStatsReport> = {},
-  ): AlertStatsReport => ({
+  const alertReport = (over: Partial<AlertStatsReport> = {}): AlertStatsReport => ({
     total: 5,
     bySeverity: { critical: 2, warning: 2, notice: 1 },
     topDevices: [
@@ -634,16 +627,8 @@ describe("消息分析 builders", () => {
     const buckets = emptyDurationBuckets();
     buckets[0]!.bySeverity.notice = 4;
     buckets[3]!.bySeverity.critical = 1;
-    const histogram = durationHistogram(
-      report({ durationBuckets: buckets }),
-      palette,
-    );
-    expect(histogram.categories).toEqual([
-      "< 5 m",
-      "5 - 30 m",
-      "30 m - 1 h",
-      "> 1 h",
-    ]);
+    const histogram = durationHistogram(report({ durationBuckets: buckets }), palette);
+    expect(histogram.categories).toEqual(["< 5 m", "5 - 30 m", "30 m - 1 h", "> 1 h"]);
     expect(histogram.series.map((s) => [s.name, s.data])).toEqual([
       ["告警", [0, 0, 0, 1]],
       ["预警", [0, 0, 0, 0]],

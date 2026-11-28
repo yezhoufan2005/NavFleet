@@ -48,15 +48,11 @@ const SIZES: Record<Size, string> = {
     :aria-invalid="invalid || undefined"
     :class="[
       'ui-field rounded-sm border bg-surface-raised text-ink',
-      invalid
-        ? 'border-critical hover:border-critical'
-        : 'border-border-strong hover:border-brand',
+      invalid ? 'border-critical hover:border-critical' : 'border-border-strong hover:border-brand',
       'placeholder:text-ink-subtle transition-colors duration-150 ease-standard',
       'disabled:cursor-not-allowed disabled:opacity-55',
       SIZES[size],
     ]"
-    @input="
-      $emit('update:modelValue', ($event.target as HTMLInputElement).value)
-    "
+    @input="$emit('update:modelValue', ($event.target as HTMLInputElement).value)"
   />
 </template>

@@ -83,8 +83,7 @@ const { state: authState } = useAuth();
  */
 const isProtectedRowLocked = (user: AdminUser): boolean =>
   user.protected === true &&
-  user.username.trim().toLowerCase() !==
-    (authState.user?.username ?? "").trim().toLowerCase();
+  user.username.trim().toLowerCase() !== (authState.user?.username ?? "").trim().toLowerCase();
 
 /**
  * The hierarchy rule, as the backend reports it per row (`manageable`): a non-admin holding 用户管理
@@ -92,8 +91,7 @@ const isProtectedRowLocked = (user: AdminUser): boolean =>
  * not touch stay visible but greyed out, with the reason on hover.
  */
 const isRankLocked = (user: AdminUser): boolean => user.manageable === false;
-const isRowLocked = (user: AdminUser): boolean =>
-  isProtectedRowLocked(user) || isRankLocked(user);
+const isRowLocked = (user: AdminUser): boolean => isProtectedRowLocked(user) || isRankLocked(user);
 const lockReason = (user: AdminUser): string | undefined =>
   isProtectedRowLocked(user)
     ? "内置管理员，仅后台（env/bootstrap）可改"
@@ -109,9 +107,7 @@ const ROLE_RANK: Record<UserRoleName, number> = {
 };
 const assignableRoles = computed(() => {
   const own = authState.user?.role ?? "viewer";
-  return ALL_ROLES.filter(
-    (role) => own === "admin" || ROLE_RANK[role] < ROLE_RANK[own],
-  );
+  return ALL_ROLES.filter((role) => own === "admin" || ROLE_RANK[role] < ROLE_RANK[own]);
 });
 const roleOptions = computed(() =>
   ALL_ROLES.filter(
@@ -298,14 +294,11 @@ const runConfirm = async (): Promise<void> => {
     } else if (value.kind === "logout") {
       await fleetApi.forceLogout(value.user.username);
       notify("已强制下线", { type: "success" });
-      if (sessionsFor.value === value.user.username)
-        await loadSessions(value.user.username);
+      if (sessionsFor.value === value.user.username) await loadSessions(value.user.username);
     } else {
       await fleetApi.revokeUserSession(value.user.username, value.sessionId);
       notify("已下线该会话", { type: "success" });
-      sessionList.value = sessionList.value.filter(
-        (s) => s.sessionId !== value.sessionId,
-      );
+      sessionList.value = sessionList.value.filter((s) => s.sessionId !== value.sessionId);
     }
     confirm.value = null;
   } catch (error) {
@@ -323,8 +316,7 @@ const sessionsStatus = ref<"loading" | "ready" | "error">("loading");
 // Re-fetch the user list when the operator returns to the tab (no manual 刷新 button), but not
 // while a dialog, a confirm, or an expanded sessions panel is open — a refresh must not yank them.
 useAutoRefresh(() => void load(), {
-  enabled: () =>
-    mode.value === null && confirm.value === null && sessionsFor.value === null,
+  enabled: () => mode.value === null && confirm.value === null && sessionsFor.value === null,
 });
 
 const loadSessions = async (username: string): Promise<void> => {
@@ -377,9 +369,7 @@ const formDirty = formSnapshot.dirty;
       <UiButton
         size="sm"
         :disabled="!assignableRoles.length"
-        :title="
-          assignableRoles.length ? undefined : '没有低于你的角色可分配给新用户'
-        "
+        :title="assignableRoles.length ? undefined : '没有低于你的角色可分配给新用户'"
         @click="openCreate"
         >新建用户</UiButton
       >
@@ -387,29 +377,13 @@ const formDirty = formSnapshot.dirty;
 
     <AppSectionTabs />
 
-    <UiLoading
-      v-if="status === 'loading'"
-      label="正在加载用户"
-      :columns="5"
-      action
-    />
-    <p
-      v-else-if="status === 'error'"
-      class="text-sm text-critical-ink"
-      role="alert"
-    >
+    <UiLoading v-if="status === 'loading'" label="正在加载用户" :columns="5" action />
+    <p v-else-if="status === 'error'" class="text-sm text-critical-ink" role="alert">
       无法加载用户列表
     </p>
     <UiBusyRegion v-else :busy="refreshing" content-class="flex flex-col gap-4">
-      <p v-if="users.length" class="m-0 text-xs text-ink-subtle">
-        共 {{ users.length }} 条记录
-      </p>
-      <div
-        :class="tableClasses.wrapper"
-        tabindex="0"
-        role="region"
-        aria-label="用户列表"
-      >
+      <p v-if="users.length" class="m-0 text-xs text-ink-subtle">共 {{ users.length }} 条记录</p>
+      <div :class="tableClasses.wrapper" tabindex="0" role="region" aria-label="用户列表">
         <table :class="[tableClasses.table, 'table-fixed', 'min-w-[56rem]']">
           <!-- Shared column-width standard (`tableClasses`): each base is the measured width of the
              field's content, so leftover space spreads in proportion to what each column holds and
@@ -438,10 +412,7 @@ const formDirty = formSnapshot.dirty;
               <tr :class="tableClasses.row">
                 <th scope="row" class="px-3 py-2 font-medium text-ink">
                   {{ user.username }}
-                  <span
-                    v-if="user.displayName !== user.username"
-                    class="text-ink-muted"
-                  >
+                  <span v-if="user.displayName !== user.username" class="text-ink-muted">
                     · {{ user.displayName }}
                   </span>
                 </th>
@@ -449,12 +420,8 @@ const formDirty = formSnapshot.dirty;
                   {{ ROLE_LABELS[user.role] }}
                 </td>
                 <td class="px-3 py-2 whitespace-nowrap">
-                  <span v-if="!user.enabled" class="text-ink-subtle"
-                    >已停用</span
-                  >
-                  <span v-else-if="isLocked(user)" class="text-warning-ink"
-                    >已锁定</span
-                  >
+                  <span v-if="!user.enabled" class="text-ink-subtle">已停用</span>
+                  <span v-else-if="isLocked(user)" class="text-warning-ink">已锁定</span>
                   <span v-else class="text-ink-muted">正常</span>
                   <span
                     v-if="user.protected"
@@ -597,11 +564,7 @@ const formDirty = formSnapshot.dirty;
         }
       "
     >
-      <form
-        class="flex flex-col gap-3"
-        :aria-busy="saving"
-        @submit.prevent="submitForm"
-      >
+      <form class="flex flex-col gap-3" :aria-busy="saving" @submit.prevent="submitForm">
         <label v-if="mode === 'create'" class="flex flex-col gap-1">
           <span class="text-sm font-medium text-ink"
             >用户名 <span class="text-critical-ink">*</span></span
@@ -617,10 +580,7 @@ const formDirty = formSnapshot.dirty;
             {{ errors.username }}
           </p>
         </label>
-        <label
-          v-if="mode === 'create' || mode === 'reset'"
-          class="flex flex-col gap-1"
-        >
+        <label v-if="mode === 'create' || mode === 'reset'" class="flex flex-col gap-1">
           <span class="text-sm font-medium text-ink">
             {{ mode === "reset" ? "新密码" : "密码" }}
             <span class="text-critical-ink">*</span>
@@ -638,36 +598,19 @@ const formDirty = formSnapshot.dirty;
             {{ errors.password }}
           </p>
         </label>
-        <label
-          v-if="mode === 'create' || mode === 'edit'"
-          class="flex flex-col gap-1"
-        >
+        <label v-if="mode === 'create' || mode === 'edit'" class="flex flex-col gap-1">
           <span class="text-sm font-medium text-ink">角色</span>
           <UiSelect v-model="fRole" :options="roleOptions" aria-label="角色" />
         </label>
-        <label
-          v-if="mode === 'create' || mode === 'edit'"
-          class="flex flex-col gap-1"
-        >
+        <label v-if="mode === 'create' || mode === 'edit'" class="flex flex-col gap-1">
           <span class="text-sm font-medium text-ink">显示名</span>
-          <UiInput
-            v-model="fDisplayName"
-            type="text"
-            :disabled="saving"
-            size="sm"
-          />
+          <UiInput v-model="fDisplayName" type="text" :disabled="saving" size="sm" />
         </label>
-        <label
-          v-if="mode === 'create' || mode === 'edit'"
-          class="flex flex-col gap-1"
-        >
+        <label v-if="mode === 'create' || mode === 'edit'" class="flex flex-col gap-1">
           <span class="text-sm font-medium text-ink">邮箱</span>
           <UiInput v-model="fEmail" type="text" :disabled="saving" size="sm" />
         </label>
-        <label
-          v-if="mode === 'create' || mode === 'edit'"
-          class="flex flex-col gap-1"
-        >
+        <label v-if="mode === 'create' || mode === 'edit'" class="flex flex-col gap-1">
           <span class="text-sm font-medium text-ink">电话</span>
           <UiInput v-model="fPhone" type="text" :disabled="saving" size="sm" />
         </label>
@@ -688,12 +631,7 @@ const formDirty = formSnapshot.dirty;
           {{ formError }}
         </p>
         <div class="mt-1 flex justify-end gap-2">
-          <UiButton
-            variant="secondary"
-            size="sm"
-            :disabled="saving"
-            @click="closeDialog"
-          >
+          <UiButton variant="secondary" size="sm" :disabled="saving" @click="closeDialog">
             取消
           </UiButton>
           <UiButton type="submit" size="sm" :disabled="saving">

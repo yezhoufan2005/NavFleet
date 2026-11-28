@@ -18,10 +18,7 @@ import {
  */
 const device = (
   patch: Partial<DeviceSnapshot> = {},
-): Pick<
-  DeviceSnapshot,
-  "online" | "errorCode" | "warningCode" | "infoCode"
-> => ({
+): Pick<DeviceSnapshot, "online" | "errorCode" | "warningCode" | "infoCode"> => ({
   online: true,
   errorCode: { code: 0, info: "", stamp: null },
   warningCode: { code: 0, info: "", stamp: null },
@@ -51,11 +48,9 @@ describe("getDeviceTone", () => {
       infoCode: { code: 1101, info: "", stamp: null },
     };
     expect(getDeviceTone(device(all))).toBe("critical");
-    expect(
-      getDeviceTone(
-        device({ ...all, errorCode: { code: 0, info: "", stamp: null } }),
-      ),
-    ).toBe("warning");
+    expect(getDeviceTone(device({ ...all, errorCode: { code: 0, info: "", stamp: null } }))).toBe(
+      "warning",
+    );
     expect(
       getDeviceTone(
         device({
@@ -107,9 +102,7 @@ describe("labels and ordering", () => {
     for (const tone of DEVICE_TONE_SEVERITY) {
       expect(deviceToneLabels[tone], tone).toBeTruthy();
     }
-    expect(Object.keys(deviceToneLabels)).toHaveLength(
-      DEVICE_TONE_SEVERITY.length,
-    );
+    expect(Object.keys(deviceToneLabels)).toHaveLength(DEVICE_TONE_SEVERITY.length);
   });
 
   it("uses the labels the Playwright suite matches on", () => {
@@ -135,18 +128,14 @@ describe("labels and ordering", () => {
 describe("getDeviceTone — active messages", () => {
   it("counts a rule-raised message that has no code behind it", () => {
     // 低电量预警 comes from the backend's rule engine with every code at 0.
-    expect(
-      getDeviceTone({ ...device(), alerts: [{ severity: "warning" }] }),
-    ).toBe("warning");
+    expect(getDeviceTone({ ...device(), alerts: [{ severity: "warning" }] })).toBe("warning");
   });
 
   it("takes the worse of the codes and the messages", () => {
     const withNotice = device({
       infoCode: { code: 1301, info: "正在充电", stamp: null },
     });
-    expect(
-      getDeviceTone({ ...withNotice, alerts: [{ severity: "critical" }] }),
-    ).toBe("critical");
+    expect(getDeviceTone({ ...withNotice, alerts: [{ severity: "critical" }] })).toBe("critical");
     expect(
       getDeviceTone({
         ...device({ errorCode: { code: 5102, info: "", stamp: null } }),
@@ -190,9 +179,7 @@ describe("alertHeadline", () => {
         source: "error_code",
       }),
     ).toBe("路径规划超时");
-    expect(
-      alertHeadline({ title: "告警报码", detail: "", source: "error_code" }),
-    ).toBe("告警报码");
+    expect(alertHeadline({ title: "告警报码", detail: "", source: "error_code" })).toBe("告警报码");
     expect(
       alertHeadline({
         title: "低电量预警",

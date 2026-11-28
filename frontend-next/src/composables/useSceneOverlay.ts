@@ -22,10 +22,7 @@ import { onBeforeUnmount, ref, watch } from "vue";
 import type { Ref } from "vue";
 import type { LaneletOverlay, SceneMapDefinition } from "@navfleet/shared";
 import { loadPointCloudBackdrop } from "@/lib/pointCloudBackdrop";
-import type {
-  PointCloudBackdrop,
-  PointCloudPalette,
-} from "@/lib/pointCloudBackdrop";
+import type { PointCloudBackdrop, PointCloudPalette } from "@/lib/pointCloudBackdrop";
 import { notify } from "./useNotifications";
 
 type ScenePart = Partial<SceneMapDefinition>;
@@ -113,8 +110,7 @@ export function useSceneOverlay(
     } catch (error) {
       if (requestId !== pointCloudRequestId) return;
       pointCloudBackdrop.value = null;
-      pointCloudError.value =
-        error instanceof Error ? error.message : "点云背景加载失败";
+      pointCloudError.value = error instanceof Error ? error.message : "点云背景加载失败";
     }
   }
 

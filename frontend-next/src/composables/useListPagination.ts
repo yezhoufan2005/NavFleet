@@ -54,9 +54,7 @@ export function useListPagination<T>(
     return Number.isFinite(value) && value >= 1 ? Math.floor(value) : 1;
   });
 
-  const pageCount = computed(() =>
-    Math.max(1, Math.ceil(items.value.length / pageSize.value)),
-  );
+  const pageCount = computed(() => Math.max(1, Math.ceil(items.value.length / pageSize.value)));
 
   const pageItems = computed<readonly T[]>(() => {
     const start = (Math.min(page.value, pageCount.value) - 1) * pageSize.value;

@@ -4,10 +4,7 @@ import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import { fleetApi, type AdminUser } from "@navfleet/fleet-core";
 import UsersView from "@/views/admin/UsersView.vue";
 import UiConfirmDialog from "@/components/ui/UiConfirmDialog.vue";
-import {
-  useNotifications,
-  __resetNotifications,
-} from "@/composables/useNotifications";
+import { useNotifications, __resetNotifications } from "@/composables/useNotifications";
 import { useAuth, __resetAuth } from "@/composables/useAuth";
 import { CAPABILITIES } from "@navfleet/shared";
 
@@ -174,17 +171,13 @@ describe("UsersView — destructive actions", () => {
     const auth = useAuth();
     auth.state.user = { username: "lifang", role: "admin" };
     auth.state.status = "authenticated";
-    const wrapper = await mountView([
-      user({ username: "admin", role: "admin", protected: true }),
-    ]);
+    const wrapper = await mountView([user({ username: "admin", role: "admin", protected: true })]);
     const row = wrapper.get("tbody tr");
     expect(row.text()).toContain("系统账号");
     // Every action in the row is disabled — it is managed only out of band.
     const actions = row.findAll("button");
     expect(actions.length).toBeGreaterThan(0);
-    expect(actions.every((b) => b.attributes("disabled") !== undefined)).toBe(
-      true,
-    );
+    expect(actions.every((b) => b.attributes("disabled") !== undefined)).toBe(true);
   });
 
   it("keeps the protected admin's own row actions enabled when signed in as itself", async () => {
@@ -193,23 +186,17 @@ describe("UsersView — destructive actions", () => {
     const auth = useAuth();
     auth.state.user = { username: "admin", role: "admin" };
     auth.state.status = "authenticated";
-    const wrapper = await mountView([
-      user({ username: "admin", role: "admin", protected: true }),
-    ]);
+    const wrapper = await mountView([user({ username: "admin", role: "admin", protected: true })]);
     const row = wrapper.get("tbody tr");
     expect(row.text()).toContain("系统账号");
     const actions = row.findAll("button");
     expect(actions.length).toBeGreaterThan(0);
-    expect(actions.some((b) => b.attributes("disabled") !== undefined)).toBe(
-      false,
-    );
+    expect(actions.some((b) => b.attributes("disabled") !== undefined)).toBe(false);
   });
 
   it("maps the last-admin guard to a readable toast", async () => {
     vi.spyOn(fleetApi, "deleteUser").mockRejectedValue(new Error("last_admin"));
-    const wrapper = await mountView([
-      user({ username: "root", role: "admin" }),
-    ]);
+    const wrapper = await mountView([user({ username: "root", role: "admin" })]);
     await wrapper
       .findAll("tbody button")
       .find((b) => b.text() === "删除")!
@@ -269,27 +256,19 @@ describe("UsersView — create dialog", () => {
       .trigger("click");
     await flushPromises();
 
-    const inputs = [
-      ...document.body.querySelectorAll("form input"),
-    ] as HTMLInputElement[];
+    const inputs = [...document.body.querySelectorAll("form input")] as HTMLInputElement[];
     setInput(inputs[0]!, "eve"); // username
     setInput(inputs[1]!, PW); // password
     const form = document.body.querySelector("form")!;
-    form.dispatchEvent(
-      new Event("submit", { bubbles: true, cancelable: true }),
-    );
+    form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
     await flushPromises();
 
-    expect(create).toHaveBeenCalledWith(
-      expect.objectContaining({ username: "eve", password: PW }),
-    );
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ username: "eve", password: PW }));
     expect(lastToast()).toContain("已创建用户");
   });
 
   it("rejects a weak password in the create form without calling the backend", async () => {
-    const create = vi
-      .spyOn(fleetApi, "createUser")
-      .mockResolvedValue({ user: user() });
+    const create = vi.spyOn(fleetApi, "createUser").mockResolvedValue({ user: user() });
     const wrapper = await mountView([]);
     await wrapper
       .findAll("button")
@@ -297,9 +276,7 @@ describe("UsersView — create dialog", () => {
       .trigger("click");
     await flushPromises();
 
-    const inputs = [
-      ...document.body.querySelectorAll("form input"),
-    ] as HTMLInputElement[];
+    const inputs = [...document.body.querySelectorAll("form input")] as HTMLInputElement[];
     setInput(inputs[0]!, "eve");
     setInput(inputs[1]!, "short");
     document.body
@@ -324,14 +301,10 @@ describe("UsersView — create dialog", () => {
       .trigger("click");
     await flushPromises();
 
-    const inputs = [
-      ...document.body.querySelectorAll("form input"),
-    ] as HTMLInputElement[];
+    const inputs = [...document.body.querySelectorAll("form input")] as HTMLInputElement[];
     setInput(inputs[0]!, "wall"); // username
     setInput(inputs[1]!, PW); // password
-    const kiosk = document.body.querySelector(
-      'form input[type="checkbox"]',
-    ) as HTMLInputElement;
+    const kiosk = document.body.querySelector('form input[type="checkbox"]') as HTMLInputElement;
     kiosk.checked = true;
     kiosk.dispatchEvent(new Event("change", { bubbles: true }));
     await flushPromises();
@@ -356,9 +329,7 @@ describe("UsersView — edit and reset", () => {
     const update = vi
       .spyOn(fleetApi, "updateUser")
       .mockResolvedValue({ user: user({ username: "bob" }) });
-    const wrapper = await mountView([
-      user({ username: "bob", displayName: "bob" }),
-    ]);
+    const wrapper = await mountView([user({ username: "bob", displayName: "bob" })]);
     await wrapper
       .findAll("tbody button")
       .find((b) => b.text() === "编辑")!
@@ -366,15 +337,10 @@ describe("UsersView — edit and reset", () => {
     await flushPromises();
 
     const form = document.body.querySelector("form")!;
-    form.dispatchEvent(
-      new Event("submit", { bubbles: true, cancelable: true }),
-    );
+    form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
     await flushPromises();
 
-    expect(update).toHaveBeenCalledWith(
-      "bob",
-      expect.objectContaining({ enabled: true }),
-    );
+    expect(update).toHaveBeenCalledWith("bob", expect.objectContaining({ enabled: true }));
     expect(lastToast()).toContain("已更新用户");
   });
 
@@ -428,9 +394,7 @@ describe("UsersView — sessions panel edge cases", () => {
   });
 
   it("shows an error when a user's sessions fail to load", async () => {
-    vi.spyOn(fleetApi, "getUserSessions").mockRejectedValue(
-      new Error("HTTP 500"),
-    );
+    vi.spyOn(fleetApi, "getUserSessions").mockRejectedValue(new Error("HTTP 500"));
     const wrapper = await mountView([user({ username: "bob" })]);
     await wrapper
       .findAll("tbody button")
@@ -453,17 +417,9 @@ describe("UsersView — hierarchy", () => {
     ]);
     const [boss, vic] = wrapper.findAll("tbody tr");
     expect(boss!.text()).toContain("无权管理");
-    expect(
-      boss!
-        .findAll("button")
-        .every((b) => b.attributes("disabled") !== undefined),
-    ).toBe(true);
+    expect(boss!.findAll("button").every((b) => b.attributes("disabled") !== undefined)).toBe(true);
     expect(boss!.find("[title]").attributes("title")).toContain("不低于你");
     expect(vic!.text()).not.toContain("无权管理");
-    expect(
-      vic!
-        .findAll("button")
-        .some((b) => b.attributes("disabled") !== undefined),
-    ).toBe(false);
+    expect(vic!.findAll("button").some((b) => b.attributes("disabled") !== undefined)).toBe(false);
   });
 });

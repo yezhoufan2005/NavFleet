@@ -13,11 +13,7 @@ import type { ECharts } from "echarts/core";
 import UiButton from "@/components/ui/UiButton.vue";
 import UiScrollTable from "@/components/ui/UiScrollTable.vue";
 import { useChartTheme } from "@/composables/useChartTheme";
-import {
-  buildStackedBarOption,
-  echarts,
-  type StackedSeries,
-} from "./stackedBarOption";
+import { buildStackedBarOption, echarts, type StackedSeries } from "./stackedBarOption";
 
 const {
   categories,
@@ -88,11 +84,8 @@ const option = computed(() =>
  * 已认领 over two lines; sizing per column (not to the longest) keeps the table inside a
  * one-third card.
  */
-const widthFor = (name: string): number =>
-  Math.max(2.5, name.length * 0.75 + 1);
-const seriesWidths = computed(() =>
-  series.map((entry) => widthFor(entry.name)),
-);
+const widthFor = (name: string): number => Math.max(2.5, name.length * 0.75 + 1);
+const seriesWidths = computed(() => series.map((entry) => widthFor(entry.name)));
 const TOTAL_WIDTH = widthFor("合计");
 const tableMinWidth = computed(
   () =>
@@ -174,12 +167,7 @@ onBeforeUnmount(disposeChart);
     <!-- Every column sized per the shared width standard: the category column has the largest base, each severity
          and the total a narrow numeric one; below `min-width` the table scrolls sideways so 设备
          is never squeezed onto two lines. -->
-    <UiScrollTable
-      v-else
-      :label="label"
-      :height="height"
-      :min-width="tableMinWidth"
-    >
+    <UiScrollTable v-else :label="label" :height="height" :min-width="tableMinWidth">
       <template #colgroup>
         <col :style="{ width: `${categoryWidth}rem` }" />
         <col
@@ -202,12 +190,7 @@ onBeforeUnmount(disposeChart);
           >
             {{ s.name }}
           </th>
-          <th
-            scope="col"
-            class="px-2 py-2 text-right font-medium whitespace-nowrap"
-          >
-            合计
-          </th>
+          <th scope="col" class="px-2 py-2 text-right font-medium whitespace-nowrap">合计</th>
         </tr>
       </template>
       <tr
@@ -215,10 +198,7 @@ onBeforeUnmount(disposeChart);
         :key="category"
         class="border-b border-border last:border-b-0"
       >
-        <th
-          scope="row"
-          class="px-3 py-1.5 text-xs font-normal whitespace-nowrap text-ink-muted"
-        >
+        <th scope="row" class="px-3 py-1.5 text-xs font-normal whitespace-nowrap text-ink-muted">
           {{ category }}
         </th>
         <td
@@ -228,9 +208,7 @@ onBeforeUnmount(disposeChart);
         >
           {{ s.data[index] ?? 0 }}
         </td>
-        <td
-          class="px-2 py-1.5 text-right font-mono text-xs font-medium tabular-nums text-ink"
-        >
+        <td class="px-2 py-1.5 text-right font-mono text-xs font-medium tabular-nums text-ink">
           {{ totals[index] }}
         </td>
       </tr>

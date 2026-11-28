@@ -32,9 +32,7 @@ const firstIssue = (error: unknown): string | null => {
   const issues = (error as { issues?: unknown }).issues;
   if (!Array.isArray(issues) || !issues.length) return null;
   const first = issues[0] as { message?: unknown };
-  return typeof first.message === "string" && first.message
-    ? first.message
-    : null;
+  return typeof first.message === "string" && first.message ? first.message : null;
 };
 
 /**
@@ -74,17 +72,12 @@ export const makeMessageFor =
     const detail = (error as { detail?: unknown }).detail;
     const status = (error as { status?: unknown }).status;
     const explained =
-      typeof detail === "string" &&
-      detail &&
-      typeof status === "number" &&
-      status < 500
+      typeof detail === "string" && detail && typeof status === "number" && status < 500
         ? detail
         : null;
     const mapped = map[code] ?? COMMON_MESSAGES[code];
     if (mapped) {
-      return explained && code.startsWith("invalid_")
-        ? `${mapped}：${explained}`
-        : mapped;
+      return explained && code.startsWith("invalid_") ? `${mapped}：${explained}` : mapped;
     }
     return explained ? `保存失败：${explained}` : fallback;
   };

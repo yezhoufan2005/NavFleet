@@ -5,3 +5,6 @@ package-lock.json
 node_modules/
 playwright-report/
 test-results/
+
+# Written by release-please; its bullet and spacing style is not ours to rewrite.
+CHANGELOG.md

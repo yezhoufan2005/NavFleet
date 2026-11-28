@@ -1,20 +1,9 @@
-import {
-  describe,
-  it,
-  expect,
-  beforeEach,
-  afterEach,
-  vi,
-  type Mock,
-} from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi, type Mock } from "vitest";
 import { defineComponent, h, ref } from "vue";
 import { flushPromises, mount } from "@vue/test-utils";
 import { useSceneOverlay } from "@/composables/useSceneOverlay";
 import type { PointCloudPalette } from "@/lib/pointCloudBackdrop";
-import {
-  useNotifications,
-  __resetNotifications,
-} from "@/composables/useNotifications";
+import { useNotifications, __resetNotifications } from "@/composables/useNotifications";
 import { requestUrl } from "./helpers/requestUrl";
 
 /**
@@ -54,8 +43,7 @@ const backdropFor = (label: string) => ({
   meta: {},
 });
 
-const toastMessages = (): string[] =>
-  useNotifications().items.map((item) => item.message);
+const toastMessages = (): string[] => useNotifications().items.map((item) => item.message);
 
 const mountOverlay = (
   initialScene: Record<string, unknown> | null = SCENE,
@@ -90,9 +78,7 @@ beforeEach(() => {
   backdropMock.mockReset();
   backdropMock.mockResolvedValue(backdropFor("stub"));
   fetchMock = vi.fn((input: RequestInfo | URL) =>
-    Promise.resolve(
-      new Response(JSON.stringify({ url: requestUrl(input) }), { status: 200 }),
-    ),
+    Promise.resolve(new Response(JSON.stringify({ url: requestUrl(input) }), { status: 200 })),
   );
   vi.stubGlobal("fetch", fetchMock);
 });
@@ -127,9 +113,7 @@ describe("the lanelet overlay and the metadata document", () => {
     await flushPromises();
 
     expect(api.metadata.value).toBeNull();
-    expect(toastMessages()).toContain(
-      "场景元数据加载失败，地图可能无法正确定位",
-    );
+    expect(toastMessages()).toContain("场景元数据加载失败，地图可能无法正确定位");
   });
 
   it("asks for nothing when the scene declares no assets", async () => {
@@ -167,9 +151,7 @@ describe("the lanelet overlay and the metadata document", () => {
       url: "/scenes/dock.overlay.json",
     });
 
-    releaseFirst(
-      new Response(JSON.stringify({ url: SCENE.overlayUrl }), { status: 200 }),
-    );
+    releaseFirst(new Response(JSON.stringify({ url: SCENE.overlayUrl }), { status: 200 }));
     await flushPromises();
 
     expect(api.overlay.value).toMatchObject({
@@ -235,9 +217,7 @@ describe("the lanelet overlay and the metadata document", () => {
       url: "/scenes/dock.meta.json",
     });
 
-    releaseFirst(
-      new Response(JSON.stringify({ url: SCENE.metadataUrl }), { status: 200 }),
-    );
+    releaseFirst(new Response(JSON.stringify({ url: SCENE.metadataUrl }), { status: 200 }));
     await flushPromises();
 
     expect(api.metadata.value).toMatchObject({
@@ -251,10 +231,7 @@ describe("the point-cloud backdrop", () => {
     const { api } = mountOverlay();
     await flushPromises();
 
-    expect(backdropMock).toHaveBeenCalledWith(
-      expect.objectContaining({ sceneId: "yard" }),
-      DARK,
-    );
+    expect(backdropMock).toHaveBeenCalledWith(expect.objectContaining({ sceneId: "yard" }), DARK);
     expect(api.pointCloudBackdrop.value?.dataUrl).toContain("stub");
   });
 

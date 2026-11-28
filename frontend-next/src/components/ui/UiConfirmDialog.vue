@@ -63,10 +63,7 @@ const emit = defineEmits<{ "update:open": [boolean]; confirm: [] }>();
         <AlertDialogTitle class="text-md font-semibold text-ink">
           {{ title }}
         </AlertDialogTitle>
-        <AlertDialogDescription
-          v-if="description"
-          class="text-sm text-ink-muted"
-        >
+        <AlertDialogDescription v-if="description" class="text-sm text-ink-muted">
           {{ description }}
         </AlertDialogDescription>
         <div class="mt-2 flex justify-end gap-2">
@@ -81,12 +78,7 @@ const emit = defineEmits<{ "update:open": [boolean]; confirm: [] }>();
             up (showing `pending`) until the request resolves — the parent closes it by setting
             `open` false on success.
           -->
-          <UiButton
-            :variant="variant"
-            size="sm"
-            :disabled="pending"
-            @click="emit('confirm')"
-          >
+          <UiButton :variant="variant" size="sm" :disabled="pending" @click="emit('confirm')">
             {{ pending ? "处理中…" : confirmLabel }}
           </UiButton>
         </div>

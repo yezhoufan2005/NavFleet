@@ -71,16 +71,7 @@ describe("timestamps", () => {
   });
 
   it("answers null for anything that carries no time", () => {
-    for (const absent of [
-      null,
-      undefined,
-      "",
-      "   ",
-      "not a date",
-      Number.NaN,
-      {},
-      [],
-    ]) {
+    for (const absent of [null, undefined, "", "   ", "not a date", Number.NaN, {}, []]) {
       expect(parseTimestampMs(absent)).toBeNull();
     }
   });

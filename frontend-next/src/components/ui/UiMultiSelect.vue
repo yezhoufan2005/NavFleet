@@ -13,12 +13,7 @@
  * `{ value, label }[]`, so a call site swaps one tag for the other.
  */
 import { computed } from "vue";
-import {
-  PopoverContent,
-  PopoverPortal,
-  PopoverRoot,
-  PopoverTrigger,
-} from "reka-ui";
+import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from "reka-ui";
 
 export interface UiMultiSelectOption {
   value: string;
@@ -67,9 +62,7 @@ const toggle = (value: string): void => {
   else next.add(value);
   emit(
     "update:modelValue",
-    options
-      .filter((option) => next.has(option.value))
-      .map((option) => option.value),
+    options.filter((option) => next.has(option.value)).map((option) => option.value),
   );
 };
 </script>
@@ -91,10 +84,7 @@ const toggle = (value: string): void => {
         instead of ellipsising. The cap keeps a many-item selection (状态/场景 ticked several
         at once) from stretching the filter bar — the panel still lists every choice.
       -->
-      <span
-        class="min-w-0 truncate"
-        :class="{ 'text-ink-subtle': !modelValue.length }"
-      >
+      <span class="min-w-0 truncate" :class="{ 'text-ink-subtle': !modelValue.length }">
         {{ summary }}
       </span>
       <svg
@@ -142,9 +132,7 @@ const toggle = (value: string): void => {
             <path d="M20 6 9 17l-5-5" />
           </svg>
         </button>
-        <p v-if="!options.length" class="px-2 py-1.5 text-xs text-ink-subtle">
-          无可选项
-        </p>
+        <p v-if="!options.length" class="px-2 py-1.5 text-xs text-ink-subtle">无可选项</p>
       </PopoverContent>
     </PopoverPortal>
   </PopoverRoot>

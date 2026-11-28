@@ -67,8 +67,7 @@ const rows = computed(() =>
     const hours = Array.from(
       { length: 24 },
       (_unused, hour) =>
-        cells.find((cell) => cell.dateIndex === dateIndex && cell.hour === hour)
-          ?.count ?? 0,
+        cells.find((cell) => cell.dateIndex === dateIndex && cell.hour === hour)?.count ?? 0,
     );
     return { name, hours, total: hours.reduce((sum, n) => sum + n, 0) };
   }),
@@ -114,12 +113,7 @@ onBeforeUnmount(disposeChart);
   <figure class="m-0 flex flex-col gap-2">
     <figcaption class="flex items-center justify-between gap-3">
       <span class="text-sm font-medium text-ink">{{ label }}</span>
-      <UiButton
-        variant="ghost"
-        size="sm"
-        :aria-pressed="showTable"
-        @click="showTable = !showTable"
-      >
+      <UiButton variant="ghost" size="sm" :aria-pressed="showTable" @click="showTable = !showTable">
         {{ showTable ? "图表" : "数据表" }}
       </UiButton>
     </figcaption>
@@ -164,11 +158,7 @@ onBeforeUnmount(disposeChart);
           <th scope="col" class="px-2 py-2 text-right font-medium">合计</th>
         </tr>
       </template>
-      <tr
-        v-for="row in rows"
-        :key="row.name"
-        class="border-b border-border last:border-b-0"
-      >
+      <tr v-for="row in rows" :key="row.name" class="border-b border-border last:border-b-0">
         <th
           scope="row"
           class="px-2 py-1.5 font-mono text-xs font-normal whitespace-nowrap text-ink-muted tabular-nums"
@@ -183,9 +173,7 @@ onBeforeUnmount(disposeChart);
         >
           {{ count }}
         </td>
-        <td
-          class="px-2 py-1.5 text-right font-mono text-xs font-medium tabular-nums text-ink"
-        >
+        <td class="px-2 py-1.5 text-right font-mono text-xs font-medium tabular-nums text-ink">
           {{ row.total }}
         </td>
       </tr>

@@ -10,9 +10,7 @@ import { expect, signIn, test } from "../support/fixtures";
  * resolving rather than 404ing.
  */
 test.describe("console shell", () => {
-  test("the realtime indicator reaches 实时 against a real backend", async ({
-    page,
-  }) => {
+  test("the realtime indicator reaches 实时 against a real backend", async ({ page }) => {
     // The unit tests drive a stubbed socket, so what they cannot answer is whether
     // the link actually connects: same-origin `/ws` through the dev server's proxy,
     // accepted by the real backend, answering the app-level ping. If any of that is
@@ -20,9 +18,7 @@ test.describe("console shell", () => {
     // while claiming to be live.
     await signIn(page);
 
-    const indicator = page
-      .getByRole("status")
-      .filter({ hasText: /实时|连接中/ });
+    const indicator = page.getByRole("status").filter({ hasText: /实时|连接中/ });
     await expect(indicator).toHaveText("实时");
     // The fleet's configured name, not the product name again.
     await expect(page.getByRole("banner")).toContainText("综合示范车队");
@@ -53,18 +49,14 @@ test.describe("console shell", () => {
     expect(parseFloat(outline)).toBeGreaterThan(0);
   });
 
-  test("the sidebar remembers being collapsed across a reload", async ({
-    page,
-  }) => {
+  test("the sidebar remembers being collapsed across a reload", async ({ page }) => {
     await signIn(page);
     const toggle = page.getByRole("button", { name: "收起侧栏" });
     await toggle.click();
 
     // Collapsed: labels are out of sight but the links keep their names.
     await expect(page.getByRole("button", { name: "展开侧栏" })).toBeVisible();
-    await expect(
-      page.getByRole("link", { name: "设备", exact: true }),
-    ).toBeVisible();
+    await expect(page.getByRole("link", { name: "设备", exact: true })).toBeVisible();
 
     await page.reload();
     await expect(page.getByRole("button", { name: "展开侧栏" })).toBeVisible();
@@ -80,15 +72,9 @@ test.describe("console shell", () => {
      * «不流畅的上移视觉». jsdom computes no layout, so a unit test cannot see this.
      */
     await signIn(page);
-    const items = page
-      .getByRole("navigation", { name: "主导航" })
-      .getByRole("link");
+    const items = page.getByRole("navigation", { name: "主导航" }).getByRole("link");
     const heightsOf = async () =>
-      Promise.all(
-        (await items.all()).map(
-          async (item) => (await item.boundingBox())?.height,
-        ),
-      );
+      Promise.all((await items.all()).map(async (item) => (await item.boundingBox())?.height));
 
     const labelled = await heightsOf();
     await page.getByRole("button", { name: "收起侧栏" }).click();
@@ -138,14 +124,10 @@ test.describe("console shell", () => {
     await drawer.getByRole("link", { name: /^消息/ }).click();
 
     await expect(drawer).toBeHidden();
-    await expect(
-      page.getByRole("heading", { name: "消息" }).first(),
-    ).toBeVisible();
+    await expect(page.getByRole("heading", { name: "消息" }).first()).toBeVisible();
   });
 
-  test("a deep link into a nested route resolves and keeps its section lit", async ({
-    page,
-  }) => {
+  test("a deep link into a nested route resolves and keeps its section lit", async ({ page }) => {
     await signIn(page);
     // A full page load at a nested path — the thing hash routing never had to
     // handle, and the reason the image needs an SPA fallback.
@@ -155,9 +137,7 @@ test.describe("console shell", () => {
     // recognises; the id it was deep-linked by sits beside the name (no 「编号」 label).
     const heading = page.getByRole("heading", { name: /a03/i });
     await expect(heading).toBeVisible();
-    await expect(heading.locator("xpath=following-sibling::span")).toHaveText(
-      "agv-a03",
-    );
+    await expect(heading.locator("xpath=following-sibling::span")).toHaveText("agv-a03");
 
     // The trail is built from the nesting, and 设备 stays the current section even
     // though the current *page* is the detail page. The id is its own crumb now.
@@ -173,9 +153,7 @@ test.describe("console shell", () => {
     await expect(section).not.toHaveAttribute("aria-current", "page");
   });
 
-  test("the theme chosen in the session menu survives a reload", async ({
-    page,
-  }) => {
+  test("the theme chosen in the session menu survives a reload", async ({ page }) => {
     await signIn(page);
     await page.getByRole("button", { name: /admin/ }).click();
     await page.getByRole("menuitemradio", { name: "深色" }).click();

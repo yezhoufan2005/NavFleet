@@ -47,9 +47,7 @@ export const actionLabel = (action: string): string =>
   ACTION_LABELS[action as AuditAction] ?? action;
 
 const list = (value: unknown): string[] =>
-  Array.isArray(value)
-    ? value.filter((item): item is string => typeof item === "string")
-    : [];
+  Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
 
 const capabilities = (value: unknown): string =>
   list(value)
@@ -57,8 +55,7 @@ const capabilities = (value: unknown): string =>
     .join("、");
 
 /** `label text`, or "" when there is no text. */
-const labelled = (label: string, text: string): string =>
-  text ? `${label} ${text}` : "";
+const labelled = (label: string, text: string): string => (text ? `${label} ${text}` : "");
 
 const names = (value: unknown): string => list(value).join("、");
 
@@ -83,10 +80,7 @@ const userValue = (key: string, value: unknown): string => {
 
 /** `角色 只读 → 操作员；邮箱已改` from a `user_update` detail. */
 const userUpdateSummary = (detail: Record<string, unknown>): string => {
-  const changes = (detail.changes ?? {}) as Record<
-    string,
-    { from?: unknown; to?: unknown }
-  >;
+  const changes = (detail.changes ?? {}) as Record<string, { from?: unknown; to?: unknown }>;
   return list(detail.fields)
     .map((key) => {
       const label = USER_FIELD_LABELS[key] ?? key;
@@ -107,12 +101,10 @@ export const auditObject = (entry: AuditRecord): string => {
   const detail = entry.detail ?? {};
   const name = typeof detail.name === "string" ? detail.name : undefined;
   const parts: string[] = [name ?? entry.target ?? "—"];
-  if (typeof detail.renamedFrom === "string")
-    parts.push(`原名 ${detail.renamedFrom}`);
+  if (typeof detail.renamedFrom === "string") parts.push(`原名 ${detail.renamedFrom}`);
   switch (entry.action) {
     case "user_create":
-      if (typeof detail.role === "string")
-        parts.push(userValue("role", detail.role));
+      if (typeof detail.role === "string") parts.push(userValue("role", detail.role));
       break;
     case "user_update":
     case "profile_update":
@@ -122,42 +114,25 @@ export const auditObject = (entry: AuditRecord): string => {
     case "login":
     case "login_failed":
     case "account_locked":
-      if (typeof detail.ip === "string" && detail.ip)
-        parts.push(`IP ${detail.ip}`);
+      if (typeof detail.ip === "string" && detail.ip) parts.push(`IP ${detail.ip}`);
       break;
     case "role_create":
       parts.push(labelled("能力", capabilities(detail.capabilities)));
       break;
     case "role_update":
-      parts.push(
-        labelled(
-          "能力",
-          delta(capabilities(detail.added), capabilities(detail.removed)),
-        ),
-      );
+      parts.push(labelled("能力", delta(capabilities(detail.added), capabilities(detail.removed))));
       break;
     case "group_create":
-      parts.push(
-        labelled("角色", names(detail.roles)),
-        labelled("成员", names(detail.members)),
-      );
+      parts.push(labelled("角色", names(detail.roles)), labelled("成员", names(detail.members)));
       break;
     case "group_update":
       parts.push(
-        labelled(
-          "角色",
-          delta(names(detail.rolesAdded), names(detail.rolesRemoved)),
-        ),
-        labelled(
-          "成员",
-          delta(names(detail.membersAdded), names(detail.membersRemoved)),
-        ),
+        labelled("角色", delta(names(detail.rolesAdded), names(detail.rolesRemoved))),
+        labelled("成员", delta(names(detail.membersAdded), names(detail.membersRemoved))),
       );
       break;
   }
   const shown = parts.filter(Boolean);
   // A sign-in row has no target; with its IP beside it, the placeholder dash is just noise.
-  return (shown.length > 1 && shown[0] === "—" ? shown.slice(1) : shown).join(
-    " · ",
-  );
+  return (shown.length > 1 && shown[0] === "—" ? shown.slice(1) : shown).join(" · ");
 };

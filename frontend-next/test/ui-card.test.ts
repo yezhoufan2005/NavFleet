@@ -12,13 +12,7 @@ describe("UiCard", () => {
     const wrapper = mount(UiCard, { slots: { default: "body" } });
     const root = wrapper.get("div");
     expect(root.classes()).toEqual(
-      expect.arrayContaining([
-        "rounded-md",
-        "border",
-        "border-border",
-        "bg-surface-raised",
-        "p-4",
-      ]),
+      expect.arrayContaining(["rounded-md", "border", "border-border", "bg-surface-raised", "p-4"]),
     );
     expect(wrapper.find("h3").exists()).toBe(false);
   });

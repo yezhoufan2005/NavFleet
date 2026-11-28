@@ -45,8 +45,7 @@ export const SESSION_INVALID_CLOSE_CODE = 4401;
  * first time" and "we had it and lost it" call for different words on screen, and
  * collapsing them is how a transient blip ends up looking like a cold start.
  */
-export type RealtimeLinkStatus =
-  "idle" | "connecting" | "open" | "reconnecting";
+export type RealtimeLinkStatus = "idle" | "connecting" | "open" | "reconnecting";
 
 export interface RealtimeLinkConfig {
   /** Called for every decoded message that is not a `pong`. */
@@ -87,10 +86,7 @@ const defaultUrl = (): string => {
  * backend together does not reconnect in one synchronized burst. `random` is injectable so a test
  * states the schedule exactly.
  */
-export const backoffDelay = (
-  attempt: number,
-  random: () => number = Math.random,
-): number => {
+export const backoffDelay = (attempt: number, random: () => number = Math.random): number => {
   const base = Math.min(BACKOFF_BASE_MS * 2 ** attempt, BACKOFF_MAX_MS);
   return Math.round(base * (0.8 + 0.4 * random()));
 };
@@ -103,12 +99,9 @@ export interface RealtimeLink {
   disconnect: () => void;
 }
 
-export const createRealtimeLink = (
-  config: RealtimeLinkConfig,
-): RealtimeLink => {
+export const createRealtimeLink = (config: RealtimeLinkConfig): RealtimeLink => {
   const url = config.url ?? defaultUrl;
-  const createSocket =
-    config.createSocket ?? ((target: string) => new WebSocket(target));
+  const createSocket = config.createSocket ?? ((target: string) => new WebSocket(target));
 
   let socket: RealtimeSocket | null = null;
   let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
@@ -226,8 +219,7 @@ export const createRealtimeLink = (
       if (socket !== target) return; // A later socket already superseded this one.
       socket = null;
       stopSocketTimers();
-      if (event.code === SESSION_INVALID_CLOSE_CODE)
-        config.onSessionInvalid?.();
+      if (event.code === SESSION_INVALID_CLOSE_CODE) config.onSessionInvalid?.();
       scheduleReconnect();
     };
     target.addEventListener("close", handleClose);

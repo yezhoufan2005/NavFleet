@@ -42,17 +42,10 @@ const ROUTES: readonly { path: string; heading: string | RegExp }[] = [
 ];
 
 const useTheme = async (page: Page, theme: "light" | "dark"): Promise<void> => {
-  await page.addInitScript(
-    (value) => window.localStorage.setItem("navfleet:theme", value),
-    theme,
-  );
+  await page.addInitScript((value) => window.localStorage.setItem("navfleet:theme", value), theme);
 };
 
-const REPORT_PATH = path.join(
-  REPO_ROOT,
-  "playwright-report",
-  "axe-incomplete.md",
-);
+const REPORT_PATH = path.join(REPO_ROOT, "playwright-report", "axe-incomplete.md");
 
 const renderReport = (findings: readonly IncompleteFinding[]): string => {
   const when = new Date().toISOString();
@@ -79,14 +72,9 @@ const renderReport = (findings: readonly IncompleteFinding[]): string => {
   return lines.join("\n");
 };
 
-test("collect the axe incomplete bucket across every console surface", async ({
-  page,
-}) => {
+test("collect the axe incomplete bucket across every console surface", async ({ page }) => {
   // On-demand only: inert in CI, driven by `npm run axe:incomplete`.
-  test.skip(
-    !process.env.AXE_REVIEW,
-    "on-demand review surface — run via `npm run axe:incomplete`",
-  );
+  test.skip(!process.env.AXE_REVIEW, "on-demand review surface — run via `npm run axe:incomplete`");
   test.setTimeout(180_000);
   const findings: IncompleteFinding[] = [];
 
@@ -102,9 +90,7 @@ test("collect the axe incomplete bucket across every console surface", async ({
         .getByRole("heading", { name: route.heading })
         .first()
         .waitFor({ state: "visible" });
-      findings.push(
-        ...(await collectIncomplete(page, `${route.path} — ${label}`)),
-      );
+      findings.push(...(await collectIncomplete(page, `${route.path} — ${label}`)));
     }
   }
 

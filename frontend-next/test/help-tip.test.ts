@@ -18,9 +18,7 @@ describe("UiHelpTip", () => {
     expect(button.attributes("type")).toBe("button");
     expect(button.attributes("aria-label")).toBe("字段说明");
     // Screen readers get the explanation with the button, independent of the visible tip.
-    expect(button.attributes("aria-description")).toBe(
-      "底图每个像素代表的实际长度（米）",
-    );
+    expect(button.attributes("aria-description")).toBe("底图每个像素代表的实际长度（米）");
   });
 
   it("toggles the tip on click (touch has no hover) without submitting a surrounding form", async () => {
@@ -28,8 +26,7 @@ describe("UiHelpTip", () => {
     const wrapper = mount(
       {
         components: { UiHelpTip },
-        template:
-          '<form @submit.prevent="onSubmit"><UiHelpTip text="说明文字" /></form>',
+        template: '<form @submit.prevent="onSubmit"><UiHelpTip text="说明文字" /></form>',
         methods: {
           onSubmit() {
             submitted = true;

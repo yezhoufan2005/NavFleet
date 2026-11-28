@@ -26,10 +26,7 @@ enableAutoUnmount(afterEach);
 
 /** See `charts.test.ts`: jsdom has no 2D context, and only the renderer is replaced. */
 vi.mock("@/components/charts/timeSeriesOption", async (importOriginal) => {
-  const actual =
-    await importOriginal<
-      typeof import("@/components/charts/timeSeriesOption")
-    >();
+  const actual = await importOriginal<typeof import("@/components/charts/timeSeriesOption")>();
   return {
     ...actual,
     echarts: {
@@ -58,9 +55,7 @@ const sample = (index: number, patch: Record<string, unknown> = {}) =>
       sceneId: "yard",
       taskStatus: 2,
       vehicleInfo: { speed: 1 + index / 10, soc: 80 - index },
-      ...(index % 3 === 2
-        ? {}
-        : { fusionLoc: { x: index, y: index * 2, yaw: 0.5 } }),
+      ...(index % 3 === 2 ? {} : { fusionLoc: { x: index, y: index * 2, yaw: 0.5 } }),
       ...patch,
     },
   }) as unknown as HistorySample;
@@ -106,15 +101,11 @@ const mountPlayback = async (deviceId = "agv-01") => {
   return wrapper;
 };
 
-const control = (
-  wrapper: Awaited<ReturnType<typeof mountPlayback>>,
-  label: string,
-) => wrapper.get(`[aria-label='${label}']`);
+const control = (wrapper: Awaited<ReturnType<typeof mountPlayback>>, label: string) =>
+  wrapper.get(`[aria-label='${label}']`);
 
-const button = (
-  wrapper: Awaited<ReturnType<typeof mountPlayback>>,
-  text: string,
-) => wrapper.findAll("button").find((item) => item.text().includes(text));
+const button = (wrapper: Awaited<ReturnType<typeof mountPlayback>>, text: string) =>
+  wrapper.findAll("button").find((item) => item.text().includes(text));
 
 beforeEach(() => {
   setActivePinia(createPinia());
@@ -189,9 +180,7 @@ describe("the window", () => {
     });
     const wrapper = await mountPlayback();
 
-    expect(wrapper.text()).toContain(
-      "窗口内共 4321 条采样，按时间均匀抽取 9 条",
-    );
+    expect(wrapper.text()).toContain("窗口内共 4321 条采样，按时间均匀抽取 9 条");
   });
 
   it("states the span actually covered, not the one requested", async () => {
@@ -257,13 +246,9 @@ describe("the window", () => {
   it("drops a response for the device you have navigated away from", async () => {
     // Two windows in flight and the slow one landing last would draw agv-01's track
     // under agv-02's name.
-    let settleFirst: (value: {
-      deviceId: string;
-      items: HistorySample[];
-    }) => void = () => undefined;
-    getHistory.mockImplementationOnce(
-      () => new Promise((resolve) => (settleFirst = resolve)),
-    );
+    let settleFirst: (value: { deviceId: string; items: HistorySample[] }) => void = () =>
+      undefined;
+    getHistory.mockImplementationOnce(() => new Promise((resolve) => (settleFirst = resolve)));
 
     const wrapper = await mountPlayback();
     getHistory.mockResolvedValue({ deviceId: "agv-02", items: track(4) });
@@ -431,9 +416,7 @@ describe("the map and the curve", () => {
     // undated sample to this second.
     getHistory.mockResolvedValue({
       deviceId: "agv-01",
-      items: [
-        { measurements: { vehicleInfo: { speed: 1 } } },
-      ] as HistorySample[],
+      items: [{ measurements: { vehicleInfo: { speed: 1 } } }] as HistorySample[],
     });
     const wrapper = await mountPlayback();
 
@@ -497,9 +480,7 @@ describe("changing device", () => {
 
     expect(wrapper.text()).toContain("1 / 4");
     expect(button(wrapper, "播放")).toBeDefined();
-    expect(wrapper.getComponent(SceneMap).props("trails")).not.toHaveProperty(
-      "agv-01",
-    );
+    expect(wrapper.getComponent(SceneMap).props("trails")).not.toHaveProperty("agv-01");
     vi.useRealTimers();
   });
 });

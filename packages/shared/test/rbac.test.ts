@@ -11,10 +11,7 @@ import {
 } from "../src/index";
 
 const AT = "2026-10-01T00:00:00.000Z";
-const role = (
-  id: string,
-  capabilities: RbacRole["capabilities"],
-): RbacRole => ({
+const role = (id: string, capabilities: RbacRole["capabilities"]): RbacRole => ({
   id,
   name: id,
   capabilities,
@@ -44,33 +41,22 @@ describe("built-in role presets", () => {
 });
 
 describe("resolveEffectiveCapabilities", () => {
-  const roles = [
-    role("codebook", ["codebook:write"]),
-    role("scenes", ["scenes:write"]),
-  ];
+  const roles = [role("codebook", ["codebook:write"]), role("scenes", ["scenes:write"])];
 
   it("adds what the user's groups grant on top of the base role, in catalogue order", () => {
-    const caps = resolveEffectiveCapabilities(
-      { username: "zhaoyun", role: "operator" },
-      roles,
-      [group(["scenes", "codebook"], ["zhaoyun"])],
-    );
+    const caps = resolveEffectiveCapabilities({ username: "zhaoyun", role: "operator" }, roles, [
+      group(["scenes", "codebook"], ["zhaoyun"]),
+    ]);
     expect(caps).toEqual(
-      CAPABILITIES.filter((c) =>
-        ["alerts:ack", "codebook:write", "scenes:write"].includes(c),
-      ),
+      CAPABILITIES.filter((c) => ["alerts:ack", "codebook:write", "scenes:write"].includes(c)),
     );
   });
 
   it("grants nothing from a group the user is not in, or from a role that no longer exists", () => {
-    const caps = resolveEffectiveCapabilities(
-      { username: "zhaoyun", role: "viewer" },
-      roles,
-      [
-        group(["codebook"], ["someone-else"]),
-        group(["deleted-role"], ["zhaoyun"]),
-      ],
-    );
+    const caps = resolveEffectiveCapabilities({ username: "zhaoyun", role: "viewer" }, roles, [
+      group(["codebook"], ["someone-else"]),
+      group(["deleted-role"], ["zhaoyun"]),
+    ]);
     expect(caps).toEqual([]);
   });
 
@@ -112,9 +98,7 @@ describe("user-management hierarchy", () => {
   });
 
   it("limits a non-admin to lower-ranked users whose capabilities it holds", () => {
-    expect(
-      canManageUser(ops, { username: "v", role: "viewer", capabilities: [] }),
-    ).toBe(true);
+    expect(canManageUser(ops, { username: "v", role: "viewer", capabilities: [] })).toBe(true);
     expect(
       canManageUser(ops, {
         username: "v",

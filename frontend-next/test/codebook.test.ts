@@ -110,9 +110,7 @@ describe("CodebookView", () => {
     vi.stubGlobal("URL", { ...URL, createObjectURL, revokeObjectURL });
     const wrapper = await mountView();
 
-    const exportButton = wrapper
-      .findAll("button")
-      .find((button) => button.text().includes("导出"));
+    const exportButton = wrapper.findAll("button").find((button) => button.text().includes("导出"));
     await exportButton?.trigger("click");
 
     expect(createObjectURL).toHaveBeenCalledOnce();
@@ -121,9 +119,7 @@ describe("CodebookView", () => {
 
   it("imports a valid file: validates, PUTs, and adopts the result", async () => {
     vi.spyOn(fleetApi, "getCodebook").mockResolvedValue({ items: [] });
-    const importSpy = vi
-      .spyOn(fleetApi, "importCodebook")
-      .mockResolvedValue({ items: [ENTRY] });
+    const importSpy = vi.spyOn(fleetApi, "importCodebook").mockResolvedValue({ items: [ENTRY] });
     const wrapper = await mountView();
 
     const file = new File([JSON.stringify([ENTRY])], "codebook.json", {
@@ -187,13 +183,9 @@ describe("CodebookView", () => {
     const importSpy = vi.spyOn(fleetApi, "importCodebook");
     const wrapper = await mountView();
 
-    const file = new File(
-      [JSON.stringify([{ ...ENTRY, code: 0 }])],
-      "bad.json",
-      {
-        type: "application/json",
-      },
-    );
+    const file = new File([JSON.stringify([{ ...ENTRY, code: 0 }])], "bad.json", {
+      type: "application/json",
+    });
     Object.defineProperty(file, "text", {
       value: () => Promise.resolve(JSON.stringify([{ ...ENTRY, code: 0 }])),
     });
@@ -221,10 +213,7 @@ describe("CodebookView — row editing (codebook:write)", () => {
     document.body.querySelector("form")?.dispatchEvent(new Event("submit"));
     await flushPromises();
   };
-  const clickRowButton = async (
-    wrapper: Awaited<ReturnType<typeof mountView>>,
-    label: string,
-  ) => {
+  const clickRowButton = async (wrapper: Awaited<ReturnType<typeof mountView>>, label: string) => {
     await wrapper
       .findAll("button")
       .find((button) => button.text().trim() === label)!
@@ -235,12 +224,8 @@ describe("CodebookView — row editing (codebook:write)", () => {
   it("hides the row-edit affordances without codebook:write", async () => {
     vi.spyOn(fleetApi, "getCodebook").mockResolvedValue({ items: [ENTRY] });
     const wrapper = await mountView();
-    expect(
-      wrapper.findAll("button").some((b) => b.text().includes("新建报码")),
-    ).toBe(false);
-    expect(
-      wrapper.findAll("button").some((b) => b.text().trim() === "编辑"),
-    ).toBe(false);
+    expect(wrapper.findAll("button").some((b) => b.text().includes("新建报码"))).toBe(false);
+    expect(wrapper.findAll("button").some((b) => b.text().trim() === "编辑")).toBe(false);
   });
 
   it("offers no create or import until the table in effect has loaded", async () => {
@@ -259,24 +244,14 @@ describe("CodebookView — row editing (codebook:write)", () => {
   it("creates a row and re-sends the whole table", async () => {
     asWriter();
     vi.spyOn(fleetApi, "getCodebook").mockResolvedValue({ items: [ENTRY] });
-    const put = vi
-      .spyOn(fleetApi, "importCodebook")
-      .mockResolvedValue({ items: [ENTRY] });
+    const put = vi.spyOn(fleetApi, "importCodebook").mockResolvedValue({ items: [ENTRY] });
     const wrapper = await mountView();
     await clickRowButton(wrapper, "新建报码");
 
-    (
-      document.body.querySelector('input[type="number"]') as HTMLInputElement
-    ).value = "4200";
-    document.body
-      .querySelector('input[type="number"]')!
-      .dispatchEvent(new Event("input"));
-    (
-      document.body.querySelector('input[type="text"]') as HTMLInputElement
-    ).value = "新报码";
-    document.body
-      .querySelector('input[type="text"]')!
-      .dispatchEvent(new Event("input"));
+    (document.body.querySelector('input[type="number"]') as HTMLInputElement).value = "4200";
+    document.body.querySelector('input[type="number"]')!.dispatchEvent(new Event("input"));
+    (document.body.querySelector('input[type="text"]') as HTMLInputElement).value = "新报码";
+    document.body.querySelector('input[type="text"]')!.dispatchEvent(new Event("input"));
     const areas = document.body.querySelectorAll("textarea");
     (areas[0] as HTMLTextAreaElement).value = "原因说明";
     areas[0]!.dispatchEvent(new Event("input"));
@@ -305,12 +280,10 @@ describe("CodebookView — row editing (codebook:write)", () => {
     const put = vi.spyOn(fleetApi, "importCodebook");
     const wrapper = await mountView();
     await clickRowButton(wrapper, "新建报码");
-    (
-      document.body.querySelector('input[type="number"]') as HTMLInputElement
-    ).value = String(ENTRY.code);
-    document.body
-      .querySelector('input[type="number"]')!
-      .dispatchEvent(new Event("input"));
+    (document.body.querySelector('input[type="number"]') as HTMLInputElement).value = String(
+      ENTRY.code,
+    );
+    document.body.querySelector('input[type="number"]')!.dispatchEvent(new Event("input"));
     await flushPromises();
     await submitBodyForm();
 
@@ -321,14 +294,10 @@ describe("CodebookView — row editing (codebook:write)", () => {
   it("edits an existing row by code", async () => {
     asWriter();
     vi.spyOn(fleetApi, "getCodebook").mockResolvedValue({ items: [ENTRY] });
-    const put = vi
-      .spyOn(fleetApi, "importCodebook")
-      .mockResolvedValue({ items: [ENTRY] });
+    const put = vi.spyOn(fleetApi, "importCodebook").mockResolvedValue({ items: [ENTRY] });
     const wrapper = await mountView();
     await clickRowButton(wrapper, "编辑");
-    const label = document.body.querySelector(
-      'input[type="text"]',
-    ) as HTMLInputElement;
+    const label = document.body.querySelector('input[type="text"]') as HTMLInputElement;
     expect(label.value).toBe(ENTRY.label);
     label.value = "改名后";
     label.dispatchEvent(new Event("input"));
@@ -360,9 +329,7 @@ describe("CodebookView — row editing (codebook:write)", () => {
     expect(document.body.querySelector("form")).toBeNull();
 
     await clickRowButton(wrapper, "编辑");
-    const label = document.body.querySelector(
-      'input[type="text"]',
-    ) as HTMLInputElement;
+    const label = document.body.querySelector('input[type="text"]') as HTMLInputElement;
     label.value = "改了没存";
     label.dispatchEvent(new Event("input"));
     await flushPromises();
@@ -383,9 +350,7 @@ describe("CodebookView — row editing (codebook:write)", () => {
     asWriter();
     const custom = { ...ENTRY, code: 2988 };
     vi.spyOn(fleetApi, "getCodebook").mockResolvedValue({ items: [custom] });
-    const put = vi
-      .spyOn(fleetApi, "importCodebook")
-      .mockResolvedValue({ items: [] });
+    const put = vi.spyOn(fleetApi, "importCodebook").mockResolvedValue({ items: [] });
     const wrapper = await mountView();
     await clickRowButton(wrapper, "删除");
     await confirmBody("删除");
@@ -398,13 +363,9 @@ describe("CodebookView — row editing (codebook:write)", () => {
     asWriter();
     // 2302 is a built-in code; ENTRY re-defines its meaning for this deployment.
     vi.spyOn(fleetApi, "getCodebook").mockResolvedValue({ items: [ENTRY] });
-    const put = vi
-      .spyOn(fleetApi, "importCodebook")
-      .mockResolvedValue({ items: [] });
+    const put = vi.spyOn(fleetApi, "importCodebook").mockResolvedValue({ items: [] });
     const wrapper = await mountView();
-    expect(
-      wrapper.findAll("button").some((b) => b.text().trim() === "删除"),
-    ).toBe(false);
+    expect(wrapper.findAll("button").some((b) => b.text().trim() === "删除")).toBe(false);
     await clickRowButton(wrapper, "恢复内置");
     await confirmBody("恢复内置");
 
@@ -425,9 +386,7 @@ describe("CodebookView — row editing (codebook:write)", () => {
   it("maps a backend rejection to an inline message and keeps the dialog open", async () => {
     asWriter();
     vi.spyOn(fleetApi, "getCodebook").mockResolvedValue({ items: [ENTRY] });
-    vi.spyOn(fleetApi, "importCodebook").mockRejectedValue(
-      new Error("invalid_codebook"),
-    );
+    vi.spyOn(fleetApi, "importCodebook").mockRejectedValue(new Error("invalid_codebook"));
     const wrapper = await mountView();
     await clickRowButton(wrapper, "编辑");
     await submitBodyForm();

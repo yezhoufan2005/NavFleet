@@ -6,10 +6,7 @@ import { fleetApi } from "@navfleet/fleet-core";
 import type { AlertRulesConfig } from "@navfleet/shared";
 import RulesView from "@/views/admin/RulesView.vue";
 import UiMultiSelect from "@/components/ui/UiMultiSelect.vue";
-import {
-  __resetNotifications,
-  useNotifications,
-} from "@/composables/useNotifications";
+import { __resetNotifications, useNotifications } from "@/composables/useNotifications";
 
 /**
  * 消息规则 编辑页 (1.6.1). `fleetApi` is mocked; the page is one whole-config form (read-modify
@@ -55,10 +52,7 @@ afterEach(() => {
 const numberInputs = (wrapper: Awaited<ReturnType<typeof mountView>>) =>
   wrapper.findAll('input[type="number"]');
 /** A scope's 设备/编队 multi-select, by its aria-label. */
-const scopeSelect = (
-  wrapper: Awaited<ReturnType<typeof mountView>>,
-  label: string,
-) =>
+const scopeSelect = (wrapper: Awaited<ReturnType<typeof mountView>>, label: string) =>
   wrapper
     .findAllComponents(UiMultiSelect)
     .find((component) => component.props("ariaLabel") === label)!;
@@ -71,10 +65,7 @@ const save = async (wrapper: Awaited<ReturnType<typeof mountView>>) => {
   await wrapper.find("form").trigger("submit");
   await flushPromises();
 };
-const clickButton = async (
-  wrapper: Awaited<ReturnType<typeof mountView>>,
-  label: string,
-) => {
+const clickButton = async (wrapper: Awaited<ReturnType<typeof mountView>>, label: string) => {
   await wrapper
     .findAll("button")
     .find((button) => button.text().trim() === label)!
@@ -86,22 +77,16 @@ describe("RulesView — load", () => {
   it("fills the form from the effective rules", async () => {
     const wrapper = await mountView();
     // thresholdPct, debounceSeconds, offline afterSeconds render into number inputs.
-    const values = numberInputs(wrapper).map(
-      (input) => (input.element as HTMLInputElement).value,
-    );
+    const values = numberInputs(wrapper).map((input) => (input.element as HTMLInputElement).value);
     expect(values).toContain("15");
     expect(values).toContain("30");
     expect(values).toContain("90");
     // The low-battery scope device id round-trips into the 设备 multi-select's value.
-    expect(
-      scopeSelect(wrapper, "低电量作用范围：设备").props("modelValue"),
-    ).toEqual(["agv-1"]);
+    expect(scopeSelect(wrapper, "低电量作用范围：设备").props("modelValue")).toEqual(["agv-1"]);
   });
 
   it("reports an error when the rules cannot be loaded", async () => {
-    vi.spyOn(fleetApi, "getAlertRules").mockRejectedValue(
-      new Error("HTTP 500"),
-    );
+    vi.spyOn(fleetApi, "getAlertRules").mockRejectedValue(new Error("HTTP 500"));
     const wrapper = await mountView();
     expect(wrapper.find('[role="alert"]').exists()).toBe(true);
   });
@@ -109,9 +94,7 @@ describe("RulesView — load", () => {
 
 describe("RulesView — save", () => {
   it("PUTs the parsed config, dropping an empty scope", async () => {
-    const put = vi
-      .spyOn(fleetApi, "putAlertRules")
-      .mockResolvedValue({ config: RULES });
+    const put = vi.spyOn(fleetApi, "putAlertRules").mockResolvedValue({ config: RULES });
     const wrapper = await mountView();
     await save(wrapper);
 
@@ -129,9 +112,7 @@ describe("RulesView — save", () => {
   });
 
   it("offers an undo on the save toast that re-saves the previous config (点 6)", async () => {
-    const put = vi
-      .spyOn(fleetApi, "putAlertRules")
-      .mockResolvedValue({ config: RULES });
+    const put = vi.spyOn(fleetApi, "putAlertRules").mockResolvedValue({ config: RULES });
     const wrapper = await mountView();
 
     // Edit the threshold and save; the toast should carry an undo.
@@ -161,26 +142,19 @@ describe("RulesView — save", () => {
   });
 
   it("maps a backend rejection to an inline message", async () => {
-    vi.spyOn(fleetApi, "putAlertRules").mockRejectedValue(
-      new Error("invalid_rules"),
-    );
+    vi.spyOn(fleetApi, "putAlertRules").mockRejectedValue(new Error("invalid_rules"));
     const wrapper = await mountView();
     await save(wrapper);
     expect(wrapper.find('[role="alert"]').text()).toContain("规则校验未通过");
   });
 
   it("omits offline afterSeconds when cleared and carries an offline scope", async () => {
-    const put = vi
-      .spyOn(fleetApi, "putAlertRules")
-      .mockResolvedValue({ config: RULES });
+    const put = vi.spyOn(fleetApi, "putAlertRules").mockResolvedValue({ config: RULES });
     const wrapper = await mountView();
     // Clear the offline 离线判定 (3rd number input) so it falls back to the server default.
     await numberInputs(wrapper)[2]!.setValue("");
     // Set the offline scope's 设备 through its multi-select so a scope is sent for offline.
-    scopeSelect(wrapper, "离线作用范围：设备").vm.$emit("update:modelValue", [
-      "agv-7",
-      "agv-8",
-    ]);
+    scopeSelect(wrapper, "离线作用范围：设备").vm.$emit("update:modelValue", ["agv-7", "agv-8"]);
     await save(wrapper);
 
     const config = put.mock.calls[0]![0];
@@ -207,29 +181,18 @@ describe("RulesView — save", () => {
   });
 
   it("carries every scope dimension for both rules", async () => {
-    const put = vi
-      .spyOn(fleetApi, "putAlertRules")
-      .mockResolvedValue({ config: RULES });
+    const put = vi.spyOn(fleetApi, "putAlertRules").mockResolvedValue({ config: RULES });
     const wrapper = await mountView();
     // 设备/编队 via their multi-selects; 标签 via the two free-text inputs ([low-battery, offline]).
     // Each scope dimension updates the whole scope object through RuleSection, so let the prop
     // propagate between picks (await) — otherwise a second patch would read a stale scope.
-    scopeSelect(wrapper, "低电量作用范围：设备").vm.$emit("update:modelValue", [
-      "agv-1",
-      "agv-2",
-    ]);
+    scopeSelect(wrapper, "低电量作用范围：设备").vm.$emit("update:modelValue", ["agv-1", "agv-2"]);
     await flushPromises();
-    scopeSelect(wrapper, "低电量作用范围：编队").vm.$emit("update:modelValue", [
-      "line-a",
-    ]);
+    scopeSelect(wrapper, "低电量作用范围：编队").vm.$emit("update:modelValue", ["line-a"]);
     await flushPromises();
-    scopeSelect(wrapper, "离线作用范围：设备").vm.$emit("update:modelValue", [
-      "agv-9",
-    ]);
+    scopeSelect(wrapper, "离线作用范围：设备").vm.$emit("update:modelValue", ["agv-9"]);
     await flushPromises();
-    scopeSelect(wrapper, "离线作用范围：编队").vm.$emit("update:modelValue", [
-      "line-b",
-    ]);
+    scopeSelect(wrapper, "离线作用范围：编队").vm.$emit("update:modelValue", ["line-b"]);
     await flushPromises();
     const tags = tagInputs(wrapper);
     await tags[0]!.setValue("cold");
@@ -254,9 +217,7 @@ describe("RulesView — save", () => {
     const wrapper = await mountView();
     await clickButton(wrapper, "恢复默认");
     // Default low-battery threshold is 20; the loaded value was 15.
-    const values = numberInputs(wrapper).map(
-      (input) => (input.element as HTMLInputElement).value,
-    );
+    const values = numberInputs(wrapper).map((input) => (input.element as HTMLInputElement).value);
     expect(values).toContain("20");
     expect(put).not.toHaveBeenCalled();
   });

@@ -55,10 +55,7 @@ const ageLabel = computed(() => {
   // template that assumes every value is a duration reads when one of them is not.
   if (!ingested) return "尚无数据";
 
-  const seconds = Math.max(
-    0,
-    Math.round((now.value - new Date(ingested).getTime()) / 1000),
-  );
+  const seconds = Math.max(0, Math.round((now.value - new Date(ingested).getTime()) / 1000));
   const ago =
     seconds < 60
       ? `${seconds} 秒前`
@@ -69,9 +66,7 @@ const ageLabel = computed(() => {
 });
 
 const serverTimeLabel = computed(() =>
-  fleet.state.serverUpdatedAt
-    ? formatDateTime(fleet.state.serverUpdatedAt)
-    : "--",
+  fleet.state.serverUpdatedAt ? formatDateTime(fleet.state.serverUpdatedAt) : "--",
 );
 
 type Tone = "ok" | "notice" | "warning" | "critical" | "muted";
@@ -150,8 +145,7 @@ const tiles = computed<Tile[]>(() => {
   // formation tile's bar fills to. A formation with no devices cannot be full.
   const formationsFull = fleet.formations.filter(
     (formation) =>
-      (formation.deviceCount ?? 0) > 0 &&
-      formation.onlineCount === formation.deviceCount,
+      (formation.deviceCount ?? 0) > 0 && formation.onlineCount === formation.deviceCount,
   ).length;
   const formationCount = fleet.formations.length;
 
@@ -165,14 +159,7 @@ const tiles = computed<Tile[]>(() => {
       // fleet is blue, not amber. Before this the tone fell straight from critical to a
       // bare `alertTotal > 0 ? "warning"`, so any active-message state with no 告警 — even
       // all 提示 — painted the card amber while its own composition bar below showed blue.
-      tone:
-        critical > 0
-          ? "critical"
-          : warning > 0
-            ? "warning"
-            : notice > 0
-              ? "notice"
-              : "ok",
+      tone: critical > 0 ? "critical" : warning > 0 ? "warning" : notice > 0 ? "notice" : "ok",
       // Composition, not ratio: the three severities together are the whole bar, so it
       // reads as "what are these 14 made of" at a glance. Zero-width runs are dropped.
       segments: [
@@ -186,10 +173,7 @@ const tiles = computed<Tile[]>(() => {
       label: "GPS覆盖",
       // The backend has always sent this count and no frontend ever read it.
       value: `${gpsCount} / ${totalCount}`,
-      note:
-        gpsCount < totalCount
-          ? `${totalCount - gpsCount} 台无定位`
-          : "全部已定位",
+      note: gpsCount < totalCount ? `${totalCount - gpsCount} 台无定位` : "全部已定位",
       tone: "muted",
       // Neutral ink, not a status hue: coverage is information, not a good/bad state.
       segments: [{ pct: asPct(gpsCount, totalCount), cls: "bg-ink-subtle" }],
@@ -198,13 +182,9 @@ const tiles = computed<Tile[]>(() => {
       key: "formations",
       label: "设备编队",
       value: String(formationCount),
-      note: formationCount
-        ? `${formationsFull} / ${formationCount} 满员在线`
-        : "未配置编队",
+      note: formationCount ? `${formationsFull} / ${formationCount} 满员在线` : "未配置编队",
       tone: "muted",
-      segments: [
-        { pct: asPct(formationsFull, formationCount), cls: "bg-success" },
-      ],
+      segments: [{ pct: asPct(formationsFull, formationCount), cls: "bg-success" }],
     },
   ];
 });
@@ -257,18 +237,13 @@ const attention = computed<AttentionRow[]>(() =>
       const message = [...device.alerts].sort(
         (a, b) => SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity],
       )[0];
-      const code =
-        activeCodeText(device) ||
-        (message ? message.detail || message.title : "");
+      const code = activeCodeText(device) || (message ? message.detail || message.title : "");
       const soc = device.vehicleInfo?.soc;
       return {
         device,
         tone,
         label: deviceToneLabels[tone],
-        detail:
-          tone === "offline"
-            ? "已失联，最后状态可能已过期"
-            : code || "无详细信息",
+        detail: tone === "offline" ? "已失联，最后状态可能已过期" : code || "无详细信息",
         status: deviceStatusLabels[getDeviceStatus(device)],
         socLabel: formatSoc(soc),
       };
@@ -343,10 +318,7 @@ const alertRows = computed(() =>
       aria-labelledby="status-heading"
     >
       <div class="flex items-baseline justify-between gap-3">
-        <h2
-          id="status-heading"
-          class="font-mono text-2xs tracking-wider text-ink-subtle uppercase"
-        >
+        <h2 id="status-heading" class="font-mono text-2xs tracking-wider text-ink-subtle uppercase">
           车队状态
         </h2>
         <span class="text-xs text-ink-muted"
@@ -362,9 +334,7 @@ const alertRows = computed(() =>
         <UiSkeleton />
         <UiSkeleton />
       </template>
-      <p v-else-if="!statusTotal" class="text-sm text-ink-muted">
-        后端还没有上报任何设备
-      </p>
+      <p v-else-if="!statusTotal" class="text-sm text-ink-muted">后端还没有上报任何设备</p>
       <template v-else>
         <div class="status-bar" aria-hidden="true">
           <div
@@ -377,20 +347,14 @@ const alertRows = computed(() =>
           />
         </div>
         <ul class="m-0 flex list-none flex-wrap gap-x-5 gap-y-2 p-0">
-          <li
-            v-for="row in statusRows"
-            :key="row.key"
-            class="flex items-baseline gap-1.5"
-          >
+          <li v-for="row in statusRows" :key="row.key" class="flex items-baseline gap-1.5">
             <span
               class="size-2.5 shrink-0 translate-y-0.5 rounded-full"
               :class="row.cls"
               aria-hidden="true"
             />
             <span class="text-xs text-ink-muted">{{ row.label }}</span>
-            <strong class="text-sm tabular-nums text-ink">{{
-              row.count
-            }}</strong>
+            <strong class="text-sm tabular-nums text-ink">{{ row.count }}</strong>
           </li>
         </ul>
       </template>
@@ -416,11 +380,7 @@ const alertRows = computed(() =>
             colourblind operator read.
           -->
           <span
-            v-if="
-              tile.tone === 'notice' ||
-              tile.tone === 'warning' ||
-              tile.tone === 'critical'
-            "
+            v-if="tile.tone === 'notice' || tile.tone === 'warning' || tile.tone === 'critical'"
             class="tile-mark ml-auto size-2.5 shrink-0 rounded-full"
             aria-hidden="true"
           />
@@ -483,9 +443,7 @@ const alertRows = computed(() =>
         aria-labelledby="attention-heading"
       >
         <div class="flex items-baseline justify-between gap-3">
-          <h3 id="attention-heading" class="text-md font-semibold text-ink">
-            待处理项
-          </h3>
+          <h3 id="attention-heading" class="text-md font-semibold text-ink">待处理项</h3>
           <RouterLink
             to="/devices"
             class="text-xs text-brand-ink underline-offset-2 hover:underline"
@@ -493,11 +451,7 @@ const alertRows = computed(() =>
           >
         </div>
 
-        <div
-          v-if="fleet.bootstrapPending"
-          aria-busy="true"
-          class="flex flex-col gap-1"
-        >
+        <div v-if="fleet.bootstrapPending" aria-busy="true" class="flex flex-col gap-1">
           <!-- Cards rather than lines: this list holds device rows, and a stack of thin
                lines under a 待处理项 heading looks like a short list of real vehicles. -->
           <UiSkeleton :rows="3" variant="card" />
@@ -535,9 +489,7 @@ const alertRows = computed(() =>
                   :class="TONE_DOT[row.tone]"
                   aria-hidden="true"
                 />
-                <span class="w-10 shrink-0 font-mono text-2xs text-ink-muted">{{
-                  row.label
-                }}</span>
+                <span class="w-10 shrink-0 font-mono text-2xs text-ink-muted">{{ row.label }}</span>
                 <span class="min-w-0 flex-1">
                   <strong
                     v-overflow-title
@@ -556,13 +508,10 @@ const alertRows = computed(() =>
                      worried to be, this says what the vehicle is actually doing and how much
                      charge it has left. -->
                 <span class="shrink-0 text-right">
-                  <span class="block text-xs text-ink-muted">{{
-                    row.status
+                  <span class="block text-xs text-ink-muted">{{ row.status }}</span>
+                  <span class="block font-mono text-2xs tabular-nums text-ink-muted">{{
+                    row.socLabel
                   }}</span>
-                  <span
-                    class="block font-mono text-2xs tabular-nums text-ink-muted"
-                    >{{ row.socLabel }}</span
-                  >
                 </span>
               </RouterLink>
             </li>
@@ -576,9 +525,7 @@ const alertRows = computed(() =>
           aria-labelledby="alerts-heading"
         >
           <div class="flex items-baseline justify-between gap-3">
-            <h3 id="alerts-heading" class="text-md font-semibold text-ink">
-              消息摘要
-            </h3>
+            <h3 id="alerts-heading" class="text-md font-semibold text-ink">消息摘要</h3>
             <RouterLink
               to="/alerts"
               class="text-xs text-brand-ink underline-offset-2 hover:underline"
@@ -586,11 +533,7 @@ const alertRows = computed(() =>
             >
           </div>
           <dl class="m-0 grid grid-cols-3 gap-2">
-            <div
-              v-for="row in alertRows"
-              :key="row.severity"
-              class="flex flex-col"
-            >
+            <div v-for="row in alertRows" :key="row.severity" class="flex flex-col">
               <dt class="font-mono text-2xs text-ink-subtle">
                 {{ row.label }}
               </dt>
@@ -606,9 +549,7 @@ const alertRows = computed(() =>
           class="flex min-h-0 flex-col gap-3 rounded-md border border-border bg-surface-raised p-4"
           aria-labelledby="formations-heading"
         >
-          <h3 id="formations-heading" class="text-md font-semibold text-ink">
-            编队情况
-          </h3>
+          <h3 id="formations-heading" class="text-md font-semibold text-ink">编队情况</h3>
           <!--
             Exactly three rows, then scroll — and "three rows" is measured rather than
             approximated. The first attempt capped the list at a round `max-h-52` (208px),
@@ -619,9 +560,7 @@ const alertRows = computed(() =>
             lives where the rows are — and no formation is dropped, because unlike 待处理项
             this panel has no 查看全部 link to defer to.
           -->
-          <ul
-            class="formation-list m-0 -mx-2 flex list-none flex-col gap-2 overflow-y-auto px-2"
-          >
+          <ul class="formation-list m-0 -mx-2 flex list-none flex-col gap-2 overflow-y-auto px-2">
             <li
               v-for="formation in orderedFormations"
               :key="formation.formationId"
@@ -644,17 +583,11 @@ const alertRows = computed(() =>
                 class="flex h-full flex-col justify-center gap-0.5 rounded-sm px-2 py-1 no-underline transition-colors duration-150 ease-standard hover:bg-surface-sunken"
               >
                 <span class="flex items-baseline justify-between gap-2">
-                  <strong
-                    v-overflow-title
-                    class="text-sm text-ink"
-                    :class="textClasses.field"
-                    >{{
-                      formation.formationName || formation.formationId
-                    }}</strong
-                  >
+                  <strong v-overflow-title class="text-sm text-ink" :class="textClasses.field">{{
+                    formation.formationName || formation.formationId
+                  }}</strong>
                   <span class="shrink-0 font-mono text-2xs text-ink-muted"
-                    >{{ formation.onlineCount }} /
-                    {{ formation.deviceCount }}</span
+                    >{{ formation.onlineCount }} / {{ formation.deviceCount }}</span
                   >
                 </span>
                 <!-- Configured per formation and shown nowhere in v1.0.0. Truncated on

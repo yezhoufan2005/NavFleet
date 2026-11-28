@@ -32,10 +32,7 @@ describe("normalizeDevice", () => {
   });
 
   it("derives deviceId from an MQTT topic when none is provided", () => {
-    const device = normalizeDevice(
-      { vehicle_info: { soc: 50 } },
-      "/fleet/robot-9/vehicle_info",
-    );
+    const device = normalizeDevice({ vehicle_info: { soc: 50 } }, "/fleet/robot-9/vehicle_info");
     expect(device.deviceId).toBe("robot-9");
   });
 
@@ -54,9 +51,7 @@ describe("normalizeDevice", () => {
     });
     // The callback used to need `(alert: { severity: string })`: `alerts` was inferred
     // `any[]`, so without it the parameter was an implicit any. It is `DeviceAlert[]` now.
-    const critical = device.alerts.find(
-      (alert) => alert.severity === "critical",
-    );
+    const critical = device.alerts.find((alert) => alert.severity === "critical");
     expect(critical).toBeTruthy();
     expect(critical?.code).toBe(42);
   });
@@ -101,11 +96,7 @@ describe("vehicles.json spec fields", () => {
       commissionedAt: "2026-01-01",
       notes: "夜班",
     });
-    const again = normalizeDevice(
-      { deviceId: "agv-1", vehicle_info: { soc: 50 } },
-      "",
-      first,
-    );
+    const again = normalizeDevice({ deviceId: "agv-1", vehicle_info: { soc: 50 } }, "", first);
     expect(again.vendor).toBe("某厂");
     expect(again.maxLoadKg).toBe(300);
   });
@@ -184,9 +175,7 @@ describe("normalizeFormation", () => {
         deviceIds: ["a", "b"],
         deviceCount: bad,
       });
-      expect(formation.deviceCount, `deviceCount=${JSON.stringify(bad)}`).toBe(
-        2,
-      );
+      expect(formation.deviceCount, `deviceCount=${JSON.stringify(bad)}`).toBe(2);
     }
     // A real number is still honoured.
     expect(
@@ -203,13 +192,11 @@ describe("normalizeCode", () => {
   it("keeps stamp null for an absent or unparseable value rather than fabricating now", () => {
     expect(normalizeCode({ code: 5102, info: "x" }).stamp).toBeNull();
     // Truthy garbage must not sort to this instant (the 9.19 reader-fabrication class).
-    expect(
-      normalizeCode({ code: 5102, info: "x", stamp: "not-a-date" }).stamp,
-    ).toBeNull();
+    expect(normalizeCode({ code: 5102, info: "x", stamp: "not-a-date" }).stamp).toBeNull();
     // A real stamp still passes through.
-    expect(
-      normalizeCode({ code: 5102, stamp: "2026-01-01T00:00:00Z" }).stamp,
-    ).toBe("2026-01-01T00:00:00.000Z");
+    expect(normalizeCode({ code: 5102, stamp: "2026-01-01T00:00:00Z" }).stamp).toBe(
+      "2026-01-01T00:00:00.000Z",
+    );
   });
 });
 
@@ -246,9 +233,7 @@ describe("path + trail helpers", () => {
   });
 
   it("prefers fusion pose, then lidar, for trail recording", () => {
-    expect(
-      pickTrailPose({ fusionLoc: { x: 1, y: 2 }, lidarLoc: { x: 9, y: 9 } }),
-    ).toEqual({
+    expect(pickTrailPose({ fusionLoc: { x: 1, y: 2 }, lidarLoc: { x: 9, y: 9 } })).toEqual({
       x: 1,
       y: 2,
     });
@@ -282,16 +267,7 @@ describe("parseTimestampMs", () => {
     // The old helper answered `Date.now()` here, which turns "we do not know when this
     // happened" into "it happened this instant" — so an undated alert sorted above
     // every real one, and moved again on the next tick.
-    for (const absent of [
-      null,
-      undefined,
-      "",
-      "   ",
-      "not a date",
-      Number.NaN,
-      {},
-      [],
-    ]) {
+    for (const absent of [null, undefined, "", "   ", "not a date", Number.NaN, {}, []]) {
       expect(parseTimestampMs(absent)).toBeNull();
     }
   });
@@ -317,12 +293,8 @@ describe("formatDateTime", () => {
   });
 
   it("formats exactly as toLocaleString did, from a formatter built once", () => {
-    for (const at of [
-      1_700_000_000_000, 1_752_105_911_000, 1_609_459_200_000,
-    ]) {
-      expect(formatDateTime(at)).toBe(
-        new Date(at).toLocaleString("zh-CN", { hour12: false }),
-      );
+    for (const at of [1_700_000_000_000, 1_752_105_911_000, 1_609_459_200_000]) {
+      expect(formatDateTime(at)).toBe(new Date(at).toLocaleString("zh-CN", { hour12: false }));
     }
   });
 });
@@ -383,9 +355,7 @@ describe("厂商自带的 alerts 数组", () => {
 
   it("脏条目补齐成一条可显示的告警而不是抛错", () => {
     const device = normalizeDevice(vendorFrame);
-    const filled = device.alerts.find(
-      (alert) => alert.id === "agv-vendor-alert-2",
-    );
+    const filled = device.alerts.find((alert) => alert.id === "agv-vendor-alert-2");
 
     expect(filled).toBeTruthy();
     expect(filled?.title).toBe("设备告警");
@@ -416,21 +386,15 @@ describe("后端已归一化快照里的 alerts", () => {
         },
       ]),
     );
-    expect(device.alerts.find((alert) => alert.id === "a-live")?.active).toBe(
-      true,
-    );
+    expect(device.alerts.find((alert) => alert.id === "a-live")?.active).toBe(true);
     // An explicit cleared flag must survive too, not be flipped back to active.
-    expect(
-      device.alerts.find((alert) => alert.id === "a-cleared")?.active,
-    ).toBe(false);
+    expect(device.alerts.find((alert) => alert.id === "a-cleared")?.active).toBe(false);
   });
 
   it("active 缺失时默认为 true（与厂商分支一致），不再留 undefined", () => {
     const device = normalizeDevice(
       backendSnapshot([{ id: "a-1", severity: "notice", title: "提示" }]),
     );
-    expect(device.alerts.find((alert) => alert.id === "a-1")?.active).toBe(
-      true,
-    );
+    expect(device.alerts.find((alert) => alert.id === "a-1")?.active).toBe(true);
   });
 });

@@ -12,11 +12,9 @@ import { spawnSync } from "node:child_process";
 const MARKER =
   "^[[:space:]]*(//|#|<!--)[[:space:]]*(PLACEHOLDER_[A-Z0-9_]+|CHUNK_[0-9]+|APPEND[-_]MARKER|[A-Z]+_STYLE)[[:space:]]*(-->)?[[:space:]]*$";
 
-const result = spawnSync(
-  "git",
-  ["grep", "-nE", MARKER, "--", ".", ":!package-lock.json"],
-  { encoding: "utf8" },
-);
+const result = spawnSync("git", ["grep", "-nE", MARKER, "--", ".", ":!package-lock.json"], {
+  encoding: "utf8",
+});
 if (result.status === 0) {
   console.error("Leftover generation markers:\n" + result.stdout);
   process.exit(1);

@@ -72,8 +72,7 @@ interface ScenePartLike {
   [key: string]: unknown;
 }
 
-export const cloneValue = <T>(value: T): T =>
-  JSON.parse(JSON.stringify(value)) as T;
+export const cloneValue = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 
 /** A loose object as a readable record; anything else as an empty one. */
 const asRecord = (value: unknown): Record<string, unknown> =>
@@ -123,9 +122,7 @@ export const isNormalizedSnapshot = (raw: unknown): boolean =>
     Object.prototype.hasOwnProperty.call(raw, "infoCode") ||
     Object.prototype.hasOwnProperty.call(raw, "speedLimit"));
 
-export const createDefaultFormation = (
-  formationId = "",
-): FormationSnapshot => ({
+export const createDefaultFormation = (formationId = ""): FormationSnapshot => ({
   formationId,
   formationName: formationId || "未命名编队",
   deviceIds: [],
@@ -136,10 +133,7 @@ export const createDefaultFormation = (
   color: "",
 });
 
-export const createDefaultDevice = (
-  deviceId: string,
-  topic = "",
-): DeviceSnapshot => ({
+export const createDefaultDevice = (deviceId: string, topic = ""): DeviceSnapshot => ({
   deviceId,
   deviceName: deviceId || "未命名设备",
   topic,
@@ -174,8 +168,7 @@ export const createDefaultDevice = (
 });
 
 export const normalizeCode = (rawCode: unknown): CodeState => {
-  const raw = rawCode as
-    { code?: unknown; info?: unknown; stamp?: unknown } | null | undefined;
+  const raw = rawCode as { code?: unknown; info?: unknown; stamp?: unknown } | null | undefined;
   return {
     code: toNumeric(raw?.code, 0) ?? 0,
     info: asText(raw?.info),
@@ -186,12 +179,8 @@ export const normalizeFormation = (
   rawInput: unknown,
   existingFormation: Partial<FormationSnapshot> | null = null,
 ): FormationSnapshot => {
-  const raw = (
-    rawInput && typeof rawInput === "object" ? rawInput : {}
-  ) as Record<string, unknown>;
-  const formationId = asText(
-    raw.formationId || raw.id || existingFormation?.formationId || "",
-  );
+  const raw = (rawInput && typeof rawInput === "object" ? rawInput : {}) as Record<string, unknown>;
+  const formationId = asText(raw.formationId || raw.id || existingFormation?.formationId || "");
   const base = createDefaultFormation(formationId);
   const deviceIds = Array.isArray(raw.deviceIds)
     ? raw.deviceIds.map((deviceId) => String(deviceId)).filter(Boolean)
@@ -202,24 +191,18 @@ export const normalizeFormation = (
     ...existingFormation,
     formationId,
     formationName: asText(
-      raw.formationName ||
-        raw.name ||
-        existingFormation?.formationName ||
-        formationId,
+      raw.formationName || raw.name || existingFormation?.formationName || formationId,
       // Reached only when an earlier member is truthy and not a scalar; the id beats "".
       formationId,
     ),
     deviceIds,
-    deviceCount:
-      toNumeric(raw.deviceCount, deviceIds.length) ?? deviceIds.length,
+    deviceCount: toNumeric(raw.deviceCount, deviceIds.length) ?? deviceIds.length,
     onlineCount:
       toNumeric(raw.onlineCount, existingFormation?.onlineCount ?? 0) ??
       existingFormation?.onlineCount ??
       0,
     sceneId: asText(raw.sceneId || existingFormation?.sceneId || ""),
-    description: asText(
-      raw.description || existingFormation?.description || "",
-    ),
+    description: asText(raw.description || existingFormation?.description || ""),
     color: asText(raw.color || existingFormation?.color || ""),
   };
 };
@@ -332,8 +315,7 @@ export const normalizeDevice = (
     !Array.isArray(source.payload)
       ? {
           ...(source.payload as Record<string, unknown>),
-          topic:
-            source.topic || (source.payload as Record<string, unknown>).topic,
+          topic: source.topic || (source.payload as Record<string, unknown>).topic,
         }
       : rawInput
   ) as Record<string, unknown>;
@@ -347,27 +329,12 @@ export const normalizeDevice = (
         extractDeviceIdFromTopic(topic) ||
         existingDevice?.deviceId,
     ) || `device-${Date.now()}`;
-  const base = createDefaultDevice(
-    deviceId,
-    topic || `/fleet/${deviceId}/vehicle_info`,
-  );
+  const base = createDefaultDevice(deviceId, topic || `/fleet/${deviceId}/vehicle_info`);
 
-  const fusionLoc = (raw.fusion_loc || raw.fusionLoc || {}) as Record<
-    string,
-    unknown
-  >;
-  const lidarLoc = (raw.lidar_loc || raw.lidarLoc || {}) as Record<
-    string,
-    unknown
-  >;
-  const vehicleInfo = (raw.vehicle_info || raw.vehicleInfo || {}) as Record<
-    string,
-    unknown
-  >;
-  const speedLimit = (raw.speed_limit || raw.speedLimit || {}) as Record<
-    string,
-    unknown
-  >;
+  const fusionLoc = (raw.fusion_loc || raw.fusionLoc || {}) as Record<string, unknown>;
+  const lidarLoc = (raw.lidar_loc || raw.lidarLoc || {}) as Record<string, unknown>;
+  const vehicleInfo = (raw.vehicle_info || raw.vehicleInfo || {}) as Record<string, unknown>;
+  const speedLimit = (raw.speed_limit || raw.speedLimit || {}) as Record<string, unknown>;
   const gps = (raw.gps || raw.location || {}) as Record<string, unknown>;
   const runtimeSceneId = asText(
     raw.runtimeSceneId ||
@@ -382,24 +349,13 @@ export const normalizeDevice = (
     deviceId,
     deviceName:
       asText(
-        raw.deviceName ||
-          raw.device_name ||
-          raw.name ||
-          existingDevice?.deviceName,
+        raw.deviceName || raw.device_name || raw.name || existingDevice?.deviceName,
         deviceId,
       ) || deviceId,
     topic: topic || existingDevice?.topic || base.topic,
-    online:
-      typeof raw.online === "boolean"
-        ? raw.online
-        : (existingDevice?.online ?? true),
+    online: typeof raw.online === "boolean" ? raw.online : (existingDevice?.online ?? true),
     stamp: toIsoString(
-      raw.stamp ||
-        raw.lastSeen ||
-        raw.timestamp ||
-        raw.time ||
-        existingDevice?.stamp ||
-        Date.now(),
+      raw.stamp || raw.lastSeen || raw.timestamp || raw.time || existingDevice?.stamp || Date.now(),
     ),
     sceneId: asText(
       raw.scene_id ||
@@ -409,20 +365,14 @@ export const normalizeDevice = (
         existingDevice?.sceneId,
     ),
     runtimeSceneId,
-    defaultSceneId: asText(
-      raw.defaultSceneId || existingDevice?.defaultSceneId,
-    ),
+    defaultSceneId: asText(raw.defaultSceneId || existingDevice?.defaultSceneId),
     gpsEnabled:
-      typeof raw.gpsEnabled === "boolean"
-        ? raw.gpsEnabled
-        : (existingDevice?.gpsEnabled ?? true),
+      typeof raw.gpsEnabled === "boolean" ? raw.gpsEnabled : (existingDevice?.gpsEnabled ?? true),
     rosMapEnabled:
       typeof raw.rosMapEnabled === "boolean"
         ? raw.rosMapEnabled
         : (existingDevice?.rosMapEnabled ?? true),
-    tags: Array.isArray(raw.tags)
-      ? raw.tags.map((tag) => String(tag))
-      : existingDevice?.tags || [],
+    tags: Array.isArray(raw.tags) ? raw.tags.map((tag) => String(tag)) : existingDevice?.tags || [],
     formationIds: Array.isArray(raw.formationIds)
       ? raw.formationIds.map((formationId) => String(formationId))
       : existingDevice?.formationIds || [],
@@ -459,18 +409,9 @@ export const normalizeDevice = (
         vehicleInfo.control_mode ?? vehicleInfo.controlMode,
         existingDevice?.vehicleInfo?.controlMode ?? null,
       ),
-      gear: toNumeric(
-        vehicleInfo.gear,
-        existingDevice?.vehicleInfo?.gear ?? null,
-      ),
-      speed: toNumeric(
-        vehicleInfo.speed,
-        existingDevice?.vehicleInfo?.speed ?? null,
-      ),
-      omega: toNumeric(
-        vehicleInfo.omega,
-        existingDevice?.vehicleInfo?.omega ?? null,
-      ),
+      gear: toNumeric(vehicleInfo.gear, existingDevice?.vehicleInfo?.gear ?? null),
+      speed: toNumeric(vehicleInfo.speed, existingDevice?.vehicleInfo?.speed ?? null),
+      omega: toNumeric(vehicleInfo.omega, existingDevice?.vehicleInfo?.omega ?? null),
       soc: toNumeric(vehicleInfo.soc, existingDevice?.vehicleInfo?.soc ?? null),
     },
     taskStatus: toNumeric(
@@ -484,32 +425,18 @@ export const normalizeDevice = (
       existingDevice?.platformTaskStatus ?? null,
     ),
     task: parseDeviceTask(raw, existingDevice?.task, toIsoStringOrNull),
-    infoCode: normalizeCode(
-      raw.info_code || raw.infoCode || existingDevice?.infoCode,
-    ),
-    warningCode: normalizeCode(
-      raw.warning_code || raw.warningCode || existingDevice?.warningCode,
-    ),
-    errorCode: normalizeCode(
-      raw.error_code || raw.errorCode || existingDevice?.errorCode,
-    ),
+    infoCode: normalizeCode(raw.info_code || raw.infoCode || existingDevice?.infoCode),
+    warningCode: normalizeCode(raw.warning_code || raw.warningCode || existingDevice?.warningCode),
+    errorCode: normalizeCode(raw.error_code || raw.errorCode || existingDevice?.errorCode),
     speedLimit: {
-      limit: toNumeric(
-        speedLimit.limit,
-        existingDevice?.speedLimit?.limit ?? null,
-      ),
+      limit: toNumeric(speedLimit.limit, existingDevice?.speedLimit?.limit ?? null),
       slowdownTime: toNumeric(
         speedLimit.slowdown_time ?? speedLimit.slowdownTime,
         existingDevice?.speedLimit?.slowdownTime ?? null,
       ),
-      stamp:
-        toIsoStringOrNull(speedLimit.stamp) ??
-        existingDevice?.speedLimit?.stamp ??
-        null,
+      stamp: toIsoStringOrNull(speedLimit.stamp) ?? existingDevice?.speedLimit?.stamp ?? null,
       moduleName: asText(
-        speedLimit.module_name ||
-          speedLimit.moduleName ||
-          existingDevice?.speedLimit?.moduleName,
+        speedLimit.module_name || speedLimit.moduleName || existingDevice?.speedLimit?.moduleName,
       ),
     },
     /**
@@ -529,10 +456,7 @@ export const normalizeDevice = (
       ...((raw.extra as Record<string, unknown>) || {}),
     },
   };
-  if (
-    !hasPose(normalizedDevice.fusionLoc) &&
-    hasPose(normalizedDevice.lidarLoc)
-  ) {
+  if (!hasPose(normalizedDevice.fusionLoc) && hasPose(normalizedDevice.lidarLoc)) {
     normalizedDevice.fusionLoc = { ...normalizedDevice.lidarLoc };
   }
 
@@ -545,9 +469,7 @@ export const normalizeDevice = (
       (raw.alerts as unknown[]).map((entry, index) => {
         const alert = asRecord(entry);
         return {
-          id:
-            asText(alert.id) ||
-            `${normalizedDevice.deviceId}-alert-${index + 1}`,
+          id: asText(alert.id) || `${normalizedDevice.deviceId}-alert-${index + 1}`,
           severity: normalizeSeverity(alert.severity),
           source: asText(alert.source) || "snapshot",
           title: asText(alert.title) || "设备告警",
@@ -557,9 +479,7 @@ export const normalizeDevice = (
           ts: asText(alert.ts) || normalizedDevice.stamp,
           // The occurrence's onset as the backend tracked it, so a page opened mid-incident
           // dates the alert to when it began rather than to its own first sight.
-          ...(asText(alert.firstSeenAt)
-            ? { firstSeenAt: asText(alert.firstSeenAt) }
-            : {}),
+          ...(asText(alert.firstSeenAt) ? { firstSeenAt: asText(alert.firstSeenAt) } : {}),
           // Preserve the backend's `active` flag: this branch reads a snapshot the backend
           // already derived, where every alert carries `active`, so dropping it here made a
           // live alert read as inactive. Default true (mirrors the vendor branch) but keep an
@@ -579,9 +499,7 @@ export const normalizeDevice = (
       (raw.alerts as unknown[]).map((entry, index) => {
         const alert = asRecord(entry);
         return {
-          id: asText(
-            alert.id || `${normalizedDevice.deviceId}-alert-${index + 1}`,
-          ),
+          id: asText(alert.id || `${normalizedDevice.deviceId}-alert-${index + 1}`),
           severity: normalizeSeverity(alert.severity),
           source: asText(alert.source || "device"),
           title: asText(alert.title || "设备告警"),
@@ -677,9 +595,7 @@ export const mergeSceneDefinitionParts = (
       : undefined,
 });
 
-export const normalizePathPoint = (
-  point: MaybePoint,
-): { x: number; y: number } | null => {
+export const normalizePathPoint = (point: MaybePoint): { x: number; y: number } | null => {
   if (!Number.isFinite(point?.x) || !Number.isFinite(point?.y)) {
     return null;
   }
@@ -689,11 +605,7 @@ export const normalizePathPoint = (
   };
 };
 
-export const pointsAreNear = (
-  left: MaybePoint,
-  right: MaybePoint,
-  epsilon = 0.05,
-): boolean =>
+export const pointsAreNear = (left: MaybePoint, right: MaybePoint, epsilon = 0.05): boolean =>
   Number.isFinite(left?.x) &&
   Number.isFinite(left?.y) &&
   Number.isFinite(right?.x) &&
@@ -712,16 +624,10 @@ export const TRAIL_MIN_DISTANCE = 0.12;
 export const pickTrailPose = (
   device: { fusionLoc?: MaybePoint; lidarLoc?: MaybePoint } | null | undefined,
 ): MaybePoint => {
-  if (
-    Number.isFinite(device?.fusionLoc?.x) &&
-    Number.isFinite(device?.fusionLoc?.y)
-  ) {
+  if (Number.isFinite(device?.fusionLoc?.x) && Number.isFinite(device?.fusionLoc?.y)) {
     return device!.fusionLoc;
   }
-  if (
-    Number.isFinite(device?.lidarLoc?.x) &&
-    Number.isFinite(device?.lidarLoc?.y)
-  ) {
+  if (Number.isFinite(device?.lidarLoc?.x) && Number.isFinite(device?.lidarLoc?.y)) {
     return device!.lidarLoc;
   }
   return null;

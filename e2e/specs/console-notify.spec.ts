@@ -17,9 +17,7 @@ test.describe("console notify", () => {
     await signIn(page);
   });
 
-  test("is reachable as a tab of 系统 and renders the outbound page", async ({
-    page,
-  }) => {
+  test("is reachable as a tab of 系统 and renders the outbound page", async ({ page }) => {
     await page.goto("/system");
     await page
       .getByRole("navigation", { name: "分区导航" })
@@ -28,9 +26,7 @@ test.describe("console notify", () => {
 
     await expect(page).toHaveURL(/\/system\/notify$/);
     // The section heading is 系统; the active tab names the page.
-    await expect(
-      page.getByRole("heading", { name: "系统", level: 2 }),
-    ).toBeVisible();
+    await expect(page.getByRole("heading", { name: "系统", level: 2 })).toBeVisible();
 
     const main = page.getByRole("main");
     // The 外发渠道 region lists the demo channels; their urlEnv is unset, so each reads 未配 env

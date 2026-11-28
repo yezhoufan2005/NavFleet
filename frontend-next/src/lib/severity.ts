@@ -1,8 +1,4 @@
-import {
-  SEVERITY_LABELS,
-  type CodeChannel,
-  type Severity,
-} from "@navfleet/shared";
+import { SEVERITY_LABELS, type CodeChannel, type Severity } from "@navfleet/shared";
 
 // The labels live in shared, so the outbound messages the backend sends read the same three words.
 export { SEVERITY_LABELS };
@@ -29,8 +25,7 @@ export const SEVERITY_RANK: Record<Severity, number> = {
  * Label for a severity that arrives as a plain string (a send-log row, a config list), where the
  * value is not statically a `Severity`. An unrecognized value falls back to itself.
  */
-export const severityLabel = (value: string): string =>
-  SEVERITY_LABELS[value as Severity] ?? value;
+export const severityLabel = (value: string): string => SEVERITY_LABELS[value as Severity] ?? value;
 
 /**
  * Labels for a report code's channel (error / warning / info), which mirror the severity tiers —

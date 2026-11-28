@@ -10,10 +10,7 @@
  */
 import UiSelect from "./UiSelect.vue";
 import UiPager from "./UiPager.vue";
-import {
-  PAGE_SIZE_OPTIONS,
-  type ListPageSizeOption,
-} from "@/composables/useListPagination";
+import { PAGE_SIZE_OPTIONS, type ListPageSizeOption } from "@/composables/useListPagination";
 
 const {
   page,
@@ -50,12 +47,7 @@ defineEmits<{
         @update:model-value="$emit('update:pageSize', $event)"
       />
     </label>
-    <UiPager
-      :page="page"
-      :page-count="pageCount"
-      jump
-      @update:page="$emit('update:page', $event)"
-    >
+    <UiPager :page="page" :page-count="pageCount" jump @update:page="$emit('update:page', $event)">
       <slot>
         第 {{ Math.min(page, pageCount) }} / {{ pageCount }} 页 · 共 {{ total }}
         {{ unit }}

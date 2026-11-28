@@ -6,10 +6,7 @@ import { expect, signIn, test } from "../support/fixtures";
  * shell with the session visible, and signing out puts the login form back.
  */
 test.describe("authentication", () => {
-  test("rejects a wrong password and stays on the login form", async ({
-    page,
-    browserIssues,
-  }) => {
+  test("rejects a wrong password and stays on the login form", async ({ page, browserIssues }) => {
     browserIssues.allowHttpFailure(401, /\/api\/auth\/login$/);
 
     await page.goto("/");
@@ -25,29 +22,21 @@ test.describe("authentication", () => {
     await expect(page.getByRole("navigation")).toHaveCount(0);
   });
 
-  test("signs in with valid credentials and reaches the landing page", async ({
-    page,
-  }) => {
+  test("signs in with valid credentials and reaches the landing page", async ({ page }) => {
     await signIn(page);
 
     await expect(page.getByRole("banner")).toContainText("智能车队监控平台");
     await expect(page.getByRole("banner")).toContainText(ADMIN.username);
     await expect(page.getByRole("banner")).toContainText("管理员");
-    await expect(
-      page.getByRole("link", { name: "总览", exact: true }),
-    ).toBeVisible();
-    await expect(
-      page.getByRole("heading", { name: "总览" }).first(),
-    ).toBeVisible();
+    await expect(page.getByRole("link", { name: "总览", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "总览" }).first()).toBeVisible();
   });
 
   test("logout returns to the login form", async ({ page }) => {
     await signIn(page);
 
     // Sign-out lives in the session menu, whose trigger is named after the user.
-    await page
-      .getByRole("button", { name: new RegExp(ADMIN.username) })
-      .click();
+    await page.getByRole("button", { name: new RegExp(ADMIN.username) }).click();
     await page.getByRole("menuitem", { name: "退出" }).click();
 
     await expect(page.getByRole("button", { name: "登录" })).toBeVisible();

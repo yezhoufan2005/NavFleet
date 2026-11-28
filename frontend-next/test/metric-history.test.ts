@@ -35,11 +35,7 @@ describe("buildMetricHistory", () => {
       sample("2026-11-03T09:00:00+08:00", 3),
     ]);
 
-    expect(result.series.map((s) => s.name)).toEqual([
-      "11-01",
-      "11-02",
-      "11-03",
-    ]);
+    expect(result.series.map((s) => s.name)).toEqual(["11-01", "11-02", "11-03"]);
     expect(result.table.dayLabels).toEqual(["11-01", "11-02", "11-03"]);
   });
 
@@ -63,9 +59,7 @@ describe("buildMetricHistory", () => {
       sample("2026-11-02T08:05:00+08:00", 2),
     ]);
 
-    expect(result.series[0]!.points[0]![0]).toBe(
-      result.series[1]!.points[0]![0],
-    );
+    expect(result.series[0]!.points[0]![0]).toBe(result.series[1]!.points[0]![0]);
     expect(result.series[0]!.points[0]![0]).toBe(REF_MIDNIGHT + 48 * BUCKET_MS);
   });
 
@@ -77,9 +71,7 @@ describe("buildMetricHistory", () => {
       sample("2026-11-03T08:30:00+08:00", "nope"),
     ]);
 
-    expect(result.series[2]!.points).toEqual([
-      [REF_MIDNIGHT + 48 * BUCKET_MS, 5],
-    ]);
+    expect(result.series[2]!.points).toEqual([[REF_MIDNIGHT + 48 * BUCKET_MS, 5]]);
   });
 
   it("excludes a sample older than the window or dated in the future", () => {
@@ -94,10 +86,7 @@ describe("buildMetricHistory", () => {
   });
 
   it("skips a sample whose timestamp does not parse", () => {
-    const result = build([
-      sample("not a date", 9),
-      sample("2026-11-03T08:00:00+08:00", 7),
-    ]);
+    const result = build([sample("not a date", 9), sample("2026-11-03T08:00:00+08:00", 7)]);
 
     expect(result.series[2]!.points).toHaveLength(1);
   });
@@ -133,10 +122,7 @@ describe("buildMetricHistory", () => {
 
   it("honours a different day count", () => {
     const result = build(
-      [
-        sample("2026-11-02T08:00:00+08:00", 1),
-        sample("2026-11-03T08:00:00+08:00", 2),
-      ],
+      [sample("2026-11-02T08:00:00+08:00", 1), sample("2026-11-03T08:00:00+08:00", 2)],
       2,
     );
     expect(result.series.map((s) => s.name)).toEqual(["11-02", "11-03"]);

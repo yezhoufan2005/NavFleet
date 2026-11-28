@@ -39,12 +39,7 @@ const { rows = 1, variant = "line" } = defineProps<{
 
 <template>
   <div class="skeleton-stack" aria-hidden="true">
-    <div
-      v-for="row in rows"
-      :key="row"
-      class="skeleton"
-      :class="`skeleton-${variant}`"
-    />
+    <div v-for="row in rows" :key="row" class="skeleton" :class="`skeleton-${variant}`" />
   </div>
 </template>
 

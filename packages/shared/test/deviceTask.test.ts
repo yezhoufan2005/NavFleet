@@ -1,10 +1,5 @@
 import { describe, it, expect } from "vitest";
-import {
-  formatTaskRoute,
-  formatTaskStep,
-  parseDeviceTask,
-  type DeviceTask,
-} from "../src/index";
+import { formatTaskRoute, formatTaskStep, parseDeviceTask, type DeviceTask } from "../src/index";
 
 const iso = (value: unknown): string | null =>
   typeof value === "number" ? new Date(value).toISOString() : null;
@@ -48,9 +43,7 @@ describe("parseDeviceTask", () => {
     const previous = task();
     expect(parseDeviceTask({}, previous, iso)).toBe(previous);
     expect(parseDeviceTask({ task: null }, previous, iso)).toBeNull();
-    expect(
-      parseDeviceTask({ task: { type: "搬运" } }, previous, iso),
-    ).toBeNull();
+    expect(parseDeviceTask({ task: { type: "搬运" } }, previous, iso)).toBeNull();
   });
 
   it("reads an already-normalised snapshot and tolerates missing parts", () => {
@@ -80,14 +73,8 @@ describe("parseDeviceTask", () => {
   });
 
   it("clamps a step past the total and drops a non-positive one", () => {
-    expect(
-      parseDeviceTask({ task: { id: "t", step: 5, steps: 4 } }, null, iso)
-        ?.step,
-    ).toBe(4);
-    expect(
-      parseDeviceTask({ task: { id: "t", step: 0, steps: 4 } }, null, iso)
-        ?.step,
-    ).toBeNull();
+    expect(parseDeviceTask({ task: { id: "t", step: 5, steps: 4 } }, null, iso)?.step).toBe(4);
+    expect(parseDeviceTask({ task: { id: "t", step: 0, steps: 4 } }, null, iso)?.step).toBeNull();
   });
 });
 

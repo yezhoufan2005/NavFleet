@@ -8,11 +8,7 @@
  * ISO 串，时序图要 `[epochMs, value]` 且旧点在前——mapper 已按桶起点升序，这里原样转。
  */
 
-import {
-  buildAvailabilityCsv,
-  buildBatteryCsv,
-  csvField,
-} from "@navfleet/shared";
+import { buildAvailabilityCsv, buildBatteryCsv, csvField } from "@navfleet/shared";
 import {
   DURATION_BUCKETS,
   type AlertStatsReport,
@@ -39,10 +35,7 @@ const PRESET_HOURS: Record<RangePreset, number> = {
 };
 
 /** ISO from/to window ending at `now` (epoch ms, injected so the window is unit-testable). */
-export const windowForPreset = (
-  preset: RangePreset,
-  now: number,
-): RangeWindow => ({
+export const windowForPreset = (preset: RangePreset, now: number): RangeWindow => ({
   from: new Date(now - PRESET_HOURS[preset] * 3_600_000).toISOString(),
   to: new Date(now).toISOString(),
 });
@@ -52,9 +45,7 @@ export const windowForPreset = (
  * 桶，趋势图几乎是空的，是加载后"看着没数据"的主因之一。短窗用「按小时」才有曲线，宽窗用「按天」才不
  * 至于上千桶拖慢。仅作默认：用户在 URL 里显式选了 bucket 就照它来，这个函数不参与。
  */
-export const defaultBucketForSpanMs = (
-  spanMs: number,
-): "hour" | "day" | "month" => {
+export const defaultBucketForSpanMs = (spanMs: number): "hour" | "day" | "month" => {
   const days = spanMs / 86_400_000;
   if (days <= 2) return "hour";
   if (days <= 92) return "day";
@@ -62,9 +53,7 @@ export const defaultBucketForSpanMs = (
 };
 
 /** 预设范围对应的默认粒度。 */
-export const defaultBucketForPreset = (
-  preset: RangePreset,
-): "hour" | "day" | "month" =>
+export const defaultBucketForPreset = (preset: RangePreset): "hour" | "day" | "month" =>
   defaultBucketForSpanMs(PRESET_HOURS[preset] * 3_600_000);
 
 /** deviceId → display name; falls back to the id when the fleet store has no name for it. */
@@ -82,9 +71,7 @@ export interface AvailabilitySummary {
  * 报表顶部 KPI 带用的全队汇总。在线率按时间加权（Σ onlineSeconds / Σ spanSeconds——离线时段车不上报，
  * 按帧数算会把它漏掉）；soc 按 totalSamples 加权并跳过 socMean 为 null 的桶。两者都做零除保护。
  */
-export const summarizeAvailability = (
-  report: AvailabilityReport,
-): AvailabilitySummary => {
+export const summarizeAvailability = (report: AvailabilityReport): AvailabilitySummary => {
   let online = 0;
   let total = 0;
   let socWeighted = 0;
@@ -150,40 +137,22 @@ const foldByBucket = (report: AvailabilityReport): Map<number, BucketFold> => {
 };
 
 /** 单台时用设备名，多台折叠时是车队均值——一条线，图例与数据表都清爽。 */
-const foldedName = (
-  report: AvailabilityReport,
-  nameOf: DeviceNameOf,
-): string =>
-  report.devices.length === 1
-    ? nameOf(report.devices[0]!.deviceId)
-    : "全部设备均值";
+const foldedName = (report: AvailabilityReport, nameOf: DeviceNameOf): string =>
+  report.devices.length === 1 ? nameOf(report.devices[0]!.deviceId) : "全部设备均值";
 
 /** 一台设备的在线率点列（百分比 0–100），按桶起点升序，空桶跳过。 */
-const deviceOnlinePoints = (
-  device: AvailabilityReport["devices"][number],
-): [number, number][] =>
+const deviceOnlinePoints = (device: AvailabilityReport["devices"][number]): [number, number][] =>
   device.buckets
     .filter((bucket) => bucket.spanSeconds > 0)
-    .map(
-      (bucket) =>
-        [bucketMs(bucket.bucketStart), bucket.onlineRatio * 100] as [
-          number,
-          number,
-        ],
-    )
+    .map((bucket) => [bucketMs(bucket.bucketStart), bucket.onlineRatio * 100] as [number, number])
     .filter(([ms]) => Number.isFinite(ms))
     .sort((left, right) => left[0] - right[0]);
 
 /** 一台设备的电量均值点列，按桶起点升序；无 soc 的桶跳过（不画成 0）。 */
-const deviceSocPoints = (
-  device: AvailabilityReport["devices"][number],
-): [number, number][] =>
+const deviceSocPoints = (device: AvailabilityReport["devices"][number]): [number, number][] =>
   device.buckets
     .filter((bucket) => bucket.socMean !== null)
-    .map(
-      (bucket) =>
-        [bucketMs(bucket.bucketStart), bucket.socMean!] as [number, number],
-    )
+    .map((bucket) => [bucketMs(bucket.bucketStart), bucket.socMean!] as [number, number])
     .filter(([ms]) => Number.isFinite(ms))
     .sort((left, right) => left[0] - right[0]);
 
@@ -207,10 +176,7 @@ export const onlineRatioSeries = (
   const points = [...foldByBucket(report).entries()]
     .filter(([, fold]) => fold.total > 0)
     .sort((left, right) => left[0] - right[0])
-    .map(
-      ([ms, fold]) =>
-        [ms, (fold.online / fold.total) * 100] as [number, number],
-    );
+    .map(([ms, fold]) => [ms, (fold.online / fold.total) * 100] as [number, number]);
   return points.length ? [{ name: foldedName(report, nameOf), points }] : [];
 };
 
@@ -231,10 +197,7 @@ export const socSeries = (
   const points = [...foldByBucket(report).entries()]
     .filter(([, fold]) => fold.socWeight > 0)
     .sort((left, right) => left[0] - right[0])
-    .map(
-      ([ms, fold]) =>
-        [ms, fold.socWeighted / fold.socWeight] as [number, number],
-    );
+    .map(([ms, fold]) => [ms, fold.socWeighted / fold.socWeight] as [number, number]);
   return points.length ? [{ name: foldedName(report, nameOf), points }] : [];
 };
 
@@ -279,12 +242,10 @@ export const deviceAvailabilityRows = (
         socWeight += bucket.totalSamples;
       }
       if (bucket.socMin !== null) {
-        socMin =
-          socMin === null ? bucket.socMin : Math.min(socMin, bucket.socMin);
+        socMin = socMin === null ? bucket.socMin : Math.min(socMin, bucket.socMin);
       }
       if (bucket.socMax != null) {
-        socMax =
-          socMax === null ? bucket.socMax : Math.max(socMax, bucket.socMax);
+        socMax = socMax === null ? bucket.socMax : Math.max(socMax, bucket.socMax);
       }
     }
     return {
@@ -342,10 +303,7 @@ export const sparklinePoints = (
  * 在线率/电量按（设备 × 桶）导出为 CSV（交班/汇报的刚需）：与定时报表邮件的附件同一份构造（shared）。
  * 桶起点按接口带回的部署时区写成本地时刻；旧后端不带时区时按浏览器时区。
  */
-export const availabilityCsv = (
-  report: AvailabilityReport,
-  nameOf: DeviceNameOf,
-): string =>
+export const availabilityCsv = (report: AvailabilityReport, nameOf: DeviceNameOf): string =>
   buildAvailabilityCsv(
     report,
     nameOf,
@@ -353,10 +311,7 @@ export const availabilityCsv = (
   );
 
 /** 电量单独导出，与在线率同口径（时区/分桶）——「导出详情」菜单里的「导出电量」。 */
-export const batteryCsv = (
-  report: AvailabilityReport,
-  nameOf: DeviceNameOf,
-): string =>
+export const batteryCsv = (report: AvailabilityReport, nameOf: DeviceNameOf): string =>
   buildBatteryCsv(
     report,
     nameOf,
@@ -371,10 +326,7 @@ export const batteryCsv = (
  * （无记录）时留空，不写 0——空单元格是「没有可算的样本」，0 会被读成「一条都没发生」。设备名用实时
  * 车队解析（`topDevices` 只带 id），无则回退 id。
  */
-export const buildAlertStatsCsv = (
-  report: AlertStatsReport,
-  nameOf: DeviceNameOf,
-): string => {
+export const buildAlertStatsCsv = (report: AlertStatsReport, nameOf: DeviceNameOf): string => {
   const lines = [["分组", "项", "数值"].map(csvField).join(",")];
   const push = (group: string, item: string, value: string | number): void => {
     lines.push([group, item, value].map(csvField).join(","));
@@ -382,8 +334,7 @@ export const buildAlertStatsCsv = (
 
   // Percent and whole seconds, as the page shows them; 持续时长 is onset → cleared, not a response
   // time to a human acknowledgement, so it does not say 处理.
-  const seconds = (ms: number | null): number | "" =>
-    ms === null ? "" : Math.round(ms / 1000);
+  const seconds = (ms: number | null): number | "" => (ms === null ? "" : Math.round(ms / 1000));
   const percent = (value: number | null): string =>
     value === null ? "" : (value * 100).toFixed(1);
   push("汇总", "消息总数", report.total);
@@ -426,19 +377,11 @@ export const buildAlertStatsCsv = (
  * 一天的四段处置构成，顺序即图例与堆叠顺序。未处置 = 总数 − 其余三段（三段互不重叠，见 shared
  * `ReportDailyDisposition`），不会为负。
  */
-const dispositionParts = (
-  entry: AlertStatsReport["daily"][number],
-): [string, number][] => [
+const dispositionParts = (entry: AlertStatsReport["daily"][number]): [string, number][] => [
   ["已认领", entry.claimed],
   ["已忽略", entry.ignored],
   ["自动恢复", entry.autoRecovered],
-  [
-    "未处置",
-    Math.max(
-      0,
-      entry.count - entry.claimed - entry.ignored - entry.autoRecovered,
-    ),
-  ],
+  ["未处置", Math.max(0, entry.count - entry.claimed - entry.ignored - entry.autoRecovered)],
 ];
 
 /**
@@ -465,9 +408,8 @@ export const dispositionTrend = (
  * 一类消息的显示名：报码消息就是码号（如「1501」），规则消息是标题（如「低电量预警」）。
  * 报码含义不进轴标签——码号短、对齐整齐，含义在 消息史 / 报码字典 里查。
  */
-export const messageTypeLabel = (
-  type: Pick<ReportMessageType, "title" | "code">,
-): string => (type.code === null ? type.title : String(type.code));
+export const messageTypeLabel = (type: Pick<ReportMessageType, "title" | "code">): string =>
+  type.code === null ? type.title : String(type.code);
 
 /** 高频消息类型的前 `n` 类（`Infinity` = 全部），柱色取该类最重的严重度。 */
 export const topMessageTypes = (
@@ -492,8 +434,7 @@ export const durationHistogram = (
     color: palette.status[key],
     data: DURATION_BUCKETS.map(
       (bucket) =>
-        report.durationBuckets.find((entry) => entry.bucket === bucket.key)
-          ?.bySeverity[key] ?? 0,
+        report.durationBuckets.find((entry) => entry.bucket === bucket.key)?.bySeverity[key] ?? 0,
     ),
   })),
 });
@@ -504,9 +445,7 @@ export const durationSlices = (
   palette: ChartPalette,
 ): { label: string; value: number; color: string }[] =>
   DURATION_BUCKETS.map((bucket, index) => {
-    const counts = report.durationBuckets.find(
-      (entry) => entry.bucket === bucket.key,
-    )?.bySeverity;
+    const counts = report.durationBuckets.find((entry) => entry.bucket === bucket.key)?.bySeverity;
     return {
       label: bucket.label,
       value: counts ? counts.critical + counts.warning + counts.notice : 0,

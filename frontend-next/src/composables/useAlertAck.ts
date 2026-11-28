@@ -43,8 +43,7 @@ export const useAlertAck = () => {
   const fleet = useFleetStore();
   const auth = useAuth();
 
-  const eventKey = (deviceId: string, id: string): string =>
-    `${deviceId}:${id}`;
+  const eventKey = (deviceId: string, id: string): string => `${deviceId}:${id}`;
 
   /** Optimistic overlay entry using the current user as best-effort actor; the WS broadcast
    *  that follows carries the authoritative `ackedBy`/`ackedAt` and overwrites it. */
@@ -53,11 +52,7 @@ export const useAlertAck = () => {
     ackedAt: new Date().toISOString(),
   });
 
-  const acknowledge = async (
-    deviceId: string,
-    id: string,
-    comment?: string,
-  ): Promise<boolean> => {
+  const acknowledge = async (deviceId: string, id: string, comment?: string): Promise<boolean> => {
     if (!deviceId || !id || fleet.isAlertAcked(deviceId, id)) return false;
     const key = eventKey(deviceId, id);
     fleet.applyAck(key, optimisticEntry());
@@ -83,10 +78,7 @@ export const useAlertAck = () => {
     }
   };
 
-  const unacknowledge = async (
-    deviceId: string,
-    id: string,
-  ): Promise<boolean> => {
+  const unacknowledge = async (deviceId: string, id: string): Promise<boolean> => {
     if (!deviceId || !id || !fleet.isAlertAcked(deviceId, id)) return false;
     const key = eventKey(deviceId, id);
     const previous = fleet.getAck(deviceId, id);
@@ -105,24 +97,16 @@ export const useAlertAck = () => {
   };
 
   /** Acknowledge a set, returning the refs that actually changed so a caller can offer undo. */
-  const acknowledgeMany = async (
-    refs: readonly AlertRef[],
-  ): Promise<AlertRef[]> => {
+  const acknowledgeMany = async (refs: readonly AlertRef[]): Promise<AlertRef[]> => {
     const results = await Promise.all(
-      refs.map(async (ref) =>
-        (await acknowledge(ref.deviceId, ref.id)) ? ref : null,
-      ),
+      refs.map(async (ref) => ((await acknowledge(ref.deviceId, ref.id)) ? ref : null)),
     );
     return results.filter((ref): ref is AlertRef => ref !== null);
   };
 
-  const unacknowledgeMany = async (
-    refs: readonly AlertRef[],
-  ): Promise<AlertRef[]> => {
+  const unacknowledgeMany = async (refs: readonly AlertRef[]): Promise<AlertRef[]> => {
     const results = await Promise.all(
-      refs.map(async (ref) =>
-        (await unacknowledge(ref.deviceId, ref.id)) ? ref : null,
-      ),
+      refs.map(async (ref) => ((await unacknowledge(ref.deviceId, ref.id)) ? ref : null)),
     );
     return results.filter((ref): ref is AlertRef => ref !== null);
   };
@@ -134,9 +118,7 @@ export const useAlertAck = () => {
    * operator+ (the view guards this); the backend would 403 an unprivileged migration and the
    * key would be left in place for a later privileged session to pick up.
    */
-  const migrateLegacyAcks = async (
-    activeRefs: readonly AlertRef[],
-  ): Promise<void> => {
+  const migrateLegacyAcks = async (activeRefs: readonly AlertRef[]): Promise<void> => {
     if (legacyMigrationDone) return;
     legacyMigrationDone = true;
 
@@ -162,9 +144,7 @@ export const useAlertAck = () => {
     const targets = activeRefs.filter(
       (ref) => legacy.has(ref.id) && !fleet.isAlertAcked(ref.deviceId, ref.id),
     );
-    await Promise.allSettled(
-      targets.map((ref) => acknowledge(ref.deviceId, ref.id)),
-    );
+    await Promise.allSettled(targets.map((ref) => acknowledge(ref.deviceId, ref.id)));
     try {
       localStorage.removeItem(STORAGE_KEY);
     } catch {

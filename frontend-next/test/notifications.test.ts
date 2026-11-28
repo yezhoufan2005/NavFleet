@@ -1,9 +1,5 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from "vitest";
-import {
-  notify,
-  useNotifications,
-  __resetNotifications,
-} from "@/composables/useNotifications";
+import { notify, useNotifications, __resetNotifications } from "@/composables/useNotifications";
 
 describe("useNotifications", () => {
   beforeEach(() => {

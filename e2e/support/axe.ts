@@ -14,9 +14,7 @@ import { AxeBuilder } from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { expect } from "./fixtures";
 
-export type AxeViolation = Awaited<
-  ReturnType<AxeBuilder["analyze"]>
->["violations"][number];
+export type AxeViolation = Awaited<ReturnType<AxeBuilder["analyze"]>>["violations"][number];
 
 /**
  * An entry in axe's `incomplete` bucket, flattened to what a human reviewer needs.
@@ -41,9 +39,7 @@ const BLOCKING_IMPACTS = new Set(["serious", "critical"]);
 /** WCAG 2.1 A + AA — the conformance target, and nothing beyond it. */
 const TAGS = ["wcag2a", "wcag2aa"];
 
-export const formatViolations = (
-  violations: readonly AxeViolation[],
-): string => {
+export const formatViolations = (violations: readonly AxeViolation[]): string => {
   if (violations.length === 0) {
     return "  (axe reported no violations at all)";
   }
@@ -88,25 +84,16 @@ export const settleTransitions = (page: Page): Promise<void> =>
     const running = document
       .getAnimations()
       .filter((animation) => animation instanceof CSSTransition);
-    await Promise.all(
-      running.map((animation) => animation.finished.catch(() => undefined)),
-    );
+    await Promise.all(running.map((animation) => animation.finished.catch(() => undefined)));
   });
 
 /** Analyse the current page and fail on any serious/critical violation. */
-export const expectAccessible = async (
-  page: Page,
-  view: string,
-): Promise<void> => {
+export const expectAccessible = async (page: Page, view: string): Promise<void> => {
   await settleTransitions(page);
 
-  const { violations } = await new AxeBuilder({ page })
-    .withTags(TAGS)
-    .analyze();
+  const { violations } = await new AxeBuilder({ page }).withTags(TAGS).analyze();
 
-  const blocking = violations.filter((violation) =>
-    BLOCKING_IMPACTS.has(violation.impact ?? ""),
-  );
+  const blocking = violations.filter((violation) => BLOCKING_IMPACTS.has(violation.impact ?? ""));
 
   // `soft` so one bad view does not hide the others — the test still fails, it just
   // audits all of them first. Asserted on the compact `id (impact)` list so the diff
@@ -127,14 +114,9 @@ export const expectAccessible = async (
  * gate (`expectAccessible`) ignores this bucket by design because axe itself could
  * not reach a verdict on it.
  */
-export const collectIncomplete = async (
-  page: Page,
-  view: string,
-): Promise<IncompleteFinding[]> => {
+export const collectIncomplete = async (page: Page, view: string): Promise<IncompleteFinding[]> => {
   await settleTransitions(page);
-  const { incomplete } = await new AxeBuilder({ page })
-    .withTags(TAGS)
-    .analyze();
+  const { incomplete } = await new AxeBuilder({ page }).withTags(TAGS).analyze();
   return incomplete.map((result) => ({
     view,
     rule: result.id,

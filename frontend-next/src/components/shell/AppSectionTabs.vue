@@ -30,13 +30,10 @@ const { can } = useAuth();
 const tabs = computed<readonly SectionTab[]>(() => {
   const withTabs = route.matched.filter((record) => record.meta.tabs?.length);
   const owner = withTabs.at(-1);
-  return (owner?.meta.tabs ?? []).filter(
-    (tab) => !tab.capability || can(tab.capability),
-  );
+  return (owner?.meta.tabs ?? []).filter((tab) => !tab.capability || can(tab.capability));
 });
 
-const IDLE_CLASS =
-  "border-transparent text-ink-muted hover:border-border-strong hover:text-ink";
+const IDLE_CLASS = "border-transparent text-ink-muted hover:border-border-strong hover:text-ink";
 const ACTIVE_CLASS = "border-brand text-ink";
 </script>
 
@@ -50,11 +47,7 @@ const ACTIVE_CLASS = "border-brand text-ink";
     the tabs' `-mb-px` (which laps the bottom border onto the strip's own) then pokes one pixel past
     the box and raises a spurious vertical scrollbar. The handful of short tabs never need to scroll.
   -->
-  <nav
-    v-if="tabs.length > 1"
-    aria-label="分区导航"
-    class="-mt-4 flex gap-1 border-b border-border"
-  >
+  <nav v-if="tabs.length > 1" aria-label="分区导航" class="-mt-4 flex gap-1 border-b border-border">
     <RouterLink
       v-for="tab in tabs"
       :key="tab.routeName"

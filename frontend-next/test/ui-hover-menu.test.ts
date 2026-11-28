@@ -16,10 +16,8 @@ const mountMenu = () =>
     attachTo: document.body,
   });
 
-const menu = (wrapper: ReturnType<typeof mountMenu>) =>
-  wrapper.get('[role="menu"]');
-const trigger = (wrapper: ReturnType<typeof mountMenu>) =>
-  wrapper.findAll("button")[0]!;
+const menu = (wrapper: ReturnType<typeof mountMenu>) => wrapper.get('[role="menu"]');
+const trigger = (wrapper: ReturnType<typeof mountMenu>) => wrapper.findAll("button")[0]!;
 
 describe("UiHoverMenu", () => {
   it("悬停展开、移出收起", async () => {
@@ -51,9 +49,7 @@ describe("UiHoverMenu", () => {
     await trigger(wrapper).trigger("click");
     expect(menu(wrapper).isVisible()).toBe(true);
 
-    document.body.dispatchEvent(
-      new MouseEvent("pointerdown", { bubbles: true }),
-    );
+    document.body.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
     await wrapper.vm.$nextTick();
     expect(menu(wrapper).isVisible()).toBe(false);
 

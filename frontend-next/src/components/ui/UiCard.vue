@@ -39,10 +39,7 @@ const hasHeader = computed(() => Boolean(title) || Boolean(slots.header));
 <template>
   <component
     :is="as"
-    :class="[
-      'rounded-md border border-border bg-surface-raised',
-      PADDING[padding],
-    ]"
+    :class="['rounded-md border border-border bg-surface-raised', PADDING[padding]]"
   >
     <div v-if="hasHeader" class="mb-3 flex items-start justify-between gap-3">
       <slot name="header">

@@ -9,14 +9,8 @@ import { createAppRouter } from "@/router";
 import { useFleetStore } from "@/stores/fleet";
 import { createAuthGuard } from "@/router/guards";
 import { useAuth, __resetAuth } from "@/composables/useAuth";
-import {
-  __resetNotifications,
-  useNotifications,
-} from "@/composables/useNotifications";
-import {
-  __resetAlertSound,
-  __setAudioContextFactory,
-} from "@/composables/useAlertSound";
+import { __resetNotifications, useNotifications } from "@/composables/useNotifications";
+import { __resetAlertSound, __setAudioContextFactory } from "@/composables/useAlertSound";
 import { SIDEBAR_STORAGE_KEY } from "@/composables/useSidebar";
 import { THEME_STORAGE_KEY } from "@/composables/useTheme";
 import { acceptLastSocket, openedSockets, setViewportWidth } from "./setup";
@@ -67,14 +61,10 @@ let router: Router;
  * device invented out of the `user` object. The tests that follow would still pass,
  * which is precisely the problem.
  */
-const routedFetch = (
-  session: Response,
-  fleet: Response = jsonResponse(FLEET),
-) =>
+const routedFetch = (session: Response, fleet: Response = jsonResponse(FLEET)) =>
   vi.fn((input: RequestInfo | URL) => {
     const url = requestUrl(input);
-    if (url.includes("/scenes"))
-      return Promise.resolve(jsonResponse({ items: [] }));
+    if (url.includes("/scenes")) return Promise.resolve(jsonResponse({ items: [] }));
     if (url.includes("/fleet/snapshot")) return Promise.resolve(fleet);
     return Promise.resolve(session);
   });
@@ -110,17 +100,13 @@ const signedIn = async (path = "/") => {
   return mountApp(path);
 };
 
-const openSessionMenu = async (
-  wrapper: Awaited<ReturnType<typeof mountApp>>,
-): Promise<void> => {
+const openSessionMenu = async (wrapper: Awaited<ReturnType<typeof mountApp>>): Promise<void> => {
   await wrapper.find("header button[aria-haspopup]").trigger("click");
   await flushPromises();
 };
 
 /** The menu renders through a portal, so it is in the body rather than the wrapper. */
-const menuItems = (
-  role: "menuitem" | "menuitemradio" | "menuitemcheckbox",
-): HTMLElement[] => [
+const menuItems = (role: "menuitem" | "menuitemradio" | "menuitemcheckbox"): HTMLElement[] => [
   ...document.body.querySelectorAll<HTMLElement>(`[role='${role}']`),
 ];
 
@@ -225,9 +211,7 @@ describe("session states", () => {
   it("returns to the deep link it was given once signed in", async () => {
     fetchMock.mockResolvedValueOnce(new Response(null, { status: 401 }));
     const wrapper = await mountApp("/alerts?severity=critical");
-    expect(router.currentRoute.value.query.redirect).toBe(
-      "/alerts?severity=critical",
-    );
+    expect(router.currentRoute.value.query.redirect).toBe("/alerts?severity=critical");
 
     fetchMock.mockResolvedValueOnce(jsonResponse({ user: ADMIN }));
     await wrapper.find('input[name="username"]').setValue("admin");
@@ -237,10 +221,7 @@ describe("session states", () => {
 
     // The target view is a lazy chunk, so the navigation settles after its import.
     await vi.waitFor(
-      () =>
-        expect(router.currentRoute.value.fullPath).toBe(
-          "/alerts?severity=critical",
-        ),
+      () => expect(router.currentRoute.value.fullPath).toBe("/alerts?severity=critical"),
       { timeout: 10_000 },
     );
   });
@@ -265,9 +246,7 @@ describe("landmarks", () => {
     // Both are named, because there are two of them: an unnamed one would make
     // "jump to navigation" a coin flip. DOM order follows the visual layout — the
     // top bar (which holds the trail) sits above the rail.
-    const labels = wrapper
-      .findAll("nav")
-      .map((nav) => nav.attributes("aria-label"));
+    const labels = wrapper.findAll("nav").map((nav) => nav.attributes("aria-label"));
     expect(labels).toEqual(["面包屑", "主导航"]);
   });
 
@@ -349,9 +328,7 @@ describe("the alert badge in the navigation", () => {
       jsonResponse({ user: ADMIN }),
       jsonResponse({
         ...FLEET,
-        devices: [
-          { deviceId: "agv-01", deviceName: "AGV 01", online: true, ...codes },
-        ],
+        devices: [{ deviceId: "agv-01", deviceName: "AGV 01", online: true, ...codes }],
       }),
     );
     vi.stubGlobal("fetch", fetchMock);
@@ -359,9 +336,7 @@ describe("the alert badge in the navigation", () => {
   };
 
   const badge = (wrapper: Awaited<ReturnType<typeof mountApp>>) =>
-    wrapper
-      .findAll("nav[aria-label='主导航'] a")
-      .find((link) => link.text().includes("消息"))!;
+    wrapper.findAll("nav[aria-label='主导航'] a").find((link) => link.text().includes("消息"))!;
 
   it("tells the operator something is waiting without leaving the page", async () => {
     // v1.0.0 had this (`frontend/src/App.vue:123-126`) and the port dropped it: on 设备 /
@@ -456,9 +431,7 @@ describe("sidebar", () => {
     setViewportWidth(900);
     await flushPromises();
 
-    expect(wrapper.find("header button").attributes("aria-label")).toBe(
-      "打开导航",
-    );
+    expect(wrapper.find("header button").attributes("aria-label")).toBe("打开导航");
   });
 });
 
@@ -475,9 +448,7 @@ describe("session menu", () => {
     const wrapper = await signedIn();
     await openSessionMenu(wrapper);
 
-    const logout = menuItems("menuitem").find((item) =>
-      item.textContent?.includes("退出"),
-    );
+    const logout = menuItems("menuitem").find((item) => item.textContent?.includes("退出"));
     expect(logout).toBeDefined();
 
     fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
@@ -494,9 +465,7 @@ describe("session menu", () => {
     // The menu also carries the sound preferences, so this asserts the theme
     // group is intact rather than that it is the only radio group in the menu.
     const options = menuItems("menuitemradio");
-    const labels = options.map((option) =>
-      option.textContent?.replace(/[\s✓]/g, ""),
-    );
+    const labels = options.map((option) => option.textContent?.replace(/[\s✓]/g, ""));
     expect(labels.slice(0, 3)).toEqual(["跟随系统", "浅色", "深色"]);
 
     options.find((option) => option.textContent?.includes("深色"))?.click();
@@ -554,10 +523,7 @@ describe("the realtime indicator", () => {
   });
 
   it("says the backend is down rather than showing an idle dot", async () => {
-    fetchMock = routedFetch(
-      jsonResponse({ user: ADMIN }),
-      new Response(null, { status: 503 }),
-    );
+    fetchMock = routedFetch(jsonResponse({ user: ADMIN }), new Response(null, { status: 503 }));
     vi.stubGlobal("fetch", fetchMock);
     const wrapper = await mountApp();
     await flushPromises();
@@ -646,11 +612,9 @@ describe("recovering from a dead backend", () => {
     await retry(wrapper)!.trigger("click");
     await flushPromises();
 
-    expect(
-      fetchMock.mock.calls.some(([url]) =>
-        String(url).includes("/fleet/snapshot"),
-      ),
-    ).toBe(true);
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/fleet/snapshot"))).toBe(
+      true,
+    );
     // Still 503, so the operator is told rather than left watching an unchanged badge.
     expect(useNotifications().items.at(-1)?.message).toContain("仍然无法连接");
   });
@@ -746,9 +710,7 @@ describe("the sound control", () => {
     await flushPromises();
 
     await openSessionMenu(wrapper);
-    const mute = menuItems("menuitemcheckbox").find((item) =>
-      item.textContent?.includes("静音"),
-    );
+    const mute = menuItems("menuitemcheckbox").find((item) => item.textContent?.includes("静音"));
     expect(mute?.getAttribute("aria-checked")).toBe("true");
   });
 });

@@ -11,8 +11,4 @@
  * defect that makes a test pass for the wrong reason, and one copy is one place to fix.
  */
 export const requestUrl = (input: RequestInfo | URL): string =>
-  typeof input === "string"
-    ? input
-    : input instanceof URL
-      ? input.href
-      : input.url;
+  typeof input === "string" ? input : input instanceof URL ? input.href : input.url;

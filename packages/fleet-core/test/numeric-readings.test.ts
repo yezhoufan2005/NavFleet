@@ -9,9 +9,7 @@ import { formatNumber } from "../src/formatters";
  * The helper now lives once in `@navfleet/shared` (the backend's ingest uses the same copy);
  * this table pins it as the console reaches it, next to the formatter downstream.
  */
-const NUMERIC_CASES: ReadonlyArray<
-  [label: string, input: unknown, expected: number | null]
-> = [
+const NUMERIC_CASES: ReadonlyArray<[label: string, input: unknown, expected: number | null]> = [
   ["a number", 42, 42],
   ["a real zero", 0, 0],
   ["a negative number", -3.5, -3.5],

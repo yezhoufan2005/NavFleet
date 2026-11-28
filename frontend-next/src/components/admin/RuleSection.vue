@@ -25,14 +25,7 @@ export interface ScopeOption {
   label: string;
 }
 
-const {
-  enabled,
-  scope,
-  scopeLabel,
-  deviceOptions,
-  formationOptions,
-  disabled,
-} = defineProps<{
+const { enabled, scope, scopeLabel, deviceOptions, formationOptions, disabled } = defineProps<{
   title: string;
   enabled: boolean;
   scope: RuleScopeModel;
@@ -49,16 +42,11 @@ const emit = defineEmits<{
 }>();
 
 /** Keep an already-selected id listed even if it has left the fleet, so it can still be removed. */
-const mergeOptions = (
-  base: readonly ScopeOption[],
-  selected: readonly string[],
-): ScopeOption[] => {
+const mergeOptions = (base: readonly ScopeOption[], selected: readonly string[]): ScopeOption[] => {
   const known = new Set(base.map((option) => option.value));
   return [
     ...base,
-    ...selected
-      .filter((value) => !known.has(value))
-      .map((value) => ({ value, label: value })),
+    ...selected.filter((value) => !known.has(value)).map((value) => ({ value, label: value })),
   ];
 };
 
@@ -77,9 +65,7 @@ const patchScope = (patch: Partial<RuleScopeModel>): void =>
         class="size-4"
         :checked="enabled"
         :disabled="disabled"
-        @change="
-          emit('update:enabled', ($event.target as HTMLInputElement).checked)
-        "
+        @change="emit('update:enabled', ($event.target as HTMLInputElement).checked)"
       />
       {{ title }}
     </label>

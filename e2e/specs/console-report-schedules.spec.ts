@@ -12,9 +12,7 @@ test.describe("console report schedules", () => {
     await signIn(page);
   });
 
-  test("is reachable as a tab of 报表 and renders the schedule editor", async ({
-    page,
-  }) => {
+  test("is reachable as a tab of 报表 and renders the schedule editor", async ({ page }) => {
     await page.goto("/reports");
     await page
       .getByRole("navigation", { name: "分区导航" })
@@ -23,9 +21,7 @@ test.describe("console report schedules", () => {
 
     await expect(page).toHaveURL(/\/reports\/schedules$/);
     // The section heading is 报表; the active tab names the page.
-    await expect(
-      page.getByRole("heading", { name: "报表", level: 2 }),
-    ).toBeVisible();
+    await expect(page.getByRole("heading", { name: "报表", level: 2 })).toBeVisible();
 
     const main = page.getByRole("main");
     // The seeded demo ships a reports.json with two schedules; the table lists them by id.

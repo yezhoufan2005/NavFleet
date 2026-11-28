@@ -9,9 +9,12 @@
     "build": "vue-tsc --noEmit -p tsconfig.json && vite build && node scripts/assert-no-dev-only-chunks.mjs && node scripts/assert-first-load-budget.mjs",
     "preview": "vite preview --port 4273",
     "lint": "eslint . --max-warnings 0",
-    "format:check": "prettier --check \"src/**/*.{ts,vue,css}\" \"test/**/*.ts\" \"scripts/**/*.mjs\"",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write \"src/**/*.{ts,vue,css}\" \"test/**/*.ts\" \"scripts/**/*.mjs\" \"*.{js,ts,json,html}\"",
+    "format:check": "prettier --check \"src/**/*.{ts,vue,css}\" \"test/**/*.ts\" \"scripts/**/*.mjs\" \"*.{js,ts,json,html}\"",
     "typecheck": "vue-tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
+    "test:watch": "vitest",
     "test:coverage": "vitest run --coverage"
   },
   "dependencies": {

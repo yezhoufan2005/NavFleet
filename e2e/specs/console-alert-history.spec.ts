@@ -28,9 +28,7 @@ test.describe("console alert history", () => {
     await expect(page.getByRole("main").getByText("暂无已清除")).toBeVisible();
   });
 
-  test("keeps the old /alert-history deep link working via a redirect", async ({
-    page,
-  }) => {
+  test("keeps the old /alert-history deep link working via a redirect", async ({ page }) => {
     // No cleared alerts in the seed, so the tab lands on its empty state — which names what
     // is missing and links to the page that can say whether Mongo is connected.
     await page.goto("/alert-history");
@@ -38,8 +36,9 @@ test.describe("console alert history", () => {
 
     const main = page.getByRole("main");
     await expect(main.getByText("MongoDB")).toBeVisible();
-    await expect(
-      main.getByRole("link", { name: "系统 / 状态" }),
-    ).toHaveAttribute("href", "/system");
+    await expect(main.getByRole("link", { name: "系统 / 状态" })).toHaveAttribute(
+      "href",
+      "/system",
+    );
   });
 });

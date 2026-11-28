@@ -13,8 +13,7 @@ import type { DeviceAlert, DeviceSnapshot, Severity } from "@navfleet/shared";
  * Framework-free and DOM-free like everything else in this package, so both
  * frontends can import it rather than each keeping a copy honest.
  */
-export type DeviceTone =
-  "normal" | "notice" | "warning" | "critical" | "offline";
+export type DeviceTone = "normal" | "notice" | "warning" | "critical" | "offline";
 
 /**
  * Severity order, worst first. Exported because sorting a device list by "who needs
@@ -73,10 +72,9 @@ const SEVERITY_TONE: Record<Severity, DeviceTone> = {
  * overview's 待处理项, while 消息 and the badge counted its warning.
  */
 export const getDeviceTone = (
-  device: Pick<
-    DeviceSnapshot,
-    "online" | "errorCode" | "warningCode" | "infoCode"
-  > & { alerts?: readonly Pick<DeviceAlert, "severity">[] },
+  device: Pick<DeviceSnapshot, "online" | "errorCode" | "warningCode" | "infoCode"> & {
+    alerts?: readonly Pick<DeviceAlert, "severity">[];
+  },
 ): DeviceTone => {
   if (!device.online) return "offline";
   const tones: DeviceTone[] = (device.alerts ?? []).map(
@@ -86,8 +84,7 @@ export const getDeviceTone = (
   if (hasCode(device.warningCode?.code)) tones.push("warning");
   if (hasCode(device.infoCode?.code)) tones.push("notice");
   return tones.reduce<DeviceTone>(
-    (worst, tone) =>
-      deviceToneRank(tone) < deviceToneRank(worst) ? tone : worst,
+    (worst, tone) => (deviceToneRank(tone) < deviceToneRank(worst) ? tone : worst),
     "normal",
   );
 };
@@ -102,11 +99,7 @@ export const getDeviceTone = (
 export const activeCodeText = (
   device: Pick<DeviceSnapshot, "errorCode" | "warningCode" | "infoCode">,
 ): string => {
-  for (const channel of [
-    device.errorCode,
-    device.warningCode,
-    device.infoCode,
-  ]) {
+  for (const channel of [device.errorCode, device.warningCode, device.infoCode]) {
     if (hasCode(channel?.code) && channel?.info) return channel.info;
   }
   return "";
@@ -124,11 +117,8 @@ const CODE_SOURCES = new Set(["info_code", "warning_code", "error_code"]);
  * other message (a rule, an offline mark, a device's own alarm) carries its meaning in
  * the title.
  */
-export const alertHeadline = (
-  alert: Pick<DeviceAlert, "title" | "detail" | "source">,
-): string =>
+export const alertHeadline = (alert: Pick<DeviceAlert, "title" | "detail" | "source">): string =>
   CODE_SOURCES.has(alert.source) && alert.detail ? alert.detail : alert.title;
 
 /** Lower is worse. `-1` for a tone this module does not know. */
-export const deviceToneRank = (tone: DeviceTone): number =>
-  DEVICE_TONE_SEVERITY.indexOf(tone);
+export const deviceToneRank = (tone: DeviceTone): number => DEVICE_TONE_SEVERITY.indexOf(tone);

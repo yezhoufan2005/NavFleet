@@ -78,9 +78,7 @@ const median = (values: number[]): number | null => {
   if (values.length === 0) return null;
   const sorted = [...values].sort((left, right) => left - right);
   const mid = Math.floor(sorted.length / 2);
-  return sorted.length % 2 === 0
-    ? (sorted[mid - 1]! + sorted[mid]!) / 2
-    : sorted[mid]!;
+  return sorted.length % 2 === 0 ? (sorted[mid - 1]! + sorted[mid]!) / 2 : sorted[mid]!;
 };
 
 export interface AlertStatsOptions {
@@ -133,9 +131,7 @@ export const computeAlertStats = (
     }
 
     // A duration exists only when the alert has both an onset and a clear time.
-    const cleared = record.clearedAt
-      ? Date.parse(String(record.clearedAt))
-      : NaN;
+    const cleared = record.clearedAt ? Date.parse(String(record.clearedAt)) : NaN;
     const isCleared = Number.isFinite(cleared);
 
     // Disposition tallies, disjoint and matching the server: ignore supersedes a claim, and an
@@ -152,8 +148,7 @@ export const computeAlertStats = (
   const topDevices = [...deviceCounts.values()]
     .sort(
       (left, right) =>
-        right.count - left.count ||
-        left.deviceName.localeCompare(right.deviceName, "zh-Hans-CN"),
+        right.count - left.count || left.deviceName.localeCompare(right.deviceName, "zh-Hans-CN"),
     )
     .slice(0, topN);
 

@@ -1,12 +1,4 @@
-import {
-  describe,
-  it,
-  expect,
-  beforeEach,
-  afterEach,
-  vi,
-  type Mock,
-} from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi, type Mock } from "vitest";
 import {
   BACKDROP_CACHE_LIMIT,
   loadPointCloudBackdrop,
@@ -87,9 +79,7 @@ const installCanvasStub = (): void => {
 beforeEach(() => {
   __clearBackdropCache();
   installCanvasStub();
-  fetchMock = vi.fn(() =>
-    Promise.resolve(new Response(pcdBuffer(), { status: 200 })),
-  );
+  fetchMock = vi.fn(() => Promise.resolve(new Response(pcdBuffer(), { status: 200 })));
   vi.stubGlobal("fetch", fetchMock);
 });
 
@@ -126,10 +116,7 @@ describe("loading", () => {
       ),
     );
 
-    await loadPointCloudBackdrop(
-      { ...SCENE, pointCloudMetaUrl: "/scenes/yard.json" },
-      DARK,
-    );
+    await loadPointCloudBackdrop({ ...SCENE, pointCloudMetaUrl: "/scenes/yard.json" }, DARK);
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
@@ -173,10 +160,7 @@ describe("the cache", () => {
     // console left open across a shift's worth of scenes — doubled by themes — grew a
     // set of multi-megabyte strings that nothing could reclaim.
     for (let index = 0; index < BACKDROP_CACHE_LIMIT + 3; index += 1) {
-      await loadPointCloudBackdrop(
-        { ...SCENE, pointCloudUrl: `/scenes/scene-${index}.pcd` },
-        DARK,
-      );
+      await loadPointCloudBackdrop({ ...SCENE, pointCloudUrl: `/scenes/scene-${index}.pcd` }, DARK);
     }
     expect(__cachedBackdropCount()).toBe(BACKDROP_CACHE_LIMIT);
   });
@@ -194,10 +178,7 @@ describe("the cache", () => {
       await loadPointCloudBackdrop(first, DARK);
     }
     fetchMock.mockClear();
-    await loadPointCloudBackdrop(
-      { ...SCENE, pointCloudUrl: "/scenes/last.pcd" },
-      DARK,
-    );
+    await loadPointCloudBackdrop({ ...SCENE, pointCloudUrl: "/scenes/last.pcd" }, DARK);
 
     await loadPointCloudBackdrop(first, DARK);
     expect(fetchMock).toHaveBeenCalledTimes(1); // only `last`, so `first` survived

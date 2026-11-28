@@ -26,9 +26,7 @@ if (!existsSync(DIST)) {
 
 // Opting in is how the bundle cost gets measured, so the check steps aside for it.
 if (process.env.VITE_CHART_PERF) {
-  console.log(
-    "[dev-only-chunks] VITE_CHART_PERF set — harness expected, skipped",
-  );
+  console.log("[dev-only-chunks] VITE_CHART_PERF set — harness expected, skipped");
   process.exit(0);
 }
 

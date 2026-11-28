@@ -23,13 +23,11 @@ enableAutoUnmount(afterEach);
 // Charts need a canvas jsdom lacks; stub them and assert the view feeds them the right data.
 const lineStub = {
   props: ["series", "label"],
-  template:
-    '<div class="line-stub" :data-label="label" :data-series="series.length" />',
+  template: '<div class="line-stub" :data-label="label" :data-series="series.length" />',
 };
 const barStub = {
   props: ["data", "label"],
-  template:
-    '<div class="bar-stub" :data-label="label" :data-count="data.length" />',
+  template: '<div class="bar-stub" :data-label="label" :data-count="data.length" />',
 };
 
 const pieStub = {
@@ -54,9 +52,7 @@ const alertChartLabels = (wrapper: {
     .map((node) => node.attributes("data-label"))
     .filter((label) => label !== undefined);
 
-const availabilityReport = (
-  patch: Partial<AvailabilityReport> = {},
-): AvailabilityReport => ({
+const availabilityReport = (patch: Partial<AvailabilityReport> = {}): AvailabilityReport => ({
   bucket: "day",
   available: true,
   devices: [
@@ -89,15 +85,11 @@ const availabilityReport = (
   ...patch,
 });
 
-const alertStatsReport = (
-  patch: Partial<AlertStatsReport> = {},
-): AlertStatsReport => ({
+const alertStatsReport = (patch: Partial<AlertStatsReport> = {}): AlertStatsReport => ({
   total: 4,
   bySeverity: { critical: 1, warning: 2, notice: 1 },
   topDevices: [{ deviceId: "agv-01", count: 4 }],
-  daily: [
-    { day: "2026-09-01", count: 4, claimed: 2, ignored: 1, autoRecovered: 1 },
-  ],
+  daily: [{ day: "2026-09-01", count: 4, claimed: 2, ignored: 1, autoRecovered: 1 }],
   topTypes: [
     {
       title: "提示报码",
@@ -161,12 +153,8 @@ const mountView = async (query = "") => {
 };
 
 beforeEach(() => {
-  vi.spyOn(fleetApi, "getAvailabilityReport").mockResolvedValue(
-    availabilityReport(),
-  );
-  vi.spyOn(fleetApi, "getAlertStatsReport").mockResolvedValue(
-    alertStatsReport(),
-  );
+  vi.spyOn(fleetApi, "getAvailabilityReport").mockResolvedValue(availabilityReport());
+  vi.spyOn(fleetApi, "getAlertStatsReport").mockResolvedValue(alertStatsReport());
 });
 
 afterEach(() => {
@@ -177,9 +165,7 @@ describe("报表 状态与内容", () => {
   it("一个报表失败不拖垮另一个：在线率报错，消息照常出图", async () => {
     // Availability 504s while alerts succeed. Decoupled fetches mean the alert charts still
     // render and the error is scoped to the availability section — the page is not blanked.
-    vi.spyOn(fleetApi, "getAvailabilityReport").mockRejectedValue(
-      new Error("HTTP 503"),
-    );
+    vi.spyOn(fleetApi, "getAvailabilityReport").mockRejectedValue(new Error("HTTP 503"));
     const wrapper = await mountView();
     expect(wrapper.text()).toContain("在线率报表加载失败");
     // The backend's code is not shown to the operator.
@@ -223,9 +209,7 @@ describe("报表 状态与内容", () => {
   });
 
   it("导出 CSV 时生成一个带 BOM 的 Blob 并触发下载", async () => {
-    const createUrl = vi
-      .spyOn(URL, "createObjectURL")
-      .mockReturnValue("blob:stub");
+    const createUrl = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:stub");
     vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
     const click = vi
       .spyOn(HTMLAnchorElement.prototype, "click")
@@ -240,9 +224,9 @@ describe("报表 状态与内容", () => {
     expect(createUrl).toHaveBeenCalledOnce();
     expect(createUrl.mock.calls[0]![0]).toBeInstanceOf(Blob);
     expect(click).toHaveBeenCalledOnce();
-    expect(
-      (click.mock.contexts[0] as HTMLAnchorElement | undefined)?.download,
-    ).toBe("navfleet-在线率-12h.csv");
+    expect((click.mock.contexts[0] as HTMLAnchorElement | undefined)?.download).toBe(
+      "navfleet-在线率-12h.csv",
+    );
   });
 
   it("导出详情·导出电量 生成一份电量 CSV 下载", async () => {
@@ -258,9 +242,9 @@ describe("报表 状态与内容", () => {
       .find((button) => button.text().includes("导出电量"))!
       .trigger("click");
 
-    expect(
-      (click.mock.contexts[0] as HTMLAnchorElement | undefined)?.download,
-    ).toBe("navfleet-电量-12h.csv");
+    expect((click.mock.contexts[0] as HTMLAnchorElement | undefined)?.download).toBe(
+      "navfleet-电量-12h.csv",
+    );
   });
 
   it("names a custom-range export after its dates, not the preset it fell back to", async () => {
@@ -275,9 +259,9 @@ describe("报表 状态与内容", () => {
       .findAll("button")
       .find((button) => button.text().includes("导出在线率"))!
       .trigger("click");
-    expect(
-      (click.mock.contexts[0] as HTMLAnchorElement | undefined)?.download,
-    ).toBe("navfleet-在线率-2026-10-01_2026-10-15.csv");
+    expect((click.mock.contexts[0] as HTMLAnchorElement | undefined)?.download).toBe(
+      "navfleet-在线率-2026-10-01_2026-10-15.csv",
+    );
   });
 
   it("splits each day into its disposition mix, with 未处置 as the remainder", async () => {
@@ -285,9 +269,7 @@ describe("报表 状态与内容", () => {
     const trend = wrapper.get('.stack-stub[data-label="处置趋势"]');
     // Fixture day: 4 messages = 2 claimed + 1 ignored + 1 auto-recovered + 0 pending.
     expect(trend.attributes("data-categories")).toBe("09-01");
-    expect(trend.attributes("data-series")).toBe(
-      "已认领:2;已忽略:1;自动恢复:1;未处置:0",
-    );
+    expect(trend.attributes("data-series")).toBe("已认领:2;已忽略:1;自动恢复:1;未处置:0");
   });
 
   it("opens 处置时长分布 on the rose pie and toggles to the bar", async () => {
@@ -299,12 +281,8 @@ describe("报表 状态与内容", () => {
       .findAll("button")
       .find((button) => button.text() === "柱状图")!
       .trigger("click");
-    expect(wrapper.find('.pie-stub[data-label="处置时长分布"]').exists()).toBe(
-      false,
-    );
-    expect(
-      wrapper.find('.stack-stub[data-label="处置时长分布"]').exists(),
-    ).toBe(true);
+    expect(wrapper.find('.pie-stub[data-label="处置时长分布"]').exists()).toBe(false);
+    expect(wrapper.find('.stack-stub[data-label="处置时长分布"]').exists()).toBe(true);
   });
 
   it("lists the message types it was given", async () => {
@@ -320,9 +298,7 @@ describe("报表 状态与内容", () => {
     const wrapper = await mountView();
     const firstFrom = avail.mock.calls[0]![0]!.from;
 
-    const button = wrapper
-      .findAll("button")
-      .find((candidate) => candidate.text() === "近 7 天");
+    const button = wrapper.findAll("button").find((candidate) => candidate.text() === "近 7 天");
     await button!.trigger("click");
     await flushPromises();
 
@@ -377,16 +353,12 @@ describe("报表 状态与内容", () => {
     const avail = vi
       .spyOn(fleetApi, "getAvailabilityReport")
       .mockResolvedValue(availabilityReport());
-    const alerts = vi
-      .spyOn(fleetApi, "getAlertStatsReport")
-      .mockResolvedValue(alertStatsReport());
+    const alerts = vi.spyOn(fleetApi, "getAlertStatsReport").mockResolvedValue(alertStatsReport());
     const wrapper = await mountView();
 
     // 设备 is a multi-select now; emitting its set should refetch with the ids comma-joined
     // (the single key the backend parses back into a set).
-    wrapper
-      .findComponent(UiMultiSelect)
-      .vm.$emit("update:modelValue", ["agv-01", "agv-02"]);
+    wrapper.findComponent(UiMultiSelect).vm.$emit("update:modelValue", ["agv-01", "agv-02"]);
     await flushPromises();
 
     expect(avail.mock.calls.at(-1)![0]!.deviceId).toBe("agv-01,agv-02");

@@ -148,10 +148,7 @@ export function useSvgViewport(options: UseSvgViewportOptions) {
 
   function getBaseScale(): number {
     if (!sceneReady.value) return 1;
-    const fitted = Math.min(
-      viewport.width / worldWidth.value,
-      viewport.height / worldHeight.value,
-    );
+    const fitted = Math.min(viewport.width / worldWidth.value, viewport.height / worldHeight.value);
     return Math.max(fitted * 0.92, 0.0001);
   }
 
@@ -219,9 +216,7 @@ export function useSvgViewport(options: UseSvgViewportOptions) {
     writeSavedSceneViews(savedViews);
   }
 
-  function restoreViewportState(
-    sceneId: string = activeSceneId.value,
-  ): boolean {
+  function restoreViewportState(sceneId: string = activeSceneId.value): boolean {
     if (!sceneId || !sceneReady.value) return false;
 
     const savedView = readSavedSceneViews()[sceneId];
@@ -240,8 +235,7 @@ export function useSvgViewport(options: UseSvgViewportOptions) {
     const baseScale = getBaseScale();
     const nextScale = clampScale(Number(savedView.scale), baseScale);
     viewport.scale = nextScale;
-    if (!centerWorldPoint(savedCenter.x, savedCenter.y, nextScale))
-      return false;
+    if (!centerWorldPoint(savedCenter.x, savedCenter.y, nextScale)) return false;
 
     saveViewportState(sceneId);
     return true;
@@ -292,18 +286,9 @@ export function useSvgViewport(options: UseSvgViewportOptions) {
     saveViewportState();
   }
 
-  function centerWorldPoint(
-    worldX: number,
-    worldY: number,
-    scale: number,
-  ): boolean {
+  function centerWorldPoint(worldX: number, worldY: number, scale: number): boolean {
     const bounds = effectiveWorldBounds.value;
-    if (
-      !sceneReady.value ||
-      !bounds ||
-      !Number.isFinite(worldX) ||
-      !Number.isFinite(worldY)
-    ) {
+    if (!sceneReady.value || !bounds || !Number.isFinite(worldX) || !Number.isFinite(worldY)) {
       return false;
     }
 
@@ -328,8 +313,7 @@ export function useSvgViewport(options: UseSvgViewportOptions) {
     const height = region.maxY - region.minY;
     if (!(width > 0) || !(height > 0)) return false;
 
-    const fitted =
-      Math.min(viewport.width / width, viewport.height / height) * 0.82;
+    const fitted = Math.min(viewport.width / width, viewport.height / height) * 0.82;
     const scale = clampScale(fitted);
     viewport.scale = scale;
     return centerWorldPoint(
@@ -368,20 +352,14 @@ export function useSvgViewport(options: UseSvgViewportOptions) {
 
     const scene = resolvedScene.value;
     const baseScale = getBaseScale();
-    const sceneZoom = Number.isFinite(scene.defaultView?.zoom)
-      ? scene.defaultView!.zoom!
-      : 1;
+    const sceneZoom = Number.isFinite(scene.defaultView?.zoom) ? scene.defaultView!.zoom! : 1;
     const nextScale = clampScale(baseScale * sceneZoom, baseScale);
     viewport.scale = nextScale;
 
     if (
       Number.isFinite(scene.defaultView?.centerX) &&
       Number.isFinite(scene.defaultView?.centerY) &&
-      centerWorldPoint(
-        scene.defaultView!.centerX!,
-        scene.defaultView!.centerY!,
-        nextScale,
-      )
+      centerWorldPoint(scene.defaultView!.centerX!, scene.defaultView!.centerY!, nextScale)
     ) {
       saveViewportState();
       return;
@@ -402,10 +380,7 @@ export function useSvgViewport(options: UseSvgViewportOptions) {
    * and still keeps every peer on screen; the cost is a slightly wider view than the
    * tight bounding box would give.
    */
-  function regionCenteredOn(
-    pose: WorldPoint,
-    extent: WorldBounds,
-  ): WorldBounds {
+  function regionCenteredOn(pose: WorldPoint, extent: WorldBounds): WorldBounds {
     const halfWidth = Math.max(pose.x - extent.minX, extent.maxX - pose.x);
     const halfHeight = Math.max(pose.y - extent.minY, extent.maxY - pose.y);
     return {
@@ -474,9 +449,7 @@ export function useSvgViewport(options: UseSvgViewportOptions) {
    * (适应场景) still fits the scene, which is what that button should mean; only the
    * initial view changed.
    */
-  function applyStoredOrDefaultView(
-    sceneId: string = activeSceneId.value,
-  ): void {
+  function applyStoredOrDefaultView(sceneId: string = activeSceneId.value): void {
     // `hasMeasuredPanel` is the important guard, and it fixes the defect that made
     // this whole path look broken. The bounds watcher below runs with
     // `immediate: true`, i.e. during setup, before `onMounted` has measured the
@@ -548,10 +521,7 @@ export function useSvgViewport(options: UseSvgViewportOptions) {
    * The correction is a pure translation, derived from holding the screen position of
    * any world point constant across the anchor change.
    */
-  function rebaseOffsetsToBounds(
-    previousMinX: number,
-    previousMaxY: number,
-  ): void {
+  function rebaseOffsetsToBounds(previousMinX: number, previousMaxY: number): void {
     const bounds = effectiveWorldBounds.value;
     if (!bounds) return;
     viewport.offsetX += (bounds.minX - previousMinX) * viewport.scale;
@@ -826,10 +796,7 @@ export function useSvgViewport(options: UseSvgViewportOptions) {
     ([nextDeviceId, nextSceneId], [previousDeviceId, previousSceneId]) => {
       if (!sceneReady.value || !activeSceneId.value || !nextDeviceId) return;
 
-      if (
-        hydratedSceneId.value !== activeSceneId.value ||
-        nextSceneId !== previousSceneId
-      ) {
+      if (hydratedSceneId.value !== activeSceneId.value || nextSceneId !== previousSceneId) {
         hydratedSceneId.value = "";
         applyStoredOrDefaultView(activeSceneId.value);
         return;
@@ -840,11 +807,7 @@ export function useSvgViewport(options: UseSvgViewportOptions) {
       // asked — you clicked a specific vehicle, so that vehicle is what the map
       // should show. Falls back to the scene fit when the new selection has no pose
       // yet.
-      if (
-        previousDeviceId &&
-        nextDeviceId !== previousDeviceId &&
-        !focusSelectedDevice()
-      ) {
+      if (previousDeviceId && nextDeviceId !== previousDeviceId && !focusSelectedDevice()) {
         resetView();
       }
     },

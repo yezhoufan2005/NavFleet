@@ -95,9 +95,7 @@ onBeforeUnmount(disposeChart);
       v-if="!labelHidden || showTableToggle"
       class="flex items-center justify-between gap-3"
     >
-      <span v-if="!labelHidden" class="text-sm font-medium text-ink">{{
-        label
-      }}</span>
+      <span v-if="!labelHidden" class="text-sm font-medium text-ink">{{ label }}</span>
       <span v-else aria-hidden="true" />
       <UiButton
         v-if="showTableToggle"
@@ -135,15 +133,8 @@ onBeforeUnmount(disposeChart);
           </th>
         </tr>
       </template>
-      <tr
-        v-for="datum in data"
-        :key="datum.label"
-        class="border-b border-border last:border-b-0"
-      >
-        <th
-          scope="row"
-          class="px-3 py-1.5 text-xs font-normal whitespace-nowrap text-ink-muted"
-        >
+      <tr v-for="datum in data" :key="datum.label" class="border-b border-border last:border-b-0">
+        <th scope="row" class="px-3 py-1.5 text-xs font-normal whitespace-nowrap text-ink-muted">
           {{ datum.label }}
         </th>
         <td class="px-3 py-1.5 font-mono text-xs tabular-nums text-ink">

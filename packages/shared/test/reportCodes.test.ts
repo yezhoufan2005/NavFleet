@@ -21,19 +21,13 @@ import {
  * the number scheme, and the unknown-code path, which is the state most real
  * deployments will be in until their own 码表 is loaded. Run against the built-in table.
  */
-const lookupReportCode = (code: unknown) =>
-  lookupCode(DEFAULT_CODEBOOK_INDEX, code);
+const lookupReportCode = (code: unknown) => lookupCode(DEFAULT_CODEBOOK_INDEX, code);
 const describeCode = (state: CodeState | null | undefined) =>
   describeCodeWith(DEFAULT_CODEBOOK_INDEX, state);
-const describeDeviceCodes = (
-  device: Parameters<typeof describeDeviceCodesWith>[1],
-) => describeDeviceCodesWith(DEFAULT_CODEBOOK_INDEX, device);
+const describeDeviceCodes = (device: Parameters<typeof describeDeviceCodesWith>[1]) =>
+  describeDeviceCodesWith(DEFAULT_CODEBOOK_INDEX, device);
 
-const state = (
-  code: number,
-  info = "",
-  stamp: string | null = null,
-): CodeState => ({
+const state = (code: number, info = "", stamp: string | null = null): CodeState => ({
   code,
   info,
   stamp,
@@ -71,12 +65,8 @@ describe("the table's own consistency", () => {
     for (const entry of REPORT_CODES) {
       const digits = String(entry.code);
       expect(digits, `${entry.code} length`).toHaveLength(4);
-      expect(digits[0], `${entry.code} channel digit`).toBe(
-        CHANNEL_DIGIT[entry.channel],
-      );
-      expect(digits[1], `${entry.code} subsystem digit`).toBe(
-        SUBSYSTEM_DIGIT[entry.subsystem],
-      );
+      expect(digits[0], `${entry.code} channel digit`).toBe(CHANNEL_DIGIT[entry.channel]);
+      expect(digits[1], `${entry.code} subsystem digit`).toBe(SUBSYSTEM_DIGIT[entry.subsystem]);
     }
   });
 
@@ -84,24 +74,16 @@ describe("the table's own consistency", () => {
     // Its 1302 (task) sat in the power block, 1901 and 2902 used a subsystem 9 that does not
     // exist, and 5202 (safety) sat among the motion codes: only the channel digit was checked.
     const shipped = JSON.parse(
-      readFileSync(
-        path.resolve(__dirname, "../../../config-runtime/codebook.json"),
-        "utf8",
-      ),
+      readFileSync(path.resolve(__dirname, "../../../config-runtime/codebook.json"), "utf8"),
     ) as Array<{ code: number; channel: string; subsystem: string }>;
     const builtIn = new Set(REPORT_CODES.map((entry) => entry.code));
     for (const entry of shipped) {
       const digits = String(entry.code);
-      expect(digits[0], `${entry.code} channel digit`).toBe(
-        CHANNEL_DIGIT[entry.channel],
-      );
-      expect(digits[1], `${entry.code} subsystem digit`).toBe(
-        SUBSYSTEM_DIGIT[entry.subsystem],
-      );
+      expect(digits[0], `${entry.code} channel digit`).toBe(CHANNEL_DIGIT[entry.channel]);
+      expect(digits[1], `${entry.code} subsystem digit`).toBe(SUBSYSTEM_DIGIT[entry.subsystem]);
       // An addition, not a silent override of a built-in meaning, except the one it means to
       // localise (2203, the site's own speed zone).
-      if (entry.code !== 2203)
-        expect(builtIn.has(entry.code), String(entry.code)).toBe(false);
+      if (entry.code !== 2203) expect(builtIn.has(entry.code), String(entry.code)).toBe(false);
     }
   });
 
@@ -110,10 +92,7 @@ describe("the table's own consistency", () => {
     // point is the last column.
     for (const entry of REPORT_CODES) {
       expect(entry.label, `${entry.code} label`).toBeTruthy();
-      expect(
-        entry.description.length,
-        `${entry.code} description`,
-      ).toBeGreaterThan(10);
+      expect(entry.description.length, `${entry.code} description`).toBeGreaterThan(10);
       expect(entry.hint.length, `${entry.code} hint`).toBeGreaterThan(10);
       expect(CODE_SUBSYSTEMS[entry.subsystem], entry.subsystem).toBeTruthy();
       expect(CODE_IMPACTS[entry.impact], entry.impact).toBeTruthy();
@@ -128,9 +107,7 @@ describe("the table's own consistency", () => {
         expect(entry.impact, `${entry.code}`).toBe("none");
       }
       if (entry.channel === "error") {
-        expect(["blocked", "intervention"], `${entry.code}`).toContain(
-          entry.impact,
-        );
+        expect(["blocked", "intervention"], `${entry.code}`).toContain(entry.impact);
       }
     }
   });
@@ -223,9 +200,7 @@ describe("describing what the device reported", () => {
     // The sibling defect (parity 9.19) is `toTimestampMs` answering "now" for an absent
     // timestamp. Nothing here may do the same: the caller decides how to render absence.
     expect(describeCode(state(5102))?.stamp).toBeNull();
-    expect(
-      describeCode({ code: 5102, info: "", stamp: 12345 } as never)?.stamp,
-    ).toBeNull();
+    expect(describeCode({ code: 5102, info: "", stamp: 12345 } as never)?.stamp).toBeNull();
   });
 });
 
@@ -246,11 +221,7 @@ describe("describing a whole device", () => {
       }),
     );
 
-    expect(rows.map((row) => row.channel)).toEqual([
-      "error",
-      "warning",
-      "info",
-    ]);
+    expect(rows.map((row) => row.channel)).toEqual(["error", "warning", "info"]);
     expect(rows[0]?.described.impact).toBe("intervention");
   });
 

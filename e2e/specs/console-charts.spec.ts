@@ -33,16 +33,12 @@ const CASES: readonly { series: number; pointsPer: number }[] = [
  */
 const openHarness = async (page: Page): Promise<void> => {
   await page.goto("/__charts-perf");
-  await expect(
-    page.getByRole("heading", { name: "图表性能基线（非产品页面）" }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "图表性能基线（非产品页面）" })).toBeVisible();
   await page.waitForFunction(() => window.__chartPerf !== undefined);
 };
 
 test.describe("chart performance baseline", () => {
-  test("renders every size on the scale, and reports how long each took", async ({
-    page,
-  }) => {
+  test("renders every size on the scale, and reports how long each took", async ({ page }) => {
     await signIn(page);
     /**
      * Reduced motion, and this is not incidental — the first run of this test
@@ -71,15 +67,11 @@ test.describe("chart performance baseline", () => {
       await expect(rendered).not.toHaveText("—");
 
       const total = size.series * size.pointsPer;
-      await expect(page.getByTestId("perf-series")).toHaveText(
-        String(size.series),
-      );
+      await expect(page.getByTestId("perf-series")).toHaveText(String(size.series));
       await expect(page.getByTestId("perf-points")).toHaveText(String(total));
       // A canvas, not an SVG: the baseline is only meaningful for the renderer we
       // actually ship.
-      await expect(
-        page.locator("[data-testid='chart-surface'] canvas"),
-      ).toHaveCount(1);
+      await expect(page.locator("[data-testid='chart-surface'] canvas")).toHaveCount(1);
 
       measured.push(
         `  ${String(size.series).padStart(2)} series x ${String(size.pointsPer).padStart(5)} pts ` +
@@ -87,14 +79,10 @@ test.describe("chart performance baseline", () => {
       );
     }
 
-    console.log(
-      `\nchart render baseline (canvas, ECharts):\n${measured.join("\n")}\n`,
-    );
+    console.log(`\nchart render baseline (canvas, ECharts):\n${measured.join("\n")}\n`);
   });
 
-  test("the table view is reachable and carries the values", async ({
-    page,
-  }) => {
+  test("the table view is reachable and carries the values", async ({ page }) => {
     // The relief channel the palette's contrast WARN obliges. It is asserted here as
     // well as in the unit tests because "reachable in a browser" and "renders in
     // jsdom" are different claims.
@@ -107,9 +95,7 @@ test.describe("chart performance baseline", () => {
     // The data table splits the header out of the scroll box, so it is two <table>s (a
     // header table and a scrolling body table) over one colgroup — same shape 历史回放 uses.
     await expect(page.getByRole("table").first()).toBeVisible();
-    await expect(
-      page.getByRole("columnheader", { name: "设备 1 (%)" }),
-    ).toBeVisible();
+    await expect(page.getByRole("columnheader", { name: "设备 1 (%)" })).toBeVisible();
     await expect(page.getByRole("row")).toHaveCount(21); // header + 20 samples
   });
 });

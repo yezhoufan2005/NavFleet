@@ -87,9 +87,7 @@ const storeSurface = (): Module => {
   const source = stripComments(readFileSync(join(SRC, file), "utf8"));
   const block = source.match(/\n {2}return \{([^}]*)\};\s*\}\);/);
   if (!block) {
-    throw new Error(
-      "could not find the store's `return { … }` block — this test needs updating",
-    );
+    throw new Error("could not find the store's `return { … }` block — this test needs updating");
   }
   const names = block[1]!
     .split(",")
@@ -163,10 +161,7 @@ const ALLOWED = new Map<string, string>([
    * Tuned numbers, same reasoning: a test that hardcodes 40 or 250 stops testing the
    * threshold the moment someone changes it.
    */
-  [
-    "MAP_READABLE_LIMIT",
-    "the 40-unit map/list threshold, asserted at its own value",
-  ],
+  ["MAP_READABLE_LIMIT", "the 40-unit map/list threshold, asserted at its own value"],
   ["SOUND_THROTTLE_MS", "asserted at its own value"],
   ["VIEW_FLUSH_DELAY_MS", "asserted at its own value"],
   ["AUTH_REFRESH_INTERVAL_MS", "asserted at its own value"],
@@ -202,10 +197,7 @@ const isTypeOnly = (file: string, name: string): boolean =>
 describe("every export has a non-test consumer", () => {
   const files = sourceFiles(SRC);
   const bodies = new Map(
-    files.map((path) => [
-      relative(SRC, path),
-      stripComments(readFileSync(path, "utf8")),
-    ]),
+    files.map((path) => [relative(SRC, path), stripComments(readFileSync(path, "utf8"))]),
   );
 
   /**
@@ -216,9 +208,7 @@ describe("every export has a non-test consumer", () => {
    * first keeps the pattern bounded to one object literal (`[^}]*` cannot cross a closing
    * brace) without it having to know how the call was formatted.
    */
-  const flatBodies = new Map(
-    [...bodies].map(([file, body]) => [file, body.replace(/\s+/g, " ")]),
-  );
+  const flatBodies = new Map([...bodies].map(([file, body]) => [file, body.replace(/\s+/g, " ")]));
 
   /**
    * Two matchers, because a store member and a module export are reached differently —
@@ -244,9 +234,7 @@ describe("every export has a non-test consumer", () => {
   ): string[] => {
     const pattern =
       via === "property"
-        ? new RegExp(
-            `\\bfleet\\s*\\.\\s*${name}\\b|storeToRefs[^\\n]*\\b${name}\\b`,
-          )
+        ? new RegExp(`\\bfleet\\s*\\.\\s*${name}\\b|storeToRefs[^\\n]*\\b${name}\\b`)
         : via === "member"
           ? // A composable's receiver is named by its caller (`sound`, `ack`, `view`), so
             // there is no one name to pin the way `fleet` can be. Property access or a

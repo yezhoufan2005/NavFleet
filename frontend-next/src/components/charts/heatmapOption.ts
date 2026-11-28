@@ -1,10 +1,6 @@
 import * as echarts from "echarts/core";
 import { HeatmapChart } from "echarts/charts";
-import {
-  GridComponent,
-  TooltipComponent,
-  VisualMapComponent,
-} from "echarts/components";
+import { GridComponent, TooltipComponent, VisualMapComponent } from "echarts/components";
 import { CanvasRenderer } from "echarts/renderers";
 import type { EChartsOption } from "echarts";
 import type { ChartPalette } from "@/composables/useChartTheme";
@@ -19,13 +15,7 @@ import type { DateHourCell } from "@/lib/alertStats";
  * (deep→bright), so the low end stays a visible tile instead of going black, and it never collides
  * with the blue brand/notice or the status colours. Pure builder — asserted without a canvas.
  */
-echarts.use([
-  HeatmapChart,
-  VisualMapComponent,
-  GridComponent,
-  TooltipComponent,
-  CanvasRenderer,
-]);
+echarts.use([HeatmapChart, VisualMapComponent, GridComponent, TooltipComponent, CanvasRenderer]);
 export { echarts };
 
 const HOURS = Array.from({ length: 24 }, (_unused, hour) => String(hour));

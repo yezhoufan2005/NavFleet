@@ -25,8 +25,7 @@ npm workspaces，单一根 lockfile，一律在仓库根安装（`npm ci`）。
 
 ## 验证
 
-- 交 PR 前跑和 CI 一致的那串命令（见 `CONTRIBUTING.md`「提 PR 前自检」）。根 `npm test` 不等于 CI：
-  它不跑 `test:coverage`、`check:map-contrast`、`check:deploy`、`check:markers`。
+- 交 PR 前跑 `npm run check`（与 CI 同一组门禁）；涉及界面或接口再跑 `npm run e2e`。根 `npm test` 不等于 CI。
 - 整栈验收：`scripts/verify-stack.sh`（`--down` 停栈保留卷；`--purge` 删卷，执行前先问负责人）。
 - 界面走查用 Playwright，只在负责人要求时做。视觉与版式改动先给方案、确认后再做。
 

@@ -58,13 +58,8 @@ const handleSubmit = (): void => {
       @submit.prevent="handleSubmit"
     >
       <div class="flex flex-col gap-1">
-        <span
-          class="font-mono text-2xs tracking-[0.16em] text-ink-subtle uppercase"
-          >NavFleet</span
-        >
-        <h1 id="login-heading" class="text-xl font-semibold text-ink">
-          智能车队监控平台
-        </h1>
+        <span class="font-mono text-2xs tracking-[0.16em] text-ink-subtle uppercase">NavFleet</span>
+        <h1 id="login-heading" class="text-xl font-semibold text-ink">智能车队监控平台</h1>
         <p class="text-sm text-ink-muted">请登录以访问车队监控台</p>
       </div>
 

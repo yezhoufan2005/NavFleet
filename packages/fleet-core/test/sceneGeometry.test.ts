@@ -8,9 +8,7 @@ import {
 } from "../src/pointCloud";
 
 /** A minimal binary PCD (float32 x y z) — enough to bin points into a grid. */
-const pcdOf = (
-  points: Array<{ x: number; y: number; z: number }>,
-): ArrayBuffer => {
+const pcdOf = (points: Array<{ x: number; y: number; z: number }>): ArrayBuffer => {
   const header =
     "VERSION 0.7\nFIELDS x y z\nSIZE 4 4 4\nTYPE F F F\nCOUNT 1 1 1\n" +
     `WIDTH ${points.length}\nHEIGHT 1\nPOINTS ${points.length}\nDATA binary\n`;
@@ -71,10 +69,7 @@ describe("point-cloud grid — rotated by origin.yaw", () => {
 
   it("takes yaw from the metadata, else the scene", () => {
     expect(derivePointCloudGeometry(ROTATED).yaw).toBeCloseTo(Math.PI / 2, 9);
-    expect(
-      derivePointCloudGeometry(ROTATED, { origin: { x: 0, y: 0, yaw: 0.5 } })
-        .yaw,
-    ).toBe(0.5);
+    expect(derivePointCloudGeometry(ROTATED, { origin: { x: 0, y: 0, yaw: 0.5 } }).yaw).toBe(0.5);
     expect(derivePointCloudGeometry({}).yaw).toBe(0);
   });
 

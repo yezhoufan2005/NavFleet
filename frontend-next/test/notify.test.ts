@@ -4,11 +4,7 @@ import { createMemoryHistory, createRouter } from "vue-router";
 import type { Router } from "vue-router";
 import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import { fleetApi } from "@navfleet/fleet-core";
-import type {
-  NotifyChannelConfig,
-  NotifyChannelView,
-  NotifySendRecord,
-} from "@navfleet/shared";
+import type { NotifyChannelConfig, NotifyChannelView, NotifySendRecord } from "@navfleet/shared";
 import NotifyView from "@/views/admin/NotifyView.vue";
 import { useAuth, __resetAuth } from "@/composables/useAuth";
 import { __resetNotifications } from "@/composables/useNotifications";
@@ -111,15 +107,12 @@ describe("NotifyView", () => {
   });
 
   it("queries the server by time window only, defaulting to the last 10 days", async () => {
-    const spy = vi
-      .spyOn(fleetApi, "getNotifyLog")
-      .mockResolvedValue({ items: [] });
+    const spy = vi.spyOn(fleetApi, "getNotifyLog").mockResolvedValue({ items: [] });
     await mountView("/admin/notify?status=failed&deviceId=agv-1");
     const params = spy.mock.calls[0]![0]!;
     expect(params).not.toHaveProperty("status");
     expect(params).not.toHaveProperty("deviceId");
-    const days =
-      (Date.parse(params.to!) - Date.parse(params.from!)) / 86_400_000;
+    const days = (Date.parse(params.to!) - Date.parse(params.from!)) / 86_400_000;
     expect(Math.round(days)).toBe(11);
   });
 
@@ -134,17 +127,16 @@ describe("NotifyView", () => {
     const wrapper = await mountView("/admin/notify?deviceId=agv-1");
     // Two of the three rows are agv-1's.
     expect(
-      wrapper
-        .findAll("tbody tr")
-        .filter((row) => row.text().includes("设备离线")),
+      wrapper.findAll("tbody tr").filter((row) => row.text().includes("设备离线")),
     ).toHaveLength(2);
     // 渠道 only offers the channels that sent for agv-1 — not wecom.
     const channel = wrapper
       .findAllComponents({ name: "UiMultiSelect" })
       .find((select) => select.props("ariaLabel") === "渠道筛选")!;
-    expect(
-      (channel.props("options") as { value: string }[]).map((o) => o.value),
-    ).toEqual(["mail", "ops-webhook"]);
+    expect((channel.props("options") as { value: string }[]).map((o) => o.value)).toEqual([
+      "mail",
+      "ops-webhook",
+    ]);
     // The pager counts the rows the filters leave, not the whole window.
     const pager = wrapper.findComponent({ name: "UiListPagination" });
     expect(pager.props("total")).toBe(2);
@@ -187,9 +179,7 @@ const RAW_CHANNEL: NotifyChannelConfig = {
 };
 
 const textInputs = () =>
-  [
-    ...document.body.querySelectorAll("input[type='text']"),
-  ] as HTMLInputElement[];
+  [...document.body.querySelectorAll("input[type='text']")] as HTMLInputElement[];
 const submitBodyForm = async () => {
   document.body.querySelector("form")?.dispatchEvent(new Event("submit"));
   await flushPromises();
@@ -200,9 +190,7 @@ describe("NotifyView — channel editor", () => {
     const wrapper = await mountView(); // anonymous by default
     const section = wrapper.find('[aria-label="外发渠道"]');
     expect(section.text()).toContain("ops-webhook");
-    expect(
-      section.findAll("button").some((b) => b.text().trim() === "编辑"),
-    ).toBe(false);
+    expect(section.findAll("button").some((b) => b.text().trim() === "编辑")).toBe(false);
   });
 
   it("puts 编辑 / 删除 on each channel card for a writer", async () => {
@@ -272,9 +260,7 @@ describe("NotifyView — channel editor", () => {
       .trigger("click");
     await flushPromises();
     // Flip 启用 off (the checkbox inside the dialog), then save.
-    const enabledBox = document.body.querySelector<HTMLInputElement>(
-      "input[type='checkbox']",
-    );
+    const enabledBox = document.body.querySelector<HTMLInputElement>("input[type='checkbox']");
     enabledBox!.checked = false;
     enabledBox!.dispatchEvent(new Event("change"));
     await flushPromises();
@@ -405,9 +391,7 @@ describe("NotifyView — channel editor", () => {
     const saved = put.mock.calls[0]![0].channels[0]!;
     expect(saved.recipients).toEqual([{ email: "a@x.com" }, { user: "bob" }]);
     expect(saved.groups).toEqual(["oncall"]);
-    expect(saved.silenceWindows).toEqual([
-      { days: [1, 2], from: "22:00", to: "06:00" },
-    ]);
+    expect(saved.silenceWindows).toEqual([{ days: [1, 2], from: "22:00", to: "06:00" }]);
     // Advanced email `from` is round-tripped; severities now include the toggle.
     expect(saved.from).toBe("alerts@fleet.local");
     expect(saved.severities).toEqual(["critical", "warning"]);
@@ -443,9 +427,7 @@ describe("NotifyView — channel editor", () => {
     vi.spyOn(fleetApi, "getNotifyConfigRaw").mockResolvedValue({
       config: { channels: [] },
     });
-    vi.spyOn(fleetApi, "putNotifyConfig").mockRejectedValue(
-      new Error("invalid_notify"),
-    );
+    vi.spyOn(fleetApi, "putNotifyConfig").mockRejectedValue(new Error("invalid_notify"));
     const wrapper = await mountView();
     await wrapper
       .findAll("button")
@@ -461,9 +443,7 @@ describe("NotifyView — channel editor", () => {
 
   it("keeps the read page working when the raw config cannot be fetched", async () => {
     asWriter();
-    vi.spyOn(fleetApi, "getNotifyConfigRaw").mockRejectedValue(
-      new Error("HTTP 500"),
-    );
+    vi.spyOn(fleetApi, "getNotifyConfigRaw").mockRejectedValue(new Error("HTTP 500"));
     const put = vi.spyOn(fleetApi, "putNotifyConfig");
     const wrapper = await mountView();
     // The send log still renders. The editor says it could not load instead of showing an empty
@@ -473,9 +453,7 @@ describe("NotifyView — channel editor", () => {
     expect(section.text()).toContain("ops-webhook");
     expect(section.text()).toContain("无法加载渠道配置");
     expect(section.findAll("button")).toHaveLength(0);
-    const create = wrapper
-      .findAll("button")
-      .find((b) => b.text().trim() === "新建渠道");
+    const create = wrapper.findAll("button").find((b) => b.text().trim() === "新建渠道");
     expect(create?.attributes("disabled")).toBeDefined();
     expect(put).not.toHaveBeenCalled();
   });

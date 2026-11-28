@@ -1,10 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { DeviceSnapshot } from "@navfleet/shared";
-import {
-  getDeviceStatus,
-  deviceStatusLabel,
-  deviceStatusLabels,
-} from "../src/deviceStatus";
+import { getDeviceStatus, deviceStatusLabel, deviceStatusLabels } from "../src/deviceStatus";
 
 /**
  * 实时状态 is derived from fields already on the snapshot, so these tests pin the
@@ -13,9 +9,7 @@ import {
  * case sets a higher-priority signal *and* a lower one and asserts the higher wins.
  */
 const device = (
-  patch: Partial<
-    Pick<DeviceSnapshot, "online" | "taskStatus" | "errorCode" | "vehicleInfo">
-  > = {},
+  patch: Partial<Pick<DeviceSnapshot, "online" | "taskStatus" | "errorCode" | "vehicleInfo">> = {},
 ): Pick<DeviceSnapshot, "online" | "taskStatus" | "errorCode"> & {
   vehicleInfo?: DeviceSnapshot["vehicleInfo"];
 } => ({
@@ -111,9 +105,7 @@ describe("getDeviceStatus", () => {
   });
 
   it("deviceStatusLabel maps to the Chinese label", () => {
-    expect(deviceStatusLabel(device({ taskStatus: 4 }))).toBe(
-      deviceStatusLabels.charging,
-    );
+    expect(deviceStatusLabel(device({ taskStatus: 4 }))).toBe(deviceStatusLabels.charging);
     expect(deviceStatusLabel(device({ taskStatus: 4 }))).toBe("充电中");
   });
 });

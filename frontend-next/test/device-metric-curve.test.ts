@@ -15,10 +15,7 @@ import { useFleetStore } from "@/stores/fleet";
 enableAutoUnmount(afterEach);
 
 vi.mock("@/components/charts/timeSeriesOption", async (importOriginal) => {
-  const actual =
-    await importOriginal<
-      typeof import("@/components/charts/timeSeriesOption")
-    >();
+  const actual = await importOriginal<typeof import("@/components/charts/timeSeriesOption")>();
   return {
     ...actual,
     echarts: {
@@ -78,13 +75,9 @@ const mountCurve = (props: Record<string, unknown> = {}) =>
   });
 
 /** The visible chart, or undefined when a status/table stands in its place. */
-const chartOf = (wrapper: ReturnType<typeof mountCurve>) =>
-  wrapper.findComponent(TimeSeriesChart);
+const chartOf = (wrapper: ReturnType<typeof mountCurve>) => wrapper.findComponent(TimeSeriesChart);
 
-const clickButton = async (
-  wrapper: ReturnType<typeof mountCurve>,
-  text: string,
-) => {
+const clickButton = async (wrapper: ReturnType<typeof mountCurve>, text: string) => {
   const button = wrapper.findAll("button").find((b) => b.text() === text);
   expect(button, `button「${text}」`).toBeTruthy();
   await button!.trigger("click");
@@ -141,9 +134,7 @@ describe("DeviceMetricCurve 实时", () => {
     expect(chart.props("yScale")).toBeFalsy();
     expect(chart.props("showTableToggle")).toBe(false);
     expect(chart.props("labelHidden")).toBe(true);
-    expect(
-      (chart.props("xMax") as number) - (chart.props("xMin") as number),
-    ).toBe(15 * 60_000);
+    expect((chart.props("xMax") as number) - (chart.props("xMin") as number)).toBe(15 * 60_000);
   });
 
   it("gives 电量 a fixed 0–100 axis rather than a dynamic one", async () => {
@@ -170,10 +161,7 @@ describe("DeviceMetricCurve 实时", () => {
     vi.advanceTimersByTime(1000);
     await flushPromises();
 
-    const points = chartOf(wrapper).props("series")[0]?.points as readonly [
-      number,
-      number,
-    ][];
+    const points = chartOf(wrapper).props("series")[0]?.points as readonly [number, number][];
     expect(points).toHaveLength(1);
     expect(points[0]![1]).toBe(1.25);
   });
@@ -195,9 +183,7 @@ describe("DeviceMetricCurve 实时", () => {
     const wrapper = mountCurve();
     await flushPromises();
 
-    expect(wrapper.findAll("button").map((b) => b.text())).not.toContain(
-      "数据表",
-    );
+    expect(wrapper.findAll("button").map((b) => b.text())).not.toContain("数据表");
   });
 });
 
@@ -217,15 +203,11 @@ describe("DeviceMetricCurve 历史", () => {
     await flushPromises();
 
     // The mount seeded 实时 (no sampling). None of those calls asked for the even three-day span.
-    expect(getHistory.mock.calls.some(([, p]) => p?.sampling === "even")).toBe(
-      false,
-    );
+    expect(getHistory.mock.calls.some(([, p]) => p?.sampling === "even")).toBe(false);
 
     await clickButton(wrapper, "历史速度");
 
-    expect(getHistory.mock.calls.some(([, p]) => p?.sampling === "even")).toBe(
-      true,
-    );
+    expect(getHistory.mock.calls.some(([, p]) => p?.sampling === "even")).toBe(true);
     expect(chartOf(wrapper).props("series")).toHaveLength(3);
   });
 
@@ -241,12 +223,7 @@ describe("DeviceMetricCurve 历史", () => {
     await clickButton(wrapper, "数据表");
 
     const headers = wrapper.findAll("thead th").map((c) => c.text());
-    expect(headers).toEqual([
-      "时间",
-      "11-01 (m/s)",
-      "11-02 (m/s)",
-      "11-03 (m/s)",
-    ]);
+    expect(headers).toEqual(["时间", "11-01 (m/s)", "11-02 (m/s)", "11-03 (m/s)"]);
     const firstRow = wrapper
       .findAll("tbody tr")[0]!
       .findAll("th, td")

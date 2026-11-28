@@ -65,7 +65,9 @@ npm install                     # 安装所有 workspace 依赖
 npm run lint                    # 所有 workspace + e2e 的 ESLint
 npm run format:check            # Prettier 校验
 npm run typecheck               # 所有 workspace + e2e 类型检查
-npm test                        # 所有 workspace 单测
+npm test                        # 所有 workspace 单测（不带覆盖率门槛）
+npm run check                   # 和 CI 一致的全部门禁（见「提 PR 前自检」）
+npm run format                  # 按 Prettier 改写（行宽 100，配置在根 .prettierrc.json）
 npm run build                   # shared → backend → console
 npm run check:map-contrast      # 地图栅格/比例尺的对比度门禁（画在 canvas 上，逃出无障碍审计）
 npm run check:deploy            # 部署接线：nginx 上游 / 叠加文件 / 镜像钉版 / .env.example 齐全
@@ -81,9 +83,7 @@ npm run screenshots             # 逐页截图到 docs/screenshots/（独立 Pla
 
 一键起前后端用 `scripts/dev.sh`。
 
-**`npm test` 不等于 CI。** CI 跑的是各 workspace 的 `test:coverage`（带覆盖率阈值）外加
-`check:map-contrast` 与 `check:deploy`，而根 `npm test` 三样都不含 —— 只跑 `npm test` 就交 PR，
-会在 CI 上撞见本地从没见过的红。提 PR 前的完整口径见下面「提 PR 前自检」。
+**`npm test` 不等于 CI**：它不带覆盖率门槛，也不跑部署接线等检查。交 PR 前跑 `npm run check`。
 
 `npm run e2e` 使用独立端口 3199（后端）与 5298（控制台 vite dev），并且**始终自己拉起服务**、
 不复用已有进程——因为每次运行的登录口令是临时生成的，只有它自己启动的后端才认。所以可以和本地
@@ -105,18 +105,13 @@ npm run screenshots             # 逐页截图到 docs/screenshots/（独立 Pla
 
 ## 提 PR 前自检
 
-跑这一串 —— **和 CI 的命令集对齐**，注意其中的 `test:coverage`、`check:map-contrast` 与
-`check:deploy` 都不在根 `npm test` 里：
-
 ```bash
-npm run lint && npm run format:check && npm run typecheck && npm run build
-npm run check:map-contrast && npm run check:deploy
-npm run check:markers
-for w in @navfleet/shared navfleet-backend @navfleet/fleet-core navfleet-console; do
-    npm run test:coverage -w "$w" || break
-done
-npm run e2e
+npm run check        # 与 CI 同一组门禁：lint、format:check、typecheck、check:map-contrast、
+                     # check:deploy、check:markers、各 workspace 的 test:coverage、build
+npm run e2e          # 涉及界面或接口时再跑；也可以用 npm run check:all 一次跑完
 ```
+
+`npm run check:static` 只跑不需要执行测试的那部分，适合改完先过一遍。
 
 涉及运行时/部署行为的改动请本地或容器验证，并在必要时更新 `ROADMAP.md` 与相关文档。
 

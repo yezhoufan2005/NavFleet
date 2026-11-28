@@ -16,11 +16,7 @@
  */
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import type { DeviceSnapshot } from "@navfleet/shared";
-import {
-  deviceToneLabels,
-  getDeviceTone,
-  wgs84ToGcj02,
-} from "@navfleet/fleet-core";
+import { deviceToneLabels, getDeviceTone, wgs84ToGcj02 } from "@navfleet/fleet-core";
 import { getAmapConfigError, hasAmapConfig, loadAmap } from "@/lib/amap";
 import { useTheme } from "@/composables/useTheme";
 
@@ -56,10 +52,7 @@ interface AmapMap {
 }
 
 interface AmapNamespace {
-  Map: new (
-    container: HTMLElement,
-    options: Record<string, unknown>,
-  ) => AmapMap;
+  Map: new (container: HTMLElement, options: Record<string, unknown>) => AmapMap;
   Marker: new (options: Record<string, unknown>) => AmapMarker;
   Scale: new () => unknown;
   ToolBar: new (options: Record<string, unknown>) => unknown;
@@ -84,9 +77,7 @@ const {
 const emit = defineEmits<{ select: [deviceId: string] }>();
 const { resolved } = useTheme();
 const amapStyle = computed(() =>
-  resolved.value === "light"
-    ? "amap://styles/whitesmoke"
-    : "amap://styles/darkblue",
+  resolved.value === "light" ? "amap://styles/whitesmoke" : "amap://styles/darkblue",
 );
 
 const mapRoot = ref<HTMLDivElement | null>(null);
@@ -220,28 +211,19 @@ const fitFleet = (): void => {
  */
 const fitTargetCount = computed(() =>
   fitDeviceIds.length
-    ? gpsDevices.value.filter((device) =>
-        fitDeviceIds.includes(device.deviceId),
-      ).length
+    ? gpsDevices.value.filter((device) => fitDeviceIds.includes(device.deviceId)).length
     : gpsDevices.value.length,
 );
 const canFit = computed(() => fitTargetCount.value > 0);
 const fitTitle = computed(() =>
-  canFit.value
-    ? "适应车队"
-    : "该编队没有 GPS 设备（可能是室内场景），无法在卫星图上取景",
+  canFit.value ? "适应车队" : "该编队没有 GPS 设备（可能是室内场景），无法在卫星图上取景",
 );
 
 /** Animate to the picked vehicle, keeping at least street-level zoom. */
 const focusSelected = (): void => {
   const entry = selectedDeviceId ? markerEntries.get(selectedDeviceId) : null;
   if (!map || !entry) return;
-  map.setZoomAndCenter(
-    Math.max(map.getZoom() || 0, 16),
-    entry.position,
-    false,
-    300,
-  );
+  map.setZoomAndCenter(Math.max(map.getZoom() || 0, 16), entry.position, false, 300);
 };
 
 const syncMarkers = (): void => {
@@ -256,10 +238,7 @@ const syncMarkers = (): void => {
   });
 
   gpsDevices.value.forEach((device) => {
-    const position = wgs84ToGcj02(
-      device.gps!.lng as number,
-      device.gps!.lat as number,
-    ) as LngLat;
+    const position = wgs84ToGcj02(device.gps!.lng as number, device.gps!.lat as number) as LngLat;
     if (!position) return;
 
     const tone = getDeviceTone(device);
@@ -337,8 +316,7 @@ const initializeMap = async (): Promise<void> => {
 
     syncMarkers();
   } catch (error) {
-    mapError.value =
-      error instanceof Error ? error.message : "高德地图加载失败";
+    mapError.value = error instanceof Error ? error.message : "高德地图加载失败";
   } finally {
     isLoading.value = false;
   }
@@ -404,30 +382,19 @@ watch(
       v-if="!hasConfig || mapError"
       class="absolute inset-0 grid place-content-center justify-items-center gap-2 bg-surface-sunken px-6 text-center"
     >
-      <span
-        class="rounded-xs bg-offline-wash px-2 py-1 font-mono text-2xs text-offline-ink"
+      <span class="rounded-xs bg-offline-wash px-2 py-1 font-mono text-2xs text-offline-ink"
         >GPS</span
       >
       <strong class="text-md text-ink">{{
         mapError ? "高德地图加载失败" : "等待 GPS 地图接入"
       }}</strong>
-      <span class="max-w-96 text-sm text-ink-muted">{{
-        mapError || emptyStateMessage
-      }}</span>
+      <span class="max-w-96 text-sm text-ink-muted">{{ mapError || emptyStateMessage }}</span>
     </div>
 
     <template v-else>
-      <div
-        ref="mapRoot"
-        class="size-full"
-        role="img"
-        aria-label="GPS 设备位置分布地图"
-      />
+      <div ref="mapRoot" class="size-full" role="img" aria-label="GPS 设备位置分布地图" />
 
-      <div
-        v-if="gpsDevices.length && !isLoading"
-        class="absolute top-2 right-2 flex gap-2"
-      >
+      <div v-if="gpsDevices.length && !isLoading" class="absolute top-2 right-2 flex gap-2">
         <button
           type="button"
           class="rounded-xs border border-border-strong bg-surface-raised px-2.5 py-1 text-xs text-ink-muted transition-colors duration-150 ease-standard hover:border-brand hover:bg-surface-sunken hover:text-ink disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-border-strong disabled:hover:bg-surface-raised disabled:hover:text-ink-muted"

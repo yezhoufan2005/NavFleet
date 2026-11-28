@@ -113,9 +113,7 @@ describe("the record list pagination (点 5)", () => {
 
 describe("the onset window (server-side, 1.6.1)", () => {
   it("passes from/to as day-boundary ISO bounds to the endpoint", async () => {
-    const spy = vi
-      .spyOn(fleetApi, "getAlerts")
-      .mockResolvedValue({ items: [] });
+    const spy = vi.spyOn(fleetApi, "getAlerts").mockResolvedValue({ items: [] });
     await mountPanel("?from=2026-03-01&to=2026-03-02");
     // The bar's YYYY-MM-DD is expanded to local day edges (same as ReportsView); asserting with
     // the identical construction keeps this timezone-agnostic.
@@ -128,9 +126,7 @@ describe("the onset window (server-side, 1.6.1)", () => {
   });
 
   it("re-queries the endpoint when the window changes", async () => {
-    const spy = vi
-      .spyOn(fleetApi, "getAlerts")
-      .mockResolvedValue({ items: [] });
+    const spy = vi.spyOn(fleetApi, "getAlerts").mockResolvedValue({ items: [] });
     await mountPanel();
     spy.mockClear();
     await router.push("/?from=2026-03-05");
@@ -146,14 +142,10 @@ describe("the onset window (server-side, 1.6.1)", () => {
 
 describe("loading and failure", () => {
   it("reads only cleared alerts, over the default 10-day window and 10000-row cap", async () => {
-    const spy = vi
-      .spyOn(fleetApi, "getAlerts")
-      .mockResolvedValue({ items: [] });
+    const spy = vi.spyOn(fleetApi, "getAlerts").mockResolvedValue({ items: [] });
     await mountPanel();
     // No 起 set, so the window defaults to the last 10 days; the cap rides every query.
-    expect(spy).toHaveBeenCalledWith(
-      expect.objectContaining({ status: "cleared", limit: 10000 }),
-    );
+    expect(spy).toHaveBeenCalledWith(expect.objectContaining({ status: "cleared", limit: 10000 }));
     const [params] = spy.mock.calls[0]!;
     expect(typeof (params as { from?: string }).from).toBe("string");
   });
@@ -213,9 +205,7 @@ describe("the statistics", () => {
     const wrapper = await mountPanel();
     // Pie on arrival; the toggle offers the bar.
     expect(wrapper.find(".pie-stub").exists()).toBe(true);
-    const toggle = wrapper
-      .findAll("button")
-      .find((button) => button.text() === "柱状图");
+    const toggle = wrapper.findAll("button").find((button) => button.text() === "柱状图");
     expect(toggle).toBeTruthy();
 
     await toggle!.trigger("click");
@@ -230,17 +220,11 @@ describe("the statistics", () => {
 
   it("labels the per-device chart by its dimension (按设备分布), not 告警", async () => {
     const wrapper = await mountPanel();
-    expect(wrapper.find(".stack-stub").attributes("data-label")).toBe(
-      "按设备分布",
-    );
+    expect(wrapper.find(".stack-stub").attributes("data-label")).toBe("按设备分布");
     // Stacked by the three severities.
-    expect(wrapper.find(".stack-stub").attributes("data-series")).toBe(
-      "告警,预警,提示",
-    );
+    expect(wrapper.find(".stack-stub").attributes("data-series")).toBe("告警,预警,提示");
     // The time dimension is a 日×时 heatmap, not a per-day bar.
-    expect(wrapper.find(".heatmap-stub").attributes("data-label")).toBe(
-      "按时间分布（日 × 时）",
-    );
+    expect(wrapper.find(".heatmap-stub").attributes("data-label")).toBe("按时间分布（日 × 时）");
   });
 
   it("defaults the per-device stacked chart to the top 10", async () => {
@@ -263,9 +247,7 @@ describe("the statistics", () => {
 describe("the cleared-alert list", () => {
   it("renders a row that reaches the vehicle and shows its duration", async () => {
     const wrapper = await mountPanel();
-    expect(wrapper.find("a[href='/devices/agv-01/alerts']").exists()).toBe(
-      true,
-    );
+    expect(wrapper.find("a[href='/devices/agv-01/alerts']").exists()).toBe(true);
     expect(wrapper.text()).toContain("1小时0分");
   });
 
@@ -317,9 +299,7 @@ describe("filters and the cap notice", () => {
 
   it("says so when the server cut the result at its cap", async () => {
     vi.spyOn(fleetApi, "getAlerts").mockResolvedValue({
-      items: Array.from({ length: 500 }, (_unused, index) =>
-        record({ eventKey: `agv:${index}` }),
-      ),
+      items: Array.from({ length: 500 }, (_unused, index) => record({ eventKey: `agv:${index}` })),
       truncated: true,
       limit: 500,
     });
@@ -346,9 +326,7 @@ describe("server-side narrowing and the row cap", () => {
       limit: 500,
     });
     const wrapper = await mountPanel("?device=agv-09");
-    expect(getAlerts).toHaveBeenLastCalledWith(
-      expect.objectContaining({ deviceId: "agv-09" }),
-    );
+    expect(getAlerts).toHaveBeenLastCalledWith(expect.objectContaining({ deviceId: "agv-09" }));
     expect(wrapper.text()).toContain("只查了最近 500 条");
   });
 });

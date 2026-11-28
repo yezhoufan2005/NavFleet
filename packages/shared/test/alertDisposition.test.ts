@@ -29,9 +29,7 @@ describe("alertDisposition — derived handling state", () => {
   });
 
   it("is ignored when ignored, even if a claim also lingers", () => {
-    expect(
-      alertDisposition({ claimedBy: "zhaoyun", ignoredBy: "qianwei" }),
-    ).toBe("ignored");
+    expect(alertDisposition({ claimedBy: "zhaoyun", ignoredBy: "qianwei" })).toBe("ignored");
   });
 
   it("labels every state", () => {
@@ -87,9 +85,9 @@ describe("transition guards", () => {
     expect(canRelease(claimed, "qianwei")).toBe("not_claimant");
     expect(canRelease(claimed, "qianwei", true)).toBeNull();
     expect(canRelease(state(), "zhaoyun")).toBe("not_investigating");
-    expect(
-      canRelease(state({ active: false, claimedBy: "zhaoyun" }), "zhaoyun"),
-    ).toBe("not_active");
+    expect(canRelease(state({ active: false, claimedBy: "zhaoyun" }), "zhaoyun")).toBe(
+      "not_active",
+    );
   });
 
   it("ignore: from firing unless already ignored; a claim does not block it", () => {
@@ -102,8 +100,6 @@ describe("transition guards", () => {
   it("unignore: only while firing + ignored", () => {
     expect(canUnignore(state({ ignoredBy: "qianwei" }))).toBeNull();
     expect(canUnignore(state())).toBe("not_ignored");
-    expect(canUnignore(state({ active: false, ignoredBy: "qianwei" }))).toBe(
-      "not_active",
-    );
+    expect(canUnignore(state({ active: false, ignoredBy: "qianwei" }))).toBe("not_active");
   });
 });

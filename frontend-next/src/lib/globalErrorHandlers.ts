@@ -36,9 +36,7 @@ const summarize = (value: unknown): string => {
  * operator, so this one message never raises a toast.
  */
 const isBenignResizeObserverError = (summary: string): boolean =>
-  /ResizeObserver loop (completed with undelivered notifications|limit exceeded)/i.test(
-    summary,
-  );
+  /ResizeObserver loop (completed with undelivered notifications|limit exceeded)/i.test(summary);
 
 export const installGlobalErrorHandlers = (): void => {
   if (installed) return;

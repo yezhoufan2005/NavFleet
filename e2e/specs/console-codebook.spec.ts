@@ -15,9 +15,7 @@ test.describe("console codebook", () => {
     await signIn(page);
   });
 
-  test("is reachable as a tab of 部署 and renders the table in effect", async ({
-    page,
-  }) => {
+  test("is reachable as a tab of 部署 and renders the table in effect", async ({ page }) => {
     await page.goto("/deploy");
     await page
       .getByRole("navigation", { name: "分区导航" })
@@ -26,9 +24,7 @@ test.describe("console codebook", () => {
 
     await expect(page).toHaveURL(/\/deploy\/codebook$/);
     // The section heading is 部署; the active tab names the page.
-    await expect(
-      page.getByRole("heading", { name: "部署", level: 2 }),
-    ).toBeVisible();
+    await expect(page.getByRole("heading", { name: "部署", level: 2 })).toBeVisible();
 
     // A built-in code and its meaning render (the seed ships no deployment codebook).
     const main = page.getByRole("main");

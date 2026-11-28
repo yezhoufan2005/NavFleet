@@ -63,8 +63,7 @@ const {
 
 const VARIANTS: Record<Variant, string> = {
   primary: "bg-brand text-brand-contrast hover:bg-brand-hover",
-  secondary:
-    "bg-surface-raised text-ink border border-border-strong hover:bg-surface-sunken",
+  secondary: "bg-surface-raised text-ink border border-border-strong hover:bg-surface-sunken",
   ghost: "text-ink-muted hover:bg-surface-sunken hover:text-ink",
   danger: "bg-critical text-critical-contrast hover:bg-critical-hover",
 };

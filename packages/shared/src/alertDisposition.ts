@@ -15,11 +15,7 @@
  */
 
 /** The three handling states, in display order. */
-export const ALERT_DISPOSITIONS = [
-  "unhandled",
-  "investigating",
-  "ignored",
-] as const;
+export const ALERT_DISPOSITIONS = ["unhandled", "investigating", "ignored"] as const;
 export type AlertDisposition = (typeof ALERT_DISPOSITIONS)[number];
 
 /** Short Chinese labels for the handling states (console chips/filters). */
@@ -42,10 +38,7 @@ export const ALERT_CLOSE_DISPOSITIONS = [
 export type AlertCloseDisposition = (typeof ALERT_CLOSE_DISPOSITIONS)[number];
 
 /** Chinese labels for the close dispositions (message history). */
-export const ALERT_CLOSE_DISPOSITION_LABELS: Record<
-  AlertCloseDisposition,
-  string
-> = {
+export const ALERT_CLOSE_DISPOSITION_LABELS: Record<AlertCloseDisposition, string> = {
   resolved_after_handling: "处理后消除",
   auto_recovered: "自动恢复·无人介入",
   cleared_after_ignore: "已忽略后消除",
@@ -74,9 +67,7 @@ export interface AlertDispositionFields {
 
 /** The derived handling state. `ignored` wins over a prior claim; otherwise a claim means
  *  investigating; otherwise unhandled. */
-export const alertDisposition = (
-  fields: AlertDispositionFields,
-): AlertDisposition => {
+export const alertDisposition = (fields: AlertDispositionFields): AlertDisposition => {
   if (fields.ignoredBy) return "ignored";
   if (fields.claimedBy) return "investigating";
   return "unhandled";
@@ -116,9 +107,7 @@ export interface DispositionState extends AlertDispositionFields {
  * unhandled — an already-claimed or already-ignored message is refused here (a concurrent claim
  * surfaces as `already_claimed`; the optimistic-lock version catches the exact race at the store).
  */
-export const canClaim = (
-  state: DispositionState,
-): DispositionTransitionError | null => {
+export const canClaim = (state: DispositionState): DispositionTransitionError | null => {
   if (!state.active) return "not_active";
   if (state.ignoredBy) return "already_ignored";
   if (state.claimedBy) return "already_claimed";
@@ -142,18 +131,14 @@ export const canRelease = (
 
 /** Ignore a message (忽略) — mark it expected/noise. Allowed while firing and not already
  *  ignored; a claim does not block it (ignoring supersedes an in-progress claim). */
-export const canIgnore = (
-  state: DispositionState,
-): DispositionTransitionError | null => {
+export const canIgnore = (state: DispositionState): DispositionTransitionError | null => {
   if (!state.active) return "not_active";
   if (state.ignoredBy) return "already_ignored";
   return null;
 };
 
 /** Cancel an ignore (取消忽略) back to unhandled. Allowed while firing and currently ignored. */
-export const canUnignore = (
-  state: DispositionState,
-): DispositionTransitionError | null => {
+export const canUnignore = (state: DispositionState): DispositionTransitionError | null => {
   if (!state.active) return "not_active";
   if (!state.ignoredBy) return "not_ignored";
   return null;

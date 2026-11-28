@@ -17,9 +17,7 @@ describe("UiPager", () => {
     const wrapper = mount(UiPager, {
       props: { page: 1, pageCount: 1, jump: true },
     });
-    const next = wrapper
-      .findAll("button")
-      .find((button) => button.text() === "下一页");
+    const next = wrapper.findAll("button").find((button) => button.text() === "下一页");
     expect(next).toBeTruthy();
     expect(next!.attributes("disabled")).toBeDefined();
     // No jump input while there is only one page — there is nowhere to jump.

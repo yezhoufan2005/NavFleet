@@ -6,11 +6,7 @@ import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import { fleetApi } from "@navfleet/fleet-core";
 import ScenesView from "@/views/admin/ScenesView.vue";
 import SystemStatusView from "@/views/admin/SystemStatusView.vue";
-import {
-  clearStoredState,
-  readStoredState,
-  VALUE_PREVIEW_LIMIT,
-} from "@/lib/localState";
+import { clearStoredState, readStoredState, VALUE_PREVIEW_LIMIT } from "@/lib/localState";
 import { useFleetStore } from "@/stores/fleet";
 import { useAuth, __resetAuth } from "@/composables/useAuth";
 import { CAPABILITIES } from "@navfleet/shared";
@@ -88,9 +84,7 @@ describe("本地留存清单", () => {
     localStorage.setItem("navfleet:theme", "dark");
     localStorage.setItem("navfleet:mystery", "1");
 
-    const byKey = new Map(
-      readStoredState().map((entry) => [entry.key, entry.label]),
-    );
+    const byKey = new Map(readStoredState().map((entry) => [entry.key, entry.label]));
     expect(byKey.get("navfleet:theme")).toBe("主题偏好");
     expect(byKey.get("navfleet:mystery")).toBe("navfleet:mystery");
   });
@@ -99,9 +93,7 @@ describe("本地留存清单", () => {
     localStorage.setItem("navfleet:theme", "dark");
     sessionStorage.setItem("navfleet:ros-scene-views:v2", "{}");
 
-    const byKey = new Map(
-      readStoredState().map((entry) => [entry.key, entry.area]),
-    );
+    const byKey = new Map(readStoredState().map((entry) => [entry.key, entry.area]));
     expect(byKey.get("navfleet:theme")).toBe("local");
     expect(byKey.get("navfleet:ros-scene-views:v2")).toBe("session");
   });
@@ -165,9 +157,7 @@ describe("系统状态", () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(() =>
-        response instanceof Error
-          ? Promise.reject(response)
-          : Promise.resolve(response),
+        response instanceof Error ? Promise.reject(response) : Promise.resolve(response),
       ),
     );
     return mountAt(SystemStatusView, "/system");
@@ -186,9 +176,7 @@ describe("系统状态", () => {
   it("503 是一个答案，不是一个错误", async () => {
     // The endpoint returns 503 while the store initialises. Treating that as a failed
     // request would hide the one state it exists to report.
-    const wrapper = await mountStatus(
-      readyBody({ store: false, mongo: true, mqtt: true }, false),
-    );
+    const wrapper = await mountStatus(readyBody({ store: false, mongo: true, mqtt: true }, false));
 
     expect(wrapper.text()).toContain("初始化中");
     expect(wrapper.text()).toContain("可访问");
@@ -197,9 +185,7 @@ describe("系统状态", () => {
   it("Mongo 掉线报成降级而不是故障，并说清丢的是什么", async () => {
     // The store keeps serving without Mongo, so calling it critical would cry wolf —
     // what is actually lost is history, and the page says so.
-    const wrapper = await mountStatus(
-      readyBody({ store: true, mongo: false, mqtt: true }),
-    );
+    const wrapper = await mountStatus(readyBody({ store: true, mongo: false, mqtt: true }));
 
     expect(wrapper.text()).toContain("未连接");
     expect(wrapper.text()).toContain("历史回放与曲线为空");
@@ -207,17 +193,13 @@ describe("系统状态", () => {
 
   it("broker 掉线说出界面会长什么样", async () => {
     // The failure mode that gets misread as "the vehicles stopped".
-    const wrapper = await mountStatus(
-      readyBody({ store: true, mongo: true, mqtt: false }),
-    );
+    const wrapper = await mountStatus(readyBody({ store: true, mongo: true, mqtt: false }));
 
     expect(wrapper.text()).toContain("后端收不到设备上报");
   });
 
   it("每一项状态都有词，不只有颜色", async () => {
-    const wrapper = await mountStatus(
-      readyBody({ store: true, mongo: true, mqtt: true }),
-    );
+    const wrapper = await mountStatus(readyBody({ store: true, mongo: true, mqtt: true }));
     const rows = wrapper.findAll("ul > li");
 
     expect(rows.length).toBeGreaterThan(0);
@@ -232,21 +214,15 @@ describe("系统状态", () => {
     const store = useFleetStore();
     store.state.serverUpdatedAt = "2026-08-31T00:00:00.000Z";
     store.state.lastUpdateAt = "2026-08-31T00:00:08.000Z";
-    const wrapper = await mountStatus(
-      readyBody({ store: true, mongo: true, mqtt: true }),
-    );
+    const wrapper = await mountStatus(readyBody({ store: true, mongo: true, mqtt: true }));
 
     expect(wrapper.text()).toContain("后端标记的更新时间");
     expect(wrapper.text()).toContain("本浏览器收到的时间");
   });
 
   it("没有留存数据时说出来，并且不给一个按不动的按钮", async () => {
-    const wrapper = await mountStatus(
-      readyBody({ store: true, mongo: true, mqtt: true }),
-    );
-    const clear = wrapper
-      .findAll("button")
-      .find((button) => button.text().includes("清除"));
+    const wrapper = await mountStatus(readyBody({ store: true, mongo: true, mqtt: true }));
+    const clear = wrapper.findAll("button").find((button) => button.text().includes("清除"));
 
     expect(wrapper.text()).toContain("没有留存任何 NavFleet 数据");
     expect(clear?.attributes("disabled")).toBeDefined();
@@ -255,9 +231,7 @@ describe("系统状态", () => {
   it("列出这个浏览器实际留着的东西", async () => {
     localStorage.setItem("navfleet:theme", "dark");
     sessionStorage.setItem("navfleet:ros-scene-views:v2", "{}");
-    const wrapper = await mountStatus(
-      readyBody({ store: true, mongo: true, mqtt: true }),
-    );
+    const wrapper = await mountStatus(readyBody({ store: true, mongo: true, mqtt: true }));
 
     expect(wrapper.text()).toContain("主题偏好");
     expect(wrapper.text()).toContain("场景地图视图记忆");
@@ -276,22 +250,16 @@ describe("系统状态", () => {
     // as broken. The clear button carries that consequence; the standing explanatory
     // paragraph was dropped by request, so this only checks the control still works.
     localStorage.setItem("navfleet:theme", "dark");
-    const wrapper = await mountStatus(
-      readyBody({ store: true, mongo: true, mqtt: true }),
-    );
+    const wrapper = await mountStatus(readyBody({ store: true, mongo: true, mqtt: true }));
 
-    const clear = wrapper
-      .findAll("button")
-      .find((button) => button.text().includes("清除"));
+    const clear = wrapper.findAll("button").find((button) => button.text().includes("清除"));
     expect(clear?.attributes("disabled")).toBeUndefined();
   });
 
   it("回到标签页时自动重新探测，且不再有手动「重新检查」按钮", async () => {
     // The probe is a re-fetch, so returning to the tab re-runs it — the manual button was
     // dropped (1.6.2) now that focus-refresh is the one way the page refreshes.
-    const wrapper = await mountStatus(
-      readyBody({ store: true, mongo: true, mqtt: true }),
-    );
+    const wrapper = await mountStatus(readyBody({ store: true, mongo: true, mqtt: true }));
     const fetchMock = vi.mocked(globalThis.fetch);
     const before = fetchMock.mock.calls.length;
     Object.defineProperty(document, "visibilityState", {
@@ -305,13 +273,9 @@ describe("系统状态", () => {
     const readinessCalls = (): number =>
       fetchMock.mock.calls.filter(([url]) => url === "/health/ready").length;
     expect(readinessCalls()).toBe(
-      fetchMock.mock.calls
-        .slice(0, before)
-        .filter(([url]) => url === "/health/ready").length + 1,
+      fetchMock.mock.calls.slice(0, before).filter(([url]) => url === "/health/ready").length + 1,
     );
-    expect(
-      wrapper.findAll("button").some((b) => b.text().includes("重新检查")),
-    ).toBe(false);
+    expect(wrapper.findAll("button").some((b) => b.text().includes("重新检查"))).toBe(false);
   });
 
   it("配置文件被回退时说出是哪份、为什么、正在用什么", async () => {
@@ -388,9 +352,7 @@ describe("场景", () => {
     // "configured and 404" look identical on the map. The first release shipped with
     // `scenes.json` naming three SVGs that did not exist.
     stubResources(["/scene-maps/yard.png"]);
-    const wrapper = await mountScenes([
-      scene({ imageUrl: "/scene-maps/yard.png" }),
-    ]);
+    const wrapper = await mountScenes([scene({ imageUrl: "/scene-maps/yard.png" })]);
 
     expect(wrapper.text()).toContain("取不到");
     expect(wrapper.text()).toContain("地图没有底图");
@@ -398,9 +360,7 @@ describe("场景", () => {
 
   it("取得到的资源标成可取得", async () => {
     stubResources();
-    const wrapper = await mountScenes([
-      scene({ imageUrl: "/scene-maps/yard.png" }),
-    ]);
+    const wrapper = await mountScenes([scene({ imageUrl: "/scene-maps/yard.png" })]);
 
     expect(wrapper.text()).toContain("可取得");
     expect(wrapper.text()).not.toContain("取不到");
@@ -483,16 +443,12 @@ describe("场景", () => {
     stubResources();
     const wrapper = await mountScenes([scene()]);
 
-    expect(
-      wrapper.findAll("button").some((b) => b.text().includes("重新检查")),
-    ).toBe(false);
+    expect(wrapper.findAll("button").some((b) => b.text().includes("重新检查"))).toBe(false);
   });
 
   it("回到标签页时自动重新拉取场景列表", async () => {
     stubResources();
-    const spy = vi
-      .spyOn(fleetApi, "getScenes")
-      .mockResolvedValue({ items: [scene()] as never });
+    const spy = vi.spyOn(fleetApi, "getScenes").mockResolvedValue({ items: [scene()] as never });
     await mountAt(ScenesView, "/deploy/scenes");
     const before = spy.mock.calls.length;
     Object.defineProperty(document, "visibilityState", {
@@ -515,18 +471,14 @@ describe("场景", () => {
 
   it("新增场景：填几何后保存，把整份场景数组写回", async () => {
     stubResources();
-    const put = vi
-      .spyOn(fleetApi, "putScenes")
-      .mockResolvedValue({ items: [] });
+    const put = vi.spyOn(fleetApi, "putScenes").mockResolvedValue({ items: [] });
     const wrapper = await mountScenes([scene({ sceneId: "yard" })]);
 
     await wrapper
       .findAll("button")
       .find((b) => b.text() === "新增场景")!
       .trigger("click");
-    const inputs = [
-      ...document.body.querySelectorAll<HTMLInputElement>("input[type='text']"),
-    ];
+    const inputs = [...document.body.querySelectorAll<HTMLInputElement>("input[type='text']")];
     setInput(inputs[0]!, "new-scene"); // sceneId
     setInput(inputs[1]!, "新场景"); // 名称 is required (点 4)
     setInput(inputs[5]!, "800"); // width (说明 field shifted the indices by one)
@@ -541,9 +493,7 @@ describe("场景", () => {
 
   it("空场景 ID 被前端拦下，不发写请求", async () => {
     stubResources();
-    const put = vi
-      .spyOn(fleetApi, "putScenes")
-      .mockResolvedValue({ items: [] });
+    const put = vi.spyOn(fleetApi, "putScenes").mockResolvedValue({ items: [] });
     const wrapper = await mountScenes([scene({ sceneId: "yard" })]);
 
     await wrapper
@@ -558,9 +508,7 @@ describe("场景", () => {
 
   it("删除场景：确认后写回过滤掉它的数组", async () => {
     stubResources();
-    const put = vi
-      .spyOn(fleetApi, "putScenes")
-      .mockResolvedValue({ items: [] });
+    const put = vi.spyOn(fleetApi, "putScenes").mockResolvedValue({ items: [] });
     const wrapper = await mountScenes([scene({ sceneId: "yard" })]);
 
     await wrapper
@@ -574,19 +522,13 @@ describe("场景", () => {
     await flushPromises();
 
     expect(put).toHaveBeenCalled();
-    expect(put.mock.calls.at(-1)![0].some((s) => s.sceneId === "yard")).toBe(
-      false,
-    );
+    expect(put.mock.calls.at(-1)![0].some((s) => s.sceneId === "yard")).toBe(false);
   });
 
   it("编辑场景：预填字段，改名后写回该场景", async () => {
     stubResources();
-    const put = vi
-      .spyOn(fleetApi, "putScenes")
-      .mockResolvedValue({ items: [] });
-    const wrapper = await mountScenes([
-      scene({ sceneId: "yard", sceneName: "北区堆场" }),
-    ]);
+    const put = vi.spyOn(fleetApi, "putScenes").mockResolvedValue({ items: [] });
+    const wrapper = await mountScenes([scene({ sceneId: "yard", sceneName: "北区堆场" })]);
 
     await wrapper
       .findAll("button")
@@ -612,18 +554,14 @@ describe("场景", () => {
     const upload = vi
       .spyOn(fleetApi, "uploadSceneAsset")
       .mockResolvedValue({ url: "/scene-maps/new-scene/image.svg" });
-    const put = vi
-      .spyOn(fleetApi, "putScenes")
-      .mockResolvedValue({ items: [] });
+    const put = vi.spyOn(fleetApi, "putScenes").mockResolvedValue({ items: [] });
     const wrapper = await mountScenes([scene({ sceneId: "yard" })]);
 
     await wrapper
       .findAll("button")
       .find((b) => b.text() === "新增场景")!
       .trigger("click");
-    const inputs = [
-      ...document.body.querySelectorAll<HTMLInputElement>("input[type='text']"),
-    ];
+    const inputs = [...document.body.querySelectorAll<HTMLInputElement>("input[type='text']")];
     const set = (el: HTMLInputElement, v: string) => {
       el.value = v;
       el.dispatchEvent(new Event("input"));
@@ -633,8 +571,7 @@ describe("场景", () => {
     set(inputs[5]!, "800"); // width (说明 field shifted the indices by one)
     set(inputs[6]!, "600"); // height
     // Attach a file to the (uncontrolled) file input, then fire change.
-    const fileInput =
-      document.body.querySelector<HTMLInputElement>("input[type='file']")!;
+    const fileInput = document.body.querySelector<HTMLInputElement>("input[type='file']")!;
     const file = new File(["<svg/>"], "map.svg", { type: "image/svg+xml" });
     Object.defineProperty(fileInput, "files", {
       value: [file],
@@ -645,9 +582,7 @@ describe("场景", () => {
     await flushPromises();
 
     expect(upload).toHaveBeenCalledWith("new-scene", "image", file);
-    const saved = put.mock.calls
-      .at(-1)![0]
-      .find((s) => s.sceneId === "new-scene");
+    const saved = put.mock.calls.at(-1)![0].find((s) => s.sceneId === "new-scene");
     expect(saved?.imageUrl).toBe("/scene-maps/new-scene/image.svg");
   });
 
@@ -665,8 +600,7 @@ describe("场景", () => {
       .findAll("button")
       .find((b) => b.text() === "编辑")!
       .trigger("click");
-    const fileInput =
-      document.body.querySelector<HTMLInputElement>("input[type='file']")!;
+    const fileInput = document.body.querySelector<HTMLInputElement>("input[type='file']")!;
     const file = new File(["<svg/>"], "map.svg", { type: "image/svg+xml" });
     Object.defineProperty(fileInput, "files", {
       value: [file],
@@ -683,14 +617,10 @@ describe("场景", () => {
     stubResources();
     const upload = vi.spyOn(fleetApi, "uploadSceneAsset");
     const wrapper = await mountScenes([]);
-    const create = wrapper
-      .findAll("button")
-      .find((b) => b.text().includes("新增场景"));
+    const create = wrapper.findAll("button").find((b) => b.text().includes("新增场景"));
     await create?.trigger("click");
     await flushPromises();
-    const input = document.body.querySelector(
-      'input[type="file"]',
-    ) as HTMLInputElement;
+    const input = document.body.querySelector('input[type="file"]') as HTMLInputElement;
     expect(input.accept).toContain(".svg");
     const big = new File(["x"], "huge.svg", { type: "image/svg+xml" });
     Object.defineProperty(big, "size", { value: 9 * 1024 * 1024 });

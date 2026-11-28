@@ -116,9 +116,7 @@ const linesToRecipients = (text: string): NotifyRecipient[] =>
     .split("\n")
     .map((line) => line.trim())
     .filter(Boolean)
-    .map((line) =>
-      line.startsWith("@") ? { user: line.slice(1) } : { email: line },
-    );
+    .map((line) => (line.startsWith("@") ? { user: line.slice(1) } : { email: line }));
 
 const openCreate = (): void => {
   editingId.value = null;
@@ -142,13 +140,10 @@ const openEdit = (schedule: ReportScheduleConfig): void => {
   sEnabled.value = schedule.enabled;
   sRange.value = schedule.range;
   sTime.value = schedule.time;
-  sWeekday.value =
-    schedule.weekday === undefined ? "" : String(schedule.weekday);
+  sWeekday.value = schedule.weekday === undefined ? "" : String(schedule.weekday);
   sSmtpEnv.value = schedule.smtpEnv;
   sFrom.value = schedule.from;
-  sRecipientsText.value = (schedule.recipients ?? [])
-    .map(recipientToLine)
-    .join("\n");
+  sRecipientsText.value = (schedule.recipients ?? []).map(recipientToLine).join("\n");
   sGroupsText.value = (schedule.groups ?? []).join(", ");
   formError.value = "";
   setErrors({});
@@ -193,11 +188,7 @@ const submit = async (): Promise<void> => {
   const fieldErrors: Record<string, string> = {};
   if (!schedule.id) {
     fieldErrors.id = "报表 ID 不能为空";
-  } else if (
-    schedules.value.some(
-      (s) => s.id === schedule.id && s.id !== editingId.value,
-    )
-  ) {
+  } else if (schedules.value.some((s) => s.id === schedule.id && s.id !== editingId.value)) {
     fieldErrors.id = "报表 ID 已存在";
   }
   if (!TIME_RE.test(schedule.time)) {
@@ -209,9 +200,7 @@ const submit = async (): Promise<void> => {
   const current = schedules.value;
   const next =
     mode.value === "edit" && editingId.value
-      ? current.map((existing) =>
-          existing.id === editingId.value ? schedule : existing,
-        )
+      ? current.map((existing) => (existing.id === editingId.value ? schedule : existing))
       : [...current, schedule];
   saving.value = true;
   formError.value = "";
@@ -249,14 +238,11 @@ const deleteSchedule = async (): Promise<void> => {
   }
 };
 
-const dialogTitle = computed(() =>
-  mode.value === "edit" ? "编辑定时报表" : "新建定时报表",
-);
+const dialogTitle = computed(() => (mode.value === "edit" ? "编辑定时报表" : "新建定时报表"));
 const weekdayLabel = (weekday?: number): string =>
   weekday === undefined
     ? "每天"
-    : (WEEKDAY_OPTIONS.find((o) => o.value === String(weekday))?.label ??
-      "每天");
+    : (WEEKDAY_OPTIONS.find((o) => o.value === String(weekday))?.label ?? "每天");
 
 // Unsaved-changes guard for the dialog: snapshot the form once it is filled, so Esc / a backdrop
 // click asks before discarding edits (see UiModal `dirty`).
@@ -283,50 +269,25 @@ const formDirty = formSnapshot.dirty;
 <template>
   <PageHeader title="报表">
     <template #actions>
-      <UiButton
-        v-if="canWrite"
-        size="sm"
-        :disabled="status !== 'ready'"
-        @click="openCreate"
+      <UiButton v-if="canWrite" size="sm" :disabled="status !== 'ready'" @click="openCreate"
         >新建报表</UiButton
       >
     </template>
 
     <AppSectionTabs />
 
-    <UiLoading
-      v-if="status === 'loading'"
-      label="正在加载定时报表"
-      :columns="5"
-      action
-    />
-    <p
-      v-else-if="status === 'error'"
-      class="text-sm text-critical-ink"
-      role="alert"
-    >
+    <UiLoading v-if="status === 'loading'" label="正在加载定时报表" :columns="5" action />
+    <p v-else-if="status === 'error'" class="text-sm text-critical-ink" role="alert">
       无法加载定时报表配置
     </p>
 
     <UiBusyRegion v-else :busy="refreshing" content-class="flex flex-col gap-4">
       <p class="m-0 text-2xs text-ink-subtle">报表按周期生成并邮件推送</p>
-      <p v-if="!schedules.length" class="text-sm text-ink-muted" role="status">
-        还没有定时报表
-      </p>
+      <p v-if="!schedules.length" class="text-sm text-ink-muted" role="status">还没有定时报表</p>
       <!-- Without write access there are no buttons inside, so the region takes focus itself. -->
-      <div
-        v-else
-        :class="tableClasses.wrapper"
-        tabindex="0"
-        role="region"
-        aria-label="定时报表"
-      >
+      <div v-else :class="tableClasses.wrapper" tabindex="0" role="region" aria-label="定时报表">
         <table
-          :class="[
-            tableClasses.table,
-            'table-fixed',
-            canWrite ? 'min-w-[42rem]' : 'min-w-[33rem]',
-          ]"
+          :class="[tableClasses.table, 'table-fixed', canWrite ? 'min-w-[42rem]' : 'min-w-[33rem]']"
         >
           <!-- Shared column-width standard (`tableClasses`): bases are measured content widths,
                slack spread proportionally. -->
@@ -343,56 +304,30 @@ const formDirty = formSnapshot.dirty;
               <th scope="col" class="px-3 py-2">回看</th>
               <th scope="col" class="px-3 py-2">发送</th>
               <th scope="col" class="px-3 py-2">发件人</th>
-              <th v-if="canWrite" scope="col" class="py-2 pr-6 pl-3 text-right">
-                操作
-              </th>
+              <th v-if="canWrite" scope="col" class="py-2 pr-6 pl-3 text-right">操作</th>
             </tr>
           </thead>
           <tbody>
-            <tr
-              v-for="schedule in schedules"
-              :key="schedule.id"
-              :class="tableClasses.row"
-            >
-              <td
-                v-overflow-title
-                class="px-3 py-2 text-ink"
-                :class="textClasses.cell"
-              >
+            <tr v-for="schedule in schedules" :key="schedule.id" :class="tableClasses.row">
+              <td v-overflow-title class="px-3 py-2 text-ink" :class="textClasses.cell">
                 {{ schedule.id }}
                 <span class="text-2xs text-ink-subtle">{{
                   schedule.enabled ? "启用" : "停用"
                 }}</span>
               </td>
-              <td
-                v-overflow-title
-                class="px-3 py-2 text-ink-muted"
-                :class="textClasses.cell"
-              >
+              <td v-overflow-title class="px-3 py-2 text-ink-muted" :class="textClasses.cell">
                 {{ REPORT_RANGE_LABELS[schedule.range] ?? schedule.range }}
               </td>
               <td class="px-3 py-2 text-ink-muted tabular-nums">
                 {{ weekdayLabel(schedule.weekday) }} {{ schedule.time }}
               </td>
-              <td
-                v-overflow-title
-                class="px-3 py-2 text-ink-muted"
-                :class="textClasses.cell"
-              >
+              <td v-overflow-title class="px-3 py-2 text-ink-muted" :class="textClasses.cell">
                 {{ schedule.from }}
               </td>
               <td v-if="canWrite" class="px-3 py-2">
                 <span class="flex justify-end gap-2">
-                  <UiButton
-                    variant="ghost"
-                    size="sm"
-                    @click="openEdit(schedule)"
-                    >编辑</UiButton
-                  >
-                  <UiButton
-                    variant="ghost"
-                    size="sm"
-                    @click="confirmDelete = schedule"
+                  <UiButton variant="ghost" size="sm" @click="openEdit(schedule)">编辑</UiButton>
+                  <UiButton variant="ghost" size="sm" @click="confirmDelete = schedule"
                     >删除</UiButton
                   >
                 </span>
@@ -418,11 +353,7 @@ const formDirty = formSnapshot.dirty;
         }
       "
     >
-      <form
-        class="flex flex-col gap-3"
-        :aria-busy="saving"
-        @submit.prevent="submit"
-      >
+      <form class="flex flex-col gap-3" :aria-busy="saving" @submit.prevent="submit">
         <div class="grid grid-cols-2 gap-3">
           <label class="flex flex-col gap-1">
             <span class="text-sm font-medium text-ink"
@@ -448,9 +379,7 @@ const formDirty = formSnapshot.dirty;
               :model-value="sRange"
               :options="RANGE_OPTIONS"
               aria-label="回看窗口"
-              @update:model-value="
-                (value) => (sRange = value as ReportRangePreset)
-              "
+              @update:model-value="(value) => (sRange = value as ReportRangePreset)"
             />
           </label>
         </div>
@@ -488,12 +417,7 @@ const formDirty = formSnapshot.dirty;
           </label>
         </div>
         <label class="flex items-center gap-2 text-sm text-ink">
-          <input
-            v-model="sEnabled"
-            type="checkbox"
-            class="size-4"
-            :disabled="saving"
-          />
+          <input v-model="sEnabled" type="checkbox" class="size-4" :disabled="saving" />
           启用该报表
         </label>
         <label class="flex flex-col gap-1">

@@ -139,9 +139,7 @@ const load = async (): Promise<void> => {
     refreshing.value = false;
     status.value = "ready";
     // Checks run after the list renders, so the page is readable while they land.
-    await Promise.all(
-      scenes.value.flatMap((scene) => urlsOf(scene).map(checkResource)),
-    );
+    await Promise.all(scenes.value.flatMap((scene) => urlsOf(scene).map(checkResource)));
   } catch {
     refreshing.value = false;
     status.value = "error";
@@ -198,10 +196,7 @@ const extentOf = (scene: SceneDefinition): string => {
 };
 
 const missingCount = computed(
-  () =>
-    scenes.value.filter((scene) =>
-      rowsOf(scene).some((row) => row.state === false),
-    ).length,
+  () => scenes.value.filter((scene) => rowsOf(scene).some((row) => row.state === false)).length,
 );
 
 // ── Create / edit / delete (admin) ──────────────────────────────────────────
@@ -256,9 +251,7 @@ clearOn(fResolution, "resolution");
 clearOn(fWidth, "width");
 clearOn(fHeight, "height");
 
-const dialogTitle = computed(() =>
-  mode.value === "create" ? "新增场景" : "编辑场景",
-);
+const dialogTitle = computed(() => (mode.value === "create" ? "新增场景" : "编辑场景"));
 
 const openCreate = (): void => {
   mode.value = "create";
@@ -291,8 +284,7 @@ const openEdit = (scene: SceneDefinition): void => {
   fResolution.value = String(scene.resolution ?? "");
   fWidth.value = String(scene.width ?? "");
   fHeight.value = String(scene.height ?? "");
-  const origin = scene.origin as
-    { x?: number; y?: number; yaw?: number } | undefined;
+  const origin = scene.origin as { x?: number; y?: number; yaw?: number } | undefined;
   fOriginX.value = String(origin?.x ?? 0);
   fOriginY.value = String(origin?.y ?? 0);
   fOriginYaw.value = String(origin?.yaw ?? 0);
@@ -346,10 +338,7 @@ const submit = async (): Promise<void> => {
     fieldErrors.sceneId = "请输入场景 ID";
   } else if (!/^[A-Za-z0-9._-]+$/.test(id) || /^\.+$/.test(id)) {
     fieldErrors.sceneId = "只能是字母、数字、点、下划线、连字符";
-  } else if (
-    mode.value === "create" &&
-    scenes.value.some((s) => s.sceneId === id)
-  ) {
+  } else if (mode.value === "create" && scenes.value.some((s) => s.sceneId === id)) {
     fieldErrors.sceneId = "场景 ID 已存在";
   }
   if (!fSceneName.value.trim()) {
@@ -378,9 +367,7 @@ const submit = async (): Promise<void> => {
   let replacedInPlace = false;
   try {
     const existing =
-      mode.value === "edit"
-        ? scenes.value.find((s) => s.sceneId === editingId.value)
-        : undefined;
+      mode.value === "edit" ? scenes.value.find((s) => s.sceneId === editingId.value) : undefined;
     const entry: Record<string, unknown> = {
       ...(existing ?? {}),
       sceneId: id,
@@ -396,14 +383,8 @@ const submit = async (): Promise<void> => {
     // written scenes.json points at it (a new file, or a new extension). An in-place replace
     // returns the same URL and is already in effect.
     if (fAssetFile.value) {
-      const field = ASSET_KINDS.find(
-        (k) => k.value === fAssetKind.value,
-      )!.field;
-      const { url } = await fleetApi.uploadSceneAsset(
-        id,
-        fAssetKind.value,
-        fAssetFile.value,
-      );
+      const field = ASSET_KINDS.find((k) => k.value === fAssetKind.value)!.field;
+      const { url } = await fleetApi.uploadSceneAsset(id, fAssetKind.value, fAssetFile.value);
       replacedInPlace = url === entry[field];
       entry[field] = url;
     }
@@ -494,9 +475,7 @@ const formDirty = formSnapshot.dirty;
 <template>
   <PageHeader title="部署">
     <template #actions>
-      <UiButton size="sm" :disabled="status !== 'ready'" @click="openCreate">
-        新增场景
-      </UiButton>
+      <UiButton size="sm" :disabled="status !== 'ready'" @click="openCreate"> 新增场景 </UiButton>
     </template>
 
     <AppSectionTabs />
@@ -509,11 +488,7 @@ const formDirty = formSnapshot.dirty;
       label="正在加载场景配置"
     />
 
-    <p
-      v-else-if="status === 'error'"
-      class="text-sm text-critical-ink"
-      role="alert"
-    >
+    <p v-else-if="status === 'error'" class="text-sm text-critical-ink" role="alert">
       场景列表加载失败，请稍后重试
     </p>
 
@@ -542,13 +517,9 @@ const formDirty = formSnapshot.dirty;
             <h3 class="text-md font-semibold text-ink">
               {{ scene.sceneName || scene.sceneId }}
             </h3>
-            <span class="font-mono text-2xs text-ink-subtle">{{
-              scene.sceneId
-            }}</span>
+            <span class="font-mono text-2xs text-ink-subtle">{{ scene.sceneId }}</span>
             <div class="ml-auto flex gap-1">
-              <UiButton variant="ghost" size="sm" @click="openEdit(scene)"
-                >编辑</UiButton
-              >
+              <UiButton variant="ghost" size="sm" @click="openEdit(scene)">编辑</UiButton>
               <UiButton
                 variant="ghost"
                 size="sm"
@@ -584,22 +555,14 @@ const formDirty = formSnapshot.dirty;
             </div>
             <div class="flex flex-col gap-0.5">
               <dt class="text-xs text-ink-muted">在此场景的设备</dt>
-              <dd
-                v-overflow-title
-                class="m-0 text-sm text-ink"
-                :class="textClasses.field"
-              >
+              <dd v-overflow-title class="m-0 text-sm text-ink" :class="textClasses.field">
                 {{ (devicesByScene[scene.sceneId] ?? []).join("、") || "无" }}
               </dd>
             </div>
           </dl>
 
           <div v-if="rowsOf(scene).length" class="flex flex-col gap-2">
-            <h4
-              class="font-mono text-2xs tracking-wider text-ink-subtle uppercase"
-            >
-              地图资源
-            </h4>
+            <h4 class="font-mono text-2xs tracking-wider text-ink-subtle uppercase">地图资源</h4>
             <ul class="m-0 flex list-none flex-col gap-1.5 p-0">
               <li
                 v-for="row in rowsOf(scene)"
@@ -620,23 +583,13 @@ const formDirty = formSnapshot.dirty;
                           : 'bg-critical-wash text-critical-ink'
                     "
                   >
-                    {{
-                      row.state === "checking"
-                        ? "检查中"
-                        : row.state
-                          ? "可取得"
-                          : "取不到"
-                    }}
+                    {{ row.state === "checking" ? "检查中" : row.state ? "可取得" : "取不到" }}
                   </span>
-                  <code
-                    class="ml-auto min-w-0 font-mono text-2xs break-all text-ink-subtle"
-                    >{{ row.url }}</code
-                  >
+                  <code class="ml-auto min-w-0 font-mono text-2xs break-all text-ink-subtle">{{
+                    row.url
+                  }}</code>
                 </div>
-                <p
-                  v-if="row.state === false"
-                  class="m-0 text-xs text-critical-ink"
-                >
+                <p v-if="row.state === false" class="m-0 text-xs text-critical-ink">
                   {{ row.consequence }}
                 </p>
               </li>
@@ -665,11 +618,7 @@ const formDirty = formSnapshot.dirty;
       }
     "
   >
-    <form
-      class="flex flex-col gap-3"
-      :aria-busy="saving"
-      @submit.prevent="submit"
-    >
+    <form class="flex flex-col gap-3" :aria-busy="saving" @submit.prevent="submit">
       <label class="flex flex-col gap-1">
         <span class="text-sm font-medium text-ink"
           >场景 ID <span class="text-critical-ink">*</span></span
@@ -702,12 +651,7 @@ const formDirty = formSnapshot.dirty;
       </label>
       <label class="flex flex-col gap-1">
         <span class="text-sm font-medium text-ink">说明</span>
-        <UiInput
-          v-model="fDescription"
-          type="text"
-          :disabled="saving"
-          size="sm"
-        />
+        <UiInput v-model="fDescription" type="text" :disabled="saving" size="sm" />
       </label>
       <label class="flex flex-col gap-1">
         <span class="flex items-center gap-1"
@@ -775,24 +719,14 @@ const formDirty = formSnapshot.dirty;
             ><span class="text-sm font-medium text-ink">原点 x</span
             ><UiHelpTip :text="FIELD_HELP.scene.originX"
           /></span>
-          <UiInput
-            v-model="fOriginX"
-            type="text"
-            :disabled="saving"
-            size="sm"
-          />
+          <UiInput v-model="fOriginX" type="text" :disabled="saving" size="sm" />
         </label>
         <label class="flex flex-col gap-1">
           <span class="flex items-center gap-1"
             ><span class="text-sm font-medium text-ink">原点 y</span
             ><UiHelpTip :text="FIELD_HELP.scene.originY"
           /></span>
-          <UiInput
-            v-model="fOriginY"
-            type="text"
-            :disabled="saving"
-            size="sm"
-          />
+          <UiInput v-model="fOriginY" type="text" :disabled="saving" size="sm" />
         </label>
         <label class="flex flex-col gap-1">
           <span class="flex items-center gap-1"
@@ -809,19 +743,13 @@ const formDirty = formSnapshot.dirty;
         </label>
       </div>
       <fieldset class="flex flex-col gap-2 rounded-sm border border-border p-2">
-        <legend
-          class="flex items-center gap-1 px-1 text-sm font-medium text-ink"
-        >
+        <legend class="flex items-center gap-1 px-1 text-sm font-medium text-ink">
           底图<UiHelpTip :text="FIELD_HELP.scene.assetKind" />
         </legend>
         <p class="m-0 text-xs text-ink-muted">
           选类型并上传文件；已引用同类底图时就地替换，否则落到 scene-maps 下
         </p>
-        <UiSelect
-          v-model="fAssetKind"
-          :options="ASSET_KIND_OPTIONS"
-          aria-label="底图类型"
-        />
+        <UiSelect v-model="fAssetKind" :options="ASSET_KIND_OPTIONS" aria-label="底图类型" />
         <!-- The native file input renders as unstyled, barely-tappable text; present a real
              button that drives a hidden input, with the chosen filename beside it. -->
         <div class="flex items-center gap-2">
@@ -833,19 +761,10 @@ const formDirty = formSnapshot.dirty;
             :disabled="saving"
             @change="onFileChosen"
           />
-          <UiButton
-            size="sm"
-            type="button"
-            :disabled="saving"
-            @click="assetFileInput?.click()"
-          >
+          <UiButton size="sm" type="button" :disabled="saving" @click="assetFileInput?.click()">
             选择文件
           </UiButton>
-          <span
-            v-overflow-title
-            class="flex-1 text-xs text-ink-muted"
-            :class="textClasses.field"
-          >
+          <span v-overflow-title class="flex-1 text-xs text-ink-muted" :class="textClasses.field">
             {{ fAssetFile ? fAssetFile.name : "未选择文件" }}
           </span>
         </div>
@@ -854,13 +773,7 @@ const formDirty = formSnapshot.dirty;
         {{ formError }}
       </p>
       <div class="mt-1 flex justify-end gap-2">
-        <UiButton
-          variant="secondary"
-          size="sm"
-          :disabled="saving"
-          @click="close"
-          >取消</UiButton
-        >
+        <UiButton variant="secondary" size="sm" :disabled="saving" @click="close">取消</UiButton>
         <UiButton type="submit" size="sm" :disabled="saving">
           {{ saving ? "提交中…" : "保存" }}
         </UiButton>

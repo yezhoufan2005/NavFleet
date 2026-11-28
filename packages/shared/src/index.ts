@@ -17,10 +17,7 @@
 import type { AuditAction } from "./audit";
 import type { Capability } from "./rbac";
 import type { DeviceTask } from "./deviceTask";
-import type {
-  AlertDisposition,
-  AlertDispositionFields,
-} from "./alertDisposition";
+import type { AlertDisposition, AlertDispositionFields } from "./alertDisposition";
 
 export type Severity = "critical" | "warning" | "notice";
 

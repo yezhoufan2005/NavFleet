@@ -182,18 +182,11 @@ export const useFleetStore = defineStore("fleet", () => {
     version: number;
   }
   const dispositionState = reactive(new Map<string, DispositionEntry>());
-  const ackEventKey = (deviceId: string, alertId: string): string =>
-    `${deviceId}:${alertId}`;
+  const ackEventKey = (deviceId: string, alertId: string): string => `${deviceId}:${alertId}`;
 
-  const getDispositionEntry = (
-    deviceId: string,
-    alertId: string,
-  ): DispositionEntry | null =>
+  const getDispositionEntry = (deviceId: string, alertId: string): DispositionEntry | null =>
     dispositionState.get(ackEventKey(deviceId, alertId)) ?? null;
-  const getDisposition = (
-    deviceId: string,
-    alertId: string,
-  ): AlertDisposition => {
+  const getDisposition = (deviceId: string, alertId: string): AlertDisposition => {
     const entry = dispositionState.get(ackEventKey(deviceId, alertId));
     return entry ? alertDisposition(entry) : "unhandled";
   };
@@ -202,10 +195,7 @@ export const useFleetStore = defineStore("fleet", () => {
   let ackGeneration = 0;
   /** Set or clear the overlay entry for a key. An entry that derives to "unhandled" (neither
    *  claimed nor ignored) is removed, keeping the map sparse. */
-  const applyDisposition = (
-    eventKey: string,
-    entry: DispositionEntry,
-  ): void => {
+  const applyDisposition = (eventKey: string, entry: DispositionEntry): void => {
     ackGeneration += 1;
     if (!entry.claimedBy && !entry.ignoredBy) dispositionState.delete(eventKey);
     else dispositionState.set(eventKey, entry);
@@ -272,9 +262,7 @@ export const useFleetStore = defineStore("fleet", () => {
       for (const item of items) {
         const eventKey =
           item.eventKey ??
-          (item.deviceId && item.alertId
-            ? ackEventKey(item.deviceId, item.alertId)
-            : null);
+          (item.deviceId && item.alertId ? ackEventKey(item.deviceId, item.alertId) : null);
         if (eventKey && (item.claimedBy || item.ignoredBy)) {
           next.set(eventKey, {
             claimedBy: item.claimedBy ?? null,
@@ -298,9 +286,7 @@ export const useFleetStore = defineStore("fleet", () => {
     }
   };
 
-  const getSceneDefinition = (
-    sceneId: string,
-  ): SceneDefinitionRecord | null => {
+  const getSceneDefinition = (sceneId: string): SceneDefinitionRecord | null => {
     if (!sceneId) return null;
     return state.sceneDefinitions[sceneId] || null;
   };
@@ -311,12 +297,11 @@ export const useFleetStore = defineStore("fleet", () => {
     // every scene comes from the backend, so the base is whatever we already hold.
     // `SceneMapDefinition` has no index signature, so bridge it to the loose,
     // dynamically-merged shape `mergeSceneDefinitionParts` consumes.
-    const existing = (state.sceneDefinitions[definition.sceneId] ||
-      {}) as unknown as Record<string, unknown>;
-    state.sceneDefinitions[definition.sceneId] = mergeSceneDefinitionParts(
-      existing,
-      definition,
-    );
+    const existing = (state.sceneDefinitions[definition.sceneId] || {}) as unknown as Record<
+      string,
+      unknown
+    >;
+    state.sceneDefinitions[definition.sceneId] = mergeSceneDefinitionParts(existing, definition);
   };
 
   /**
@@ -398,8 +383,7 @@ export const useFleetStore = defineStore("fleet", () => {
           : null,
         // Only a full snapshot restates it; a delta says nothing about the fleet's
         // overall timestamp, so the last known one stands.
-        updatedAt:
-          typeof record.updatedAt === "string" ? record.updatedAt : null,
+        updatedAt: typeof record.updatedAt === "string" ? record.updatedAt : null,
       };
     }
 
@@ -408,21 +392,15 @@ export const useFleetStore = defineStore("fleet", () => {
       // an `any` here would have spread through `body` into every field read below with no
       // rule able to see it.
       const payloadBody: unknown =
-        typeof record.payload === "string"
-          ? JSON.parse(record.payload)
-          : record.payload;
+        typeof record.payload === "string" ? JSON.parse(record.payload) : record.payload;
       const body = payloadBody as Record<string, unknown>;
       const existing =
-        state.devicesById[
-          (body.deviceId as string) || extractDeviceIdFromTopic(record.topic)
-        ];
+        state.devicesById[(body.deviceId as string) || extractDeviceIdFromTopic(record.topic)];
       return {
         replace: false,
         fleetName: state.fleetName,
         topicPattern: state.topicPattern,
-        devices: [
-          normalizeDevice(payloadBody, record.topic as string, existing),
-        ],
+        devices: [normalizeDevice(payloadBody, record.topic as string, existing)],
         formations: Array.isArray(body.formations)
           ? body.formations.map((item) => normalizeFormation(item))
           : null,
@@ -431,9 +409,7 @@ export const useFleetStore = defineStore("fleet", () => {
     }
 
     const existing =
-      state.devicesById[
-        (record.deviceId as string) || extractDeviceIdFromTopic(record.topic)
-      ];
+      state.devicesById[(record.deviceId as string) || extractDeviceIdFromTopic(record.topic)];
     return {
       replace: false,
       fleetName: (record.fleetName as string) || state.fleetName,
@@ -446,9 +422,7 @@ export const useFleetStore = defineStore("fleet", () => {
     };
   };
 
-  const devices = computed<DeviceSnapshot[]>(() =>
-    Object.values(state.devicesById),
-  );
+  const devices = computed<DeviceSnapshot[]>(() => Object.values(state.devicesById));
 
   const formations = computed<FormationSnapshot[]>(() =>
     Object.values(state.formationsById).map((formation) => {
@@ -460,13 +434,7 @@ export const useFleetStore = defineStore("fleet", () => {
         .map((deviceId: string) => state.devicesById[deviceId])
         .filter((device): device is DeviceSnapshot => device !== undefined);
       const sceneCandidates = memberDevices
-        .map(
-          (device) =>
-            device.sceneId ||
-            device.runtimeSceneId ||
-            device.defaultSceneId ||
-            "",
-        )
+        .map((device) => device.sceneId || device.runtimeSceneId || device.defaultSceneId || "")
         .filter(Boolean);
       const uniqueScenes = [...new Set(sceneCandidates)];
 
@@ -478,9 +446,7 @@ export const useFleetStore = defineStore("fleet", () => {
           formation.sceneId ||
           (uniqueScenes.length === 1
             ? (uniqueScenes[0] ?? "")
-            : memberDevices[0]?.sceneId ||
-              memberDevices[0]?.defaultSceneId ||
-              ""),
+            : memberDevices[0]?.sceneId || memberDevices[0]?.defaultSceneId || ""),
       };
     }),
   );
@@ -509,14 +475,11 @@ export const useFleetStore = defineStore("fleet", () => {
   const filteredDevices = computed<DeviceSnapshot[]>(() => {
     if (!selectedFormation.value) return sortedDevices.value;
     const formationDeviceIds = new Set(selectedFormation.value.deviceIds || []);
-    return sortedDevices.value.filter((device) =>
-      formationDeviceIds.has(device.deviceId),
-    );
+    return sortedDevices.value.filter((device) => formationDeviceIds.has(device.deviceId));
   });
 
   const formationSceneId = computed(
-    () =>
-      selectedFormation.value?.sceneId || selectedDevice.value?.sceneId || "",
+    () => selectedFormation.value?.sceneId || selectedDevice.value?.sceneId || "",
   );
 
   /**
@@ -532,10 +495,7 @@ export const useFleetStore = defineStore("fleet", () => {
    */
   const summary = computed(() => {
     const onlineCount = devices.value.filter((device) => device.online).length;
-    const alertTotal = devices.value.reduce(
-      (sum, device) => sum + device.alerts.length,
-      0,
-    );
+    const alertTotal = devices.value.reduce((sum, device) => sum + device.alerts.length, 0);
     const gpsCount = devices.value.filter(
       (device) => device.gpsEnabled !== false && hasGps(device.gps),
     ).length;
@@ -544,10 +504,7 @@ export const useFleetStore = defineStore("fleet", () => {
       onlineCount,
       alertTotal,
       gpsCount,
-      focusName:
-        selectedFormation.value?.formationName ||
-        selectedDevice.value?.deviceName ||
-        "--",
+      focusName: selectedFormation.value?.formationName || selectedDevice.value?.deviceName || "--",
     };
   });
 
@@ -561,9 +518,7 @@ export const useFleetStore = defineStore("fleet", () => {
    */
   const devicesByAttention = computed<DeviceSnapshot[]>(() =>
     [...sortedDevices.value].sort((left, right) => {
-      const byTone =
-        deviceToneRank(getDeviceTone(left)) -
-        deviceToneRank(getDeviceTone(right));
+      const byTone = deviceToneRank(getDeviceTone(left)) - deviceToneRank(getDeviceTone(right));
       return byTone !== 0
         ? byTone
         : String(left.deviceId).localeCompare(String(right.deviceId), "en");
@@ -598,9 +553,7 @@ export const useFleetStore = defineStore("fleet", () => {
    * that clears and later fires again would inherit its *first* onset and sort as
    * though it had never gone away.
    */
-  const recordAlertOnsets = (
-    devicesById: Record<string, DeviceSnapshot>,
-  ): void => {
+  const recordAlertOnsets = (devicesById: Record<string, DeviceSnapshot>): void => {
     const present = new Set<string>();
     for (const device of Object.values(devicesById)) {
       for (const alert of device.alerts) {
@@ -629,8 +582,7 @@ export const useFleetStore = defineStore("fleet", () => {
           // Falls back to `ts` only for an alert this store has not ingested yet,
           // which is the path tests take when they read the computed directly.
           firstSeenAt:
-            alertFirstSeen.get(alert.id) ??
-            toTimestampMsOrNow(alert.firstSeenAt ?? alert.ts),
+            alertFirstSeen.get(alert.id) ?? toTimestampMsOrNow(alert.firstSeenAt ?? alert.ts),
         });
       });
     });
@@ -639,9 +591,7 @@ export const useFleetStore = defineStore("fleet", () => {
       // the second key two alerts that started in the same millisecond would swap
       // on every recompute — the same defect in miniature.
       list.sort(
-        (left, right) =>
-          right.firstSeenAt - left.firstSeenAt ||
-          left.id.localeCompare(right.id),
+        (left, right) => right.firstSeenAt - left.firstSeenAt || left.id.localeCompare(right.id),
       );
     });
     return grouped;
@@ -669,22 +619,16 @@ export const useFleetStore = defineStore("fleet", () => {
   const ensureSelectedDevice = (): void => {
     if (state.selectedDeviceId && state.devicesById[state.selectedDeviceId]) {
       if (!selectedFormation.value) return;
-      if (
-        (selectedFormation.value.deviceIds || []).includes(
-          state.selectedDeviceId,
-        )
-      ) {
+      if ((selectedFormation.value.deviceIds || []).includes(state.selectedDeviceId)) {
         return;
       }
     }
 
     if (selectedFormation.value) {
       const preferred = filteredDevices.value.find(
-        (device) =>
-          !formationSceneId.value || device.sceneId === formationSceneId.value,
+        (device) => !formationSceneId.value || device.sceneId === formationSceneId.value,
       );
-      state.selectedDeviceId =
-        preferred?.deviceId || filteredDevices.value[0]?.deviceId || "";
+      state.selectedDeviceId = preferred?.deviceId || filteredDevices.value[0]?.deviceId || "";
       return;
     }
 
@@ -763,10 +707,7 @@ export const useFleetStore = defineStore("fleet", () => {
    * `alert.cleared` carries only the id, so the severity and title are the ones kept here.
    * A clear is only reported if its onset was.
    */
-  const announcedAlerts = new Map<
-    string,
-    { severity: Severity; title: string }
-  >();
+  const announcedAlerts = new Map<string, { severity: Severity; title: string }>();
 
   /**
    * Burst guard for the transition events.
@@ -823,8 +764,7 @@ export const useFleetStore = defineStore("fleet", () => {
    */
   const handleTransitionEvent = (type: string, payload: unknown): void => {
     const frame = (payload ?? {}) as { deviceId?: unknown };
-    const deviceId =
-      typeof frame.deviceId === "string" ? frame.deviceId : undefined;
+    const deviceId = typeof frame.deviceId === "string" ? frame.deviceId : undefined;
     if (!deviceId) return;
 
     // Disposition events carry no `alert` object and never toast — they only reconcile the
@@ -972,17 +912,13 @@ export const useFleetStore = defineStore("fleet", () => {
     state.trailsByDeviceId = next;
   };
 
-  const selectDevice = (
-    deviceId: string,
-    options: { preserveFormation?: boolean } = {},
-  ): void => {
+  const selectDevice = (deviceId: string, options: { preserveFormation?: boolean } = {}): void => {
     if (!state.devicesById[deviceId]) return;
 
     state.selectedDeviceId = deviceId;
     if (options.preserveFormation) return;
     const belongsToSelectedFormation =
-      selectedFormation.value &&
-      (selectedFormation.value.deviceIds || []).includes(deviceId);
+      selectedFormation.value && (selectedFormation.value.deviceIds || []).includes(deviceId);
     if (!belongsToSelectedFormation) state.selectedFormationId = "";
   };
 
@@ -1005,8 +941,7 @@ export const useFleetStore = defineStore("fleet", () => {
   let link: RealtimeLink | null = null;
 
   const handleRealtimeMessage = (message: unknown): void => {
-    const envelope = message as
-      { type?: string; payload?: unknown } | null | undefined;
+    const envelope = message as { type?: string; payload?: unknown } | null | undefined;
     if (!envelope?.type) return;
     try {
       if (envelope.type === "fleet.snapshot") {
@@ -1017,8 +952,7 @@ export const useFleetStore = defineStore("fleet", () => {
         return;
       }
       if (envelope.type === "fleet.delta") {
-        const payload = envelope.payload as
-          { device?: unknown; updatedAt?: unknown } | undefined;
+        const payload = envelope.payload as { device?: unknown; updatedAt?: unknown } | undefined;
         ingestPayload(payload?.device ?? envelope.payload, "mqtt");
         // The envelope's own server time, which `ingestPayload` cannot see: it is handed
         // the device, not the frame around it. Without this the freshness line only moved
@@ -1036,10 +970,7 @@ export const useFleetStore = defineStore("fleet", () => {
     }
   };
 
-  const handleRealtimeStatus = (
-    status: RealtimeLinkStatus,
-    attempt: number,
-  ): void => {
+  const handleRealtimeStatus = (status: RealtimeLinkStatus, attempt: number): void => {
     const previous = state.realtime.linkStatus;
     state.realtime.linkStatus = status;
     state.realtime.reconnectAttempts = attempt;
@@ -1184,8 +1115,7 @@ export const useFleetStore = defineStore("fleet", () => {
    */
   const bootstrapEmptyState = (): void => {
     if (!state.fleetName) state.fleetName = fallbackFleetPayload.fleetName;
-    if (!state.topicPattern)
-      state.topicPattern = fallbackFleetPayload.topicPattern;
+    if (!state.topicPattern) state.topicPattern = fallbackFleetPayload.topicPattern;
   };
 
   /**

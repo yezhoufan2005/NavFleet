@@ -19,7 +19,7 @@
     "lint": "npm run lint --workspaces --if-present && npm run lint:e2e",
     "lint:e2e": "eslint e2e --max-warnings 0",
     "lint:fix": "npm run lint:fix --workspaces --if-present && eslint e2e --fix",
-    "format:check": "npm run format:check --workspaces --if-present && npm run format:check:e2e",
+    "format:check": "npm run format:check --workspaces --if-present && npm run format:check:e2e && npm run format:check:repo",
     "format:check:e2e": "prettier --check \"e2e/**/*.{ts,json}\"",
     "format:e2e": "prettier --write \"e2e/**/*.{ts,json}\"",
     "test": "npm run test --workspaces --if-present",
@@ -35,7 +35,13 @@
     "screenshots": "npm run e2e:install && playwright test -c e2e/screenshots.config.ts",
     "dev:console": "npm run dev -w navfleet-console",
     "check:deploy": "node scripts/check-deploy-wiring.mjs",
-    "check:markers": "node scripts/check-generation-markers.mjs"
+    "check:markers": "node scripts/check-generation-markers.mjs",
+    "format": "npm run format --workspaces --if-present && npm run format:e2e && prettier --write \"*.{md,json,mjs}\" \"docs/**/*.md\" \"deploy/**/*.{md,yml}\" \".github/**/*.{yml,md}\" \"scripts/**/*.mjs\"",
+    "test:coverage": "npm run test:coverage --workspaces --if-present",
+    "check:static": "npm run lint && npm run format:check && npm run typecheck && npm run check:map-contrast && npm run check:deploy && npm run check:markers",
+    "check": "npm run check:static && npm run test:coverage && npm run build",
+    "check:all": "npm run check && npm run e2e",
+    "format:check:repo": "prettier --check \"*.{md,json,mjs}\" \"docs/**/*.md\" \"deploy/**/*.{md,yml}\" \".github/**/*.{yml,md}\" \"scripts/**/*.mjs\""
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.0",
@@ -52,6 +58,6 @@
     "typescript-eslint": "^8.73.0"
   },
   "lint-staged": {
-    "*.{ts,js,vue,json,md,yml,yaml,css}": "prettier --write"
+    "*.{ts,mts,js,mjs,vue,json,md,yml,yaml,css}": "prettier --write"
   }
 }

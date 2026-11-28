@@ -4,8 +4,7 @@ import UiConfirmDialog from "@/components/ui/UiConfirmDialog.vue";
 
 enableAutoUnmount(afterEach);
 
-const overlay = (): HTMLElement =>
-  document.body.querySelector(".bg-scrim\\/55") as HTMLElement;
+const overlay = (): HTMLElement => document.body.querySelector(".bg-scrim\\/55") as HTMLElement;
 
 describe("UiConfirmDialog", () => {
   it("cancels on a click outside, like every other dialog", async () => {

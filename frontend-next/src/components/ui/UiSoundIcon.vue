@@ -41,11 +41,7 @@ const ARC_PATHS: readonly string[] = [
     <path d="M5 9v6h3l5 4V5L8 9H5Z" />
     <path v-if="crossed" d="M16 9.5l5 5M21 9.5l-5 5" />
     <template v-else>
-      <path
-        v-for="(arc, index) in ARC_PATHS.slice(0, arcs)"
-        :key="index"
-        :d="arc"
-      />
+      <path v-for="(arc, index) in ARC_PATHS.slice(0, arcs)" :key="index" :d="arc" />
     </template>
   </svg>
 </template>

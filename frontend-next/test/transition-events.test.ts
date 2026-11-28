@@ -62,10 +62,7 @@ describe("transition events", () => {
     // A fleet to name in the toasts. Sent as a snapshot, which is what a real
     // connection receives first.
     send("fleet.snapshot", {
-      devices: [
-        deviceFrame("agv-a01", "A01 巡检车"),
-        deviceFrame("agv-b07", "B07 巡检车"),
-      ],
+      devices: [deviceFrame("agv-a01", "A01 巡检车"), deviceFrame("agv-b07", "B07 巡检车")],
     });
     notified.length = 0;
   });
@@ -127,10 +124,7 @@ describe("transition events", () => {
       alert: { id: "a-3", severity: "notice", title: "提示报码" },
     });
 
-    expect(messages()).toEqual([
-      "A01 巡检车：告警报码",
-      "B07 巡检车：低电量预警",
-    ]);
+    expect(messages()).toEqual(["A01 巡检车：告警报码", "B07 巡检车：低电量预警"]);
     expect(notified[0]?.type).toBe("error");
     expect(notified[1]?.type).toBe("warning");
   });
@@ -154,10 +148,7 @@ describe("transition events", () => {
       deviceId: "agv-a01",
       alertId: "a-1",
     });
-    expect(messages()).toEqual([
-      "A01 巡检车：告警报码",
-      "A01 巡检车：告警报码已解除",
-    ]);
+    expect(messages()).toEqual(["A01 巡检车：告警报码", "A01 巡检车：告警报码已解除"]);
   });
 
   it("collapses a burst into one line instead of a wall of toasts", () => {
@@ -167,9 +158,7 @@ describe("transition events", () => {
       send("device.offline", { deviceId: `agv-burst-${index}` });
     }
 
-    const summaries = messages().filter((message) =>
-      message.includes("车队状态密集变化"),
-    );
+    const summaries = messages().filter((message) => message.includes("车队状态密集变化"));
     expect(summaries).toHaveLength(1);
     // Four individual toasts plus the single summary; the rest are suppressed.
     expect(messages()).toHaveLength(5);
@@ -183,9 +172,7 @@ describe("transition events", () => {
     const store = useFleetStore();
     // `fleet.delta` carries the device and arrives first; these events must not be a
     // second path to the same fields.
-    expect(store.devices.find((d) => d.deviceId === "agv-a01")?.online).toBe(
-      true,
-    );
+    expect(store.devices.find((d) => d.deviceId === "agv-a01")?.online).toBe(true);
   });
 });
 

@@ -14,9 +14,7 @@ enableAutoUnmount(afterEach);
 
 describe("the skeleton placeholder", () => {
   it("renders one bar per requested row", () => {
-    expect(
-      mount(UiSkeleton, { props: { rows: 4 } }).findAll(".skeleton"),
-    ).toHaveLength(4);
+    expect(mount(UiSkeleton, { props: { rows: 4 } }).findAll(".skeleton")).toHaveLength(4);
   });
 
   it("is hidden from assistive tech, because the region says `aria-busy` instead", () => {
@@ -25,9 +23,7 @@ describe("the skeleton placeholder", () => {
     // empty, so the announcement belongs on the region that owns the placeholders.
     const wrapper = mount(UiSkeleton, { props: { rows: 2 } });
 
-    expect(wrapper.get(".skeleton-stack").attributes("aria-hidden")).toBe(
-      "true",
-    );
+    expect(wrapper.get(".skeleton-stack").attributes("aria-hidden")).toBe("true");
     // And no bar carries a role or label of its own that would leak through.
     for (const bar of wrapper.findAll(".skeleton")) {
       expect(bar.attributes("role")).toBeUndefined();

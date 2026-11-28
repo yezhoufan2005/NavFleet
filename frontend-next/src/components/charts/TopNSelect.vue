@@ -31,15 +31,10 @@ const options = computed(() => [
   { value: ALL_KEY, label: "全部" },
 ]);
 
-const selected = computed(() =>
-  Number.isFinite(modelValue) ? String(modelValue) : ALL_KEY,
-);
+const selected = computed(() => (Number.isFinite(modelValue) ? String(modelValue) : ALL_KEY));
 
 const onUpdate = (value: string): void => {
-  emit(
-    "update:modelValue",
-    value === ALL_KEY ? Number.POSITIVE_INFINITY : Number(value),
-  );
+  emit("update:modelValue", value === ALL_KEY ? Number.POSITIVE_INFINITY : Number(value));
 };
 </script>
 

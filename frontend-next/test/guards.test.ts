@@ -18,10 +18,8 @@ import type { AuthStatus } from "@/composables/useAuth";
  * State is passed in rather than imported, which is the seam that makes this
  * testable without a running app or a real session.
  */
-const stateWith = (
-  status: AuthStatus,
-  capabilities: Capability[] = [],
-): AuthGuardState => reactive({ status, user: null, capabilities });
+const stateWith = (status: AuthStatus, capabilities: Capability[] = []): AuthGuardState =>
+  reactive({ status, user: null, capabilities });
 
 const target = (name: string, fullPath = `/${name}`, meta: RouteMeta = {}) => ({
   name,
@@ -62,9 +60,7 @@ describe("createAuthGuard", () => {
     // It is also the redirect target, so gating it would be a loop — and letting it
     // through is what stops a cold load from blocking on the session probe.
     const guard = createAuthGuard(stateWith("anonymous"));
-    await expect(guard(target(AUTH_FALLBACK_ROUTE_NAME, "/"))).resolves.toBe(
-      true,
-    );
+    await expect(guard(target(AUTH_FALLBACK_ROUTE_NAME, "/"))).resolves.toBe(true);
   });
 
   it("waits for an in-flight session probe before deciding", async () => {
@@ -131,26 +127,22 @@ describe("createAuthGuard", () => {
   const adminArea: RouteMeta = { capabilities: ["users:manage", "audit:read"] };
 
   it("lets a capability holder into a route that requires it", async () => {
-    const guard = createAuthGuard(
-      stateWith("authenticated", ["codebook:write"]),
+    const guard = createAuthGuard(stateWith("authenticated", ["codebook:write"]));
+    await expect(guard(target("admin-codebook", "/admin/codebook", codebookOnly))).resolves.toBe(
+      true,
     );
-    await expect(
-      guard(target("admin-codebook", "/admin/codebook", codebookOnly)),
-    ).resolves.toBe(true);
   });
 
   it("bounces an authenticated user lacking the required capability", async () => {
     const guard = createAuthGuard(stateWith("authenticated", ["audit:read"]));
-    await expect(
-      guard(target("admin-codebook", "/admin/codebook", codebookOnly)),
-    ).resolves.toEqual({ name: AUTH_FALLBACK_ROUTE_NAME, replace: true });
+    await expect(guard(target("admin-codebook", "/admin/codebook", codebookOnly))).resolves.toEqual(
+      { name: AUTH_FALLBACK_ROUTE_NAME, replace: true },
+    );
   });
 
   it("admits an any-of (admin-area) route when the user holds any listed capability", async () => {
     const guard = createAuthGuard(stateWith("authenticated", ["audit:read"]));
-    await expect(guard(target("admin", "/admin", adminArea))).resolves.toBe(
-      true,
-    );
+    await expect(guard(target("admin", "/admin", adminArea))).resolves.toBe(true);
   });
 
   it("bounces an any-of route when the user holds none of the listed capabilities", async () => {
@@ -169,9 +161,7 @@ describe("createAuthGuard", () => {
 
 describe("safeRedirectPath", () => {
   it("accepts an in-app path and refuses anything that could leave the origin", () => {
-    expect(safeRedirectPath("/alerts?severity=critical")).toBe(
-      "/alerts?severity=critical",
-    );
+    expect(safeRedirectPath("/alerts?severity=critical")).toBe("/alerts?severity=critical");
     for (const value of [
       "//evil.example/x",
       "/\\evil.example",

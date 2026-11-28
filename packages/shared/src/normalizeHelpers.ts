@@ -28,10 +28,7 @@ export const asText = (value: unknown, fallback = ""): string => {
 };
 
 /** A finite number from a number or numeric string; `fallback` for empty, absent or garbage. */
-export const toNumeric = (
-  value: unknown,
-  fallback: number | null = null,
-): number | null => {
+export const toNumeric = (value: unknown, fallback: number | null = null): number | null => {
   if (value === null || value === undefined || value === "") {
     return fallback;
   }
@@ -83,8 +80,7 @@ export const parseTimestampMs = (value: unknown): number | null => {
 };
 
 /** Epoch milliseconds, falling back to **now**. Receivers only — see `parseTimestampMs`. */
-export const toTimestampMsOrNow = (value: unknown): number =>
-  parseTimestampMs(value) ?? Date.now();
+export const toTimestampMsOrNow = (value: unknown): number => parseTimestampMs(value) ?? Date.now();
 
 /** ISO string, falling back to **now**. Receivers only — see `parseTimestampMs`. */
 export const toIsoString = (value: unknown): string =>
@@ -124,23 +120,19 @@ export const createDefaultCode = (): CodeState => ({
 });
 
 /** Whether a pose has both coordinates as finite numbers. */
-export const hasPose = (
-  pose: Partial<DeviceSnapshot["fusionLoc"]> | null | undefined,
-): boolean => Number.isFinite(pose?.x) && Number.isFinite(pose?.y);
+export const hasPose = (pose: Partial<DeviceSnapshot["fusionLoc"]> | null | undefined): boolean =>
+  Number.isFinite(pose?.x) && Number.isFinite(pose?.y);
 
 /** Whether a GPS fix has both coordinates as finite numbers. */
-export const hasGps = (
-  gps: Partial<DeviceSnapshot["gps"]> | null | undefined,
-): boolean => Number.isFinite(gps?.lat) && Number.isFinite(gps?.lng);
+export const hasGps = (gps: Partial<DeviceSnapshot["gps"]> | null | undefined): boolean =>
+  Number.isFinite(gps?.lat) && Number.isFinite(gps?.lng);
 
 /**
  * One alert per `id|severity|title`, newest first. An alert with no timestamp sorts **last**
  * (`?? 0`), never first: a "now" fallback would promote every undated alert to the top and
  * re-sort it on each tick, because the fabricated stamp keeps moving.
  */
-export const dedupeAlerts = <
-  T extends { id: string; severity: string; title: string; ts: string },
->(
+export const dedupeAlerts = <T extends { id: string; severity: string; title: string; ts: string }>(
   alerts: T[],
 ): T[] => {
   const deduped = new Map<string, T>();
@@ -151,7 +143,6 @@ export const dedupeAlerts = <
     }
   });
   return [...deduped.values()].sort(
-    (left, right) =>
-      (parseTimestampMs(right.ts) ?? 0) - (parseTimestampMs(left.ts) ?? 0),
+    (left, right) => (parseTimestampMs(right.ts) ?? 0) - (parseTimestampMs(left.ts) ?? 0),
   );
 };

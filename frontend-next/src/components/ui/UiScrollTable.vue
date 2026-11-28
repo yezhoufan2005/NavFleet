@@ -69,11 +69,7 @@ const forwardWheel = (event: WheelEvent): void => {
     :class="flush ? '' : 'rounded-md border border-border'"
     :style="height ? { height: `${height}px` } : undefined"
   >
-    <div
-      ref="head"
-      class="shrink-0 overflow-hidden bg-surface-sunken"
-      @wheel="forwardWheel"
-    >
+    <div ref="head" class="shrink-0 overflow-hidden bg-surface-sunken" @wheel="forwardWheel">
       <div :style="headTrackStyle">
         <table class="w-full table-fixed border-collapse text-left text-sm">
           <caption v-if="label" class="sr-only">

@@ -14,9 +14,7 @@ import type { GroupedAlert, GroupedAlerts } from "@/stores/fleet";
  * worst-first stream are asserted here and the view test only checks the wiring.
  */
 
-const alert = (
-  patch: Partial<GroupedAlert> & { id: string },
-): GroupedAlert => ({
+const alert = (patch: Partial<GroupedAlert> & { id: string }): GroupedAlert => ({
   title: "占位",
   detail: "",
   severity: "notice",
@@ -46,23 +44,21 @@ describe("wallFreshness", () => {
   });
 
   it("turns amber at the warning threshold and red at the critical one", () => {
-    expect(
-      wallFreshness(new Date(base).toISOString(), base + WALL_STALE_WARNING_MS)
-        .tone,
-    ).toBe("warning");
-    expect(
-      wallFreshness(new Date(base).toISOString(), base + WALL_STALE_CRITICAL_MS)
-        .tone,
-    ).toBe("critical");
+    expect(wallFreshness(new Date(base).toISOString(), base + WALL_STALE_WARNING_MS).tone).toBe(
+      "warning",
+    );
+    expect(wallFreshness(new Date(base).toISOString(), base + WALL_STALE_CRITICAL_MS).tone).toBe(
+      "critical",
+    );
   });
 
   it("phrases minutes and hours rather than a runaway second count", () => {
-    expect(
-      wallFreshness(new Date(base).toISOString(), base + 90_000).ageLabel,
-    ).toBe("数据 1 分钟前更新");
-    expect(
-      wallFreshness(new Date(base).toISOString(), base + 7_200_000).ageLabel,
-    ).toBe("数据 2 小时前更新");
+    expect(wallFreshness(new Date(base).toISOString(), base + 90_000).ageLabel).toBe(
+      "数据 1 分钟前更新",
+    );
+    expect(wallFreshness(new Date(base).toISOString(), base + 7_200_000).ageLabel).toBe(
+      "数据 2 小时前更新",
+    );
   });
 
   it("treats never-ingested and an unparseable stamp as the worst case, not a zero age", () => {
@@ -132,9 +128,8 @@ describe("buildWallTiles", () => {
 
   it("warns when some are offline and alarms when the whole fleet is dark", () => {
     expect(
-      buildWallTiles({ ...summary, onlineCount: 4 }, 0, 0, 0).find(
-        (tile) => tile.key === "online",
-      )?.tone,
+      buildWallTiles({ ...summary, onlineCount: 4 }, 0, 0, 0).find((tile) => tile.key === "online")
+        ?.tone,
     ).toBe("warning");
     const dark = buildWallTiles({ ...summary, onlineCount: 0 }, 0, 0, 0).find(
       (tile) => tile.key === "online",

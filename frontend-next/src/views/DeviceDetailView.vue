@@ -37,9 +37,7 @@ const fleet = useFleetStore();
 const deviceId = computed(() => String(route.params.deviceId ?? ""));
 const device = computed(() => fleet.state.devicesById[deviceId.value] ?? null);
 
-const tone = computed(() =>
-  device.value ? getDeviceTone(device.value) : "offline",
-);
+const tone = computed(() => (device.value ? getDeviceTone(device.value) : "offline"));
 const toneLabel = computed(() => deviceToneLabels[tone.value]);
 
 const TONE_BADGE: Record<string, string> = {
@@ -52,15 +50,11 @@ const TONE_BADGE: Record<string, string> = {
 </script>
 
 <template>
-  <PageHeader
-    :title="device ? device.deviceName || deviceId : `设备 ${deviceId}`"
-  >
+  <PageHeader :title="device ? device.deviceName || deviceId : `设备 ${deviceId}`">
     <!-- The device id reads beside the name rather than under it:
          「A01 巡检车  agv-a01」, dropping the earlier 「编号」 lede. -->
     <template v-if="device" #titleSuffix>
-      <span class="font-mono text-sm text-ink-muted">{{
-        device.deviceId
-      }}</span>
+      <span class="font-mono text-sm text-ink-muted">{{ device.deviceId }}</span>
     </template>
 
     <template #actions>
@@ -82,8 +76,7 @@ const TONE_BADGE: Record<string, string> = {
     >
       <strong class="text-md text-ink">找不到这台设备</strong>
       <span class="text-sm text-ink-muted"
-        >车队快照里没有编号为
-        {{ deviceId }} 的设备，它可能已被移除或从未上报</span
+        >车队快照里没有编号为 {{ deviceId }} 的设备，它可能已被移除或从未上报</span
       >
     </div>
 

@@ -47,17 +47,12 @@ const mountView = async () => {
 };
 
 const textInputs = () =>
-  [
-    ...document.body.querySelectorAll('input[type="text"]'),
-  ] as HTMLInputElement[];
+  [...document.body.querySelectorAll('input[type="text"]')] as HTMLInputElement[];
 const submitBodyForm = async () => {
   document.body.querySelector("form")?.dispatchEvent(new Event("submit"));
   await flushPromises();
 };
-const clickToolbar = async (
-  wrapper: Awaited<ReturnType<typeof mountView>>,
-  label: string,
-) => {
+const clickToolbar = async (wrapper: Awaited<ReturnType<typeof mountView>>, label: string) => {
   await wrapper
     .findAll("button")
     .find((button) => button.text().trim() === label)!
@@ -90,25 +85,17 @@ describe("ReportSchedulesView — listing", () => {
   it("hides the create/edit affordances without reports:write", async () => {
     // No capabilities seeded → read-only view of the (routing-gated) page.
     const wrapper = await mountView();
-    expect(
-      wrapper.findAll("button").some((b) => b.text().includes("新建报表")),
-    ).toBe(false);
-    expect(
-      wrapper.findAll("button").some((b) => b.text().trim() === "编辑"),
-    ).toBe(false);
+    expect(wrapper.findAll("button").some((b) => b.text().includes("新建报表"))).toBe(false);
+    expect(wrapper.findAll("button").some((b) => b.text().trim() === "编辑")).toBe(false);
   });
 
   it("reports an error when the config cannot be loaded", async () => {
     asWriter();
-    vi.spyOn(fleetApi, "getReportsConfig").mockRejectedValue(
-      new Error("HTTP 500"),
-    );
+    vi.spyOn(fleetApi, "getReportsConfig").mockRejectedValue(new Error("HTTP 500"));
     const wrapper = await mountView();
     expect(wrapper.find('[role="alert"]').exists()).toBe(true);
     // A schedule created now would replace every schedule in reports.json.
-    const create = wrapper
-      .findAll("button")
-      .find((b) => b.text().trim() === "新建报表");
+    const create = wrapper.findAll("button").find((b) => b.text().trim() === "新建报表");
     expect(create?.attributes("disabled")).toBeDefined();
   });
 });
@@ -186,10 +173,7 @@ describe("ReportSchedulesView — edit & delete", () => {
     await submitBodyForm();
 
     const saved = put.mock.calls[0]![0].schedules[0]!;
-    expect(saved.recipients).toEqual([
-      { email: "ops@fleet.local" },
-      { user: "bob" },
-    ]);
+    expect(saved.recipients).toEqual([{ email: "ops@fleet.local" }, { user: "bob" }]);
     expect(saved.groups).toEqual(["oncall"]);
     expect(saved.weekday).toBe(1);
   });
@@ -213,9 +197,7 @@ describe("ReportSchedulesView — edit & delete", () => {
 
   it("maps a backend rejection to an inline message", async () => {
     asWriter();
-    vi.spyOn(fleetApi, "putReportsConfig").mockRejectedValue(
-      new Error("invalid_reports"),
-    );
+    vi.spyOn(fleetApi, "putReportsConfig").mockRejectedValue(new Error("invalid_reports"));
     const wrapper = await mountView();
     await clickToolbar(wrapper, "编辑");
     await submitBodyForm();

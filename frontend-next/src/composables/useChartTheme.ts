@@ -83,9 +83,7 @@ const toRenderable = (value: string, fallback: string): string => {
   probe.fillStyle = "#000000";
   probe.fillStyle = trimmed;
   const resolved = probe.fillStyle;
-  return typeof resolved === "string" && resolved !== "#000000"
-    ? resolved
-    : fallback;
+  return typeof resolved === "string" && resolved !== "#000000" ? resolved : fallback;
 };
 
 const readToken = (name: string, fallback: string): string => {

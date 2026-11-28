@@ -19,22 +19,15 @@ const route = useRoute();
 </script>
 
 <template>
-  <PageHeader
-    title="页面不存在"
-    lede="这个地址没有对应的页面，其余功能不受影响"
-  >
+  <PageHeader title="页面不存在" lede="这个地址没有对应的页面，其余功能不受影响">
     <div class="flex flex-col items-start gap-4">
-      <p
-        class="rounded-sm bg-surface-sunken px-3 py-2 font-mono text-sm break-all text-ink-muted"
-      >
+      <p class="rounded-sm bg-surface-sunken px-3 py-2 font-mono text-sm break-all text-ink-muted">
         {{ route.fullPath }}
       </p>
       <!-- `custom` so the anchor stays an anchor: this is navigation, and a
            <a> wrapping a <button> would be invalid markup with two controls. -->
       <RouterLink v-slot="{ href, navigate }" to="/" custom>
-        <UiButton as="a" variant="secondary" :href="href" @click="navigate">
-          返回总览
-        </UiButton>
+        <UiButton as="a" variant="secondary" :href="href" @click="navigate"> 返回总览 </UiButton>
       </RouterLink>
     </div>
   </PageHeader>

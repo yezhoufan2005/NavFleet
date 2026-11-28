@@ -8,15 +8,9 @@ import {
   type TimeSeries,
 } from "@/components/charts/timeSeriesOption";
 import TimeSeriesChart from "@/components/charts/TimeSeriesChart.vue";
-import {
-  buildCategoryBarOption,
-  type CategoryDatum,
-} from "@/components/charts/categoryBarOption";
+import { buildCategoryBarOption, type CategoryDatum } from "@/components/charts/categoryBarOption";
 import CategoryBarChart from "@/components/charts/CategoryBarChart.vue";
-import {
-  buildStackedBarOption,
-  type StackedSeries,
-} from "@/components/charts/stackedBarOption";
+import { buildStackedBarOption, type StackedSeries } from "@/components/charts/stackedBarOption";
 import StackedBarChart from "@/components/charts/StackedBarChart.vue";
 import { buildDateHourHeatmapOption } from "@/components/charts/heatmapOption";
 import DateHourHeatmap from "@/components/charts/DateHourHeatmap.vue";
@@ -49,10 +43,7 @@ import { __resetTheme, useTheme } from "@/composables/useTheme";
  * rendering is measured in a browser by `e2e/specs/console-charts.spec.ts`.
  */
 vi.mock("@/components/charts/timeSeriesOption", async (importOriginal) => {
-  const actual =
-    await importOriginal<
-      typeof import("@/components/charts/timeSeriesOption")
-    >();
+  const actual = await importOriginal<typeof import("@/components/charts/timeSeriesOption")>();
   return {
     ...actual,
     echarts: {
@@ -69,10 +60,7 @@ vi.mock("@/components/charts/timeSeriesOption", async (importOriginal) => {
 // Same treatment for the bar chart's option module: keep the pure builder real, stub only the
 // renderer so the component mounts in jsdom (no canvas). See the note above.
 vi.mock("@/components/charts/categoryBarOption", async (importOriginal) => {
-  const actual =
-    await importOriginal<
-      typeof import("@/components/charts/categoryBarOption")
-    >();
+  const actual = await importOriginal<typeof import("@/components/charts/categoryBarOption")>();
   return {
     ...actual,
     echarts: {
@@ -88,8 +76,7 @@ vi.mock("@/components/charts/categoryBarOption", async (importOriginal) => {
 
 // And the pie's option module — same split: real builder, stubbed renderer.
 vi.mock("@/components/charts/pieOption", async (importOriginal) => {
-  const actual =
-    await importOriginal<typeof import("@/components/charts/pieOption")>();
+  const actual = await importOriginal<typeof import("@/components/charts/pieOption")>();
   return {
     ...actual,
     echarts: {
@@ -116,10 +103,7 @@ const palette = {
 };
 
 const points = (count: number, offset = 0): [number, number][] =>
-  Array.from({ length: count }, (_unused, index) => [
-    1_000_000 + index * 1000,
-    index + offset,
-  ]);
+  Array.from({ length: count }, (_unused, index) => [1_000_000 + index * 1000, index + offset]);
 
 const seriesOf = (count: number, pointsPer = 10): TimeSeries[] =>
   Array.from({ length: count }, (_unused, index) => ({
@@ -191,12 +175,8 @@ describe("buildTimeSeriesOption", () => {
   it("shows a legend for two or more series and none for one", () => {
     // With one series the heading already names it; a legend would be a swatch
     // beside the only thing it could refer to.
-    expect(buildTimeSeriesOption({ series: seriesOf(1), palette }).legend).toBe(
-      undefined,
-    );
-    expect(
-      buildTimeSeriesOption({ series: seriesOf(2), palette }).legend,
-    ).toBeTruthy();
+    expect(buildTimeSeriesOption({ series: seriesOf(1), palette }).legend).toBe(undefined);
+    expect(buildTimeSeriesOption({ series: seriesOf(2), palette }).legend).toBeTruthy();
   });
 
   it("drops the ECharts legend and end labels for the right position (component renders an HTML legend)", () => {
@@ -229,9 +209,7 @@ describe("buildTimeSeriesOption", () => {
     });
 
     const endLabels = (option: ReturnType<typeof buildTimeSeriesOption>) =>
-      (option.series as { endLabel?: unknown }[]).map(
-        (entry) => entry.endLabel !== undefined,
-      );
+      (option.series as { endLabel?: unknown }[]).map((entry) => entry.endLabel !== undefined);
 
     expect(endLabels(labelled).every(Boolean)).toBe(true);
     // Past the limit the labels would collide, and a colliding label is not a label.
@@ -258,9 +236,7 @@ describe("buildTimeSeriesOption", () => {
       palette,
     });
 
-    expect((sparse.series as { sampling?: string }[])[0]?.sampling).toBe(
-      undefined,
-    );
+    expect((sparse.series as { sampling?: string }[])[0]?.sampling).toBe(undefined);
     // LTTB rather than averaging: it keeps spikes, and a spike is the whole reason
     // anyone looks at telemetry.
     expect((dense.series as { sampling?: string }[])[0]?.sampling).toBe("lttb");
@@ -279,16 +255,13 @@ describe("buildTimeSeriesOption", () => {
       series: seriesOf(1, 1234),
       palette,
     });
-    expect((option.series as { data: unknown[] }[])[0]?.data).toHaveLength(
-      1234,
-    );
+    expect((option.series as { data: unknown[] }[])[0]?.data).toHaveLength(1234);
   });
 
   it("can turn animation off for a reduced-motion viewer", () => {
-    expect(
-      buildTimeSeriesOption({ series: seriesOf(1), palette, animate: false })
-        .animation,
-    ).toBe(false);
+    expect(buildTimeSeriesOption({ series: seriesOf(1), palette, animate: false }).animation).toBe(
+      false,
+    );
   });
 });
 
@@ -328,17 +301,15 @@ describe("buildCursorPatch", () => {
     // Merge replaces arrays wholesale but ignores absent keys, so `data: []` is the
     // only way "there is no cursor now" is expressible at all.
     expect(
-      cursorSeries(buildCursorPatch({ seriesCount: 1, at: null, palette }))
-        .markLine?.data,
+      cursorSeries(buildCursorPatch({ seriesCount: 1, at: null, palette })).markLine?.data,
     ).toEqual([]);
   });
 
   it("draws the cursor in ink, never in a series colour", () => {
     // It marks where you are, which is a reading aid; in a series colour it would
     // read as another measurement.
-    const colour = cursorSeries(
-      buildCursorPatch({ seriesCount: 4, at: 1, palette }),
-    ).markLine?.lineStyle.color;
+    const colour = cursorSeries(buildCursorPatch({ seriesCount: 4, at: 1, palette })).markLine
+      ?.lineStyle.color;
 
     expect(colour).toBe(palette.inkMuted);
     expect(palette.series).not.toContain(colour);
@@ -386,10 +357,7 @@ describe("TimeSeriesChart", () => {
     warn.mockRestore();
   });
 
-  const mountChart = (
-    series: TimeSeries[],
-    props: Record<string, unknown> = {},
-  ) =>
+  const mountChart = (series: TimeSeries[], props: Record<string, unknown> = {}) =>
     mount(TimeSeriesChart, {
       props: { series, label: "电量", ...props },
     });
@@ -425,10 +393,7 @@ describe("TimeSeriesChart", () => {
     await wrapper.get("button").trigger("click");
 
     const secondRow = wrapper.findAll("tbody tr")[1];
-    expect(secondRow?.findAll("td").map((cell) => cell.text())).toEqual([
-      "1.00",
-      "--",
-    ]);
+    expect(secondRow?.findAll("td").map((cell) => cell.text())).toEqual(["1.00", "--"]);
   });
 
   it("caps the table and says so rather than rendering thousands of rows", async () => {
@@ -509,9 +474,7 @@ describe("buildCategoryBarOption", () => {
 
   it("paints each bar with its own colour when given one, else the single colour", () => {
     const option = buildCategoryBarOption({ data, palette, color: "#123456" });
-    const bars = (
-      option.series as { data: { itemStyle: { color: string } }[] }[]
-    )[0]!.data;
+    const bars = (option.series as { data: { itemStyle: { color: string } }[] }[])[0]!.data;
     expect(bars[0]!.itemStyle.color).toBe("#c00000"); // per-datum
     expect(bars[2]!.itemStyle.color).toBe("#123456"); // falls back to the single colour
   });
@@ -521,9 +484,7 @@ describe("buildCategoryBarOption", () => {
       data: [{ label: "x", value: 1 }],
       palette,
     });
-    const bar = (
-      option.series as { data: { itemStyle: { color: string } }[] }[]
-    )[0]!.data[0]!;
+    const bar = (option.series as { data: { itemStyle: { color: string } }[] }[])[0]!.data[0]!;
     expect(bar.itemStyle.color).toBe(palette.series[0]);
   });
 
@@ -537,9 +498,7 @@ describe("buildCategoryBarOption", () => {
   });
 
   it("can turn animation off for a reduced-motion viewer", () => {
-    expect(
-      buildCategoryBarOption({ data, palette, animate: false }).animation,
-    ).toBe(false);
+    expect(buildCategoryBarOption({ data, palette, animate: false }).animation).toBe(false);
   });
 });
 
@@ -554,10 +513,8 @@ describe("CategoryBarChart", () => {
     warn.mockRestore();
   });
 
-  const mountBar = (
-    data: CategoryDatum[],
-    props: Record<string, unknown> = {},
-  ) => mount(CategoryBarChart, { props: { data, label: "分布", ...props } });
+  const mountBar = (data: CategoryDatum[], props: Record<string, unknown> = {}) =>
+    mount(CategoryBarChart, { props: { data, label: "分布", ...props } });
 
   it("names the figure for a screen reader and offers the table as an alternative", () => {
     const wrapper = mountBar([{ label: "告警", value: 3 }]);
@@ -581,10 +538,7 @@ describe("CategoryBarChart", () => {
     const headers = wrapper.findAll("thead th").map((cell) => cell.text());
     expect(headers).toEqual(["项", "数值 (条)"]);
     const firstRow = wrapper.findAll("tbody tr")[0]!;
-    expect(firstRow.findAll("th, td").map((cell) => cell.text())).toEqual([
-      "告警",
-      "3",
-    ]);
+    expect(firstRow.findAll("th, td").map((cell) => cell.text())).toEqual(["告警", "3"]);
   });
 });
 
@@ -605,8 +559,7 @@ describe("buildStackedBarOption", () => {
   });
 
   it("paints each series with its own colour and focuses the series on emphasis", () => {
-    const bars = buildStackedBarOption({ categories, series, palette })
-      .series as {
+    const bars = buildStackedBarOption({ categories, series, palette }).series as {
       itemStyle: { color: string };
       emphasis: { focus: string };
     }[];
@@ -615,10 +568,9 @@ describe("buildStackedBarOption", () => {
   });
 
   it("can turn animation off for a reduced-motion viewer", () => {
-    expect(
-      buildStackedBarOption({ categories, series, palette, animate: false })
-        .animation,
-    ).toBe(false);
+    expect(buildStackedBarOption({ categories, series, palette, animate: false }).animation).toBe(
+      false,
+    );
   });
   it("lays categories along the bottom, in the order given, when vertical", () => {
     const option = buildStackedBarOption({
@@ -667,19 +619,12 @@ describe("StackedBarChart", () => {
   it("switches to a table with a column per series and a row total", async () => {
     const wrapper = mountStacked();
     await wrapper.get("button").trigger("click");
-    expect(wrapper.find("[data-testid='stacked-bar-surface']").exists()).toBe(
-      false,
-    );
+    expect(wrapper.find("[data-testid='stacked-bar-surface']").exists()).toBe(false);
     const headers = wrapper.findAll("thead th").map((cell) => cell.text());
     expect(headers).toEqual(["设备", "告警", "预警", "合计"]);
     const firstRow = wrapper.findAll("tbody tr")[0]!;
     // 车 A: 2 告警 + 1 预警 = 3 合计.
-    expect(firstRow.findAll("th, td").map((cell) => cell.text())).toEqual([
-      "车 A",
-      "2",
-      "1",
-      "3",
-    ]);
+    expect(firstRow.findAll("th, td").map((cell) => cell.text())).toEqual(["车 A", "2", "1", "3"]);
   });
 });
 
@@ -776,9 +721,7 @@ describe("DateHourHeatmap", () => {
   it("switches to a date × hour table with a row total", async () => {
     const wrapper = mountHeatmap();
     await wrapper.get("button").trigger("click");
-    expect(wrapper.find("[data-testid='heatmap-surface']").exists()).toBe(
-      false,
-    );
+    expect(wrapper.find("[data-testid='heatmap-surface']").exists()).toBe(false);
     // One row per date; the newest (03-04) row totals its single 9:00 cell (3).
     const bodyRows = wrapper.findAll("tbody tr");
     expect(bodyRows).toHaveLength(3);
@@ -819,11 +762,9 @@ describe("TopNSelect", () => {
   });
 
   it("shows 全部 as the current value when modelValue is Infinity", () => {
-    expect(
-      mountSel(Number.POSITIVE_INFINITY)
-        .get(".select-stub")
-        .attributes("data-value"),
-    ).toBe("all");
+    expect(mountSel(Number.POSITIVE_INFINITY).get(".select-stub").attributes("data-value")).toBe(
+      "all",
+    );
   });
 });
 
@@ -897,10 +838,8 @@ describe("buildPieOption", () => {
 });
 
 describe("PieChart", () => {
-  const mountPie = (
-    data: CategoryDatum[],
-    props: Record<string, unknown> = {},
-  ) => mount(PieChart, { props: { data, label: "占比", ...props } });
+  const mountPie = (data: CategoryDatum[], props: Record<string, unknown> = {}) =>
+    mount(PieChart, { props: { data, label: "占比", ...props } });
 
   it("names the figure and offers the table as an alternative", () => {
     const wrapper = mountPie([{ label: "告警", value: 3 }]);
