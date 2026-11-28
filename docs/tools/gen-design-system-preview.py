@@ -441,11 +441,11 @@ def main():
 
 
 
-# ── 同一份数据也生成 frontend-next 的真实 token ──────────────────────────────
+# ── 同一份数据也生成 frontend 的真实 token ──────────────────────────────
 # 预览页与实际代码由同一处数据产出，所以预览页里那 14 组对比度审计审的就是线上
 # 真正用的值 —— 两者结构上无法漂移。
 
-STYLES = HERE.parent.parent / "frontend-next" / "src" / "styles"
+STYLES = HERE.parent.parent / "frontend" / "src" / "styles"
 
 TYPE_CSS = "\n".join(
     f"  --text-{k}: {px}px;\n  --text-{k}--line-height: {lh};" for k, px, lh, _ in TYPE_SCALE
@@ -546,7 +546,7 @@ def write_styles():
         ["npx", "prettier", "--write", str(STYLES / "ramp.css"), str(STYLES / "semantic.css")],
         cwd=HERE.parent.parent, check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
     )
-    print(f"  也写出了 frontend-next/src/styles/{{ramp,semantic}}.css（与预览页同源）")
+    print(f"  也写出了 frontend/src/styles/{{ramp,semantic}}.css（与预览页同源）")
 
 if __name__ == "__main__":
     main()

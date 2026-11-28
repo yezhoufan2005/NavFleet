@@ -1,6 +1,6 @@
 version: 2
 updates:
-  # Root npm workspaces (backend, frontend-next, packages/*) — one lockfile at "/".
+  # Root npm workspaces (backend, frontend, packages/*) — one lockfile at "/".
   - package-ecosystem: npm
     directory: "/"
     schedule:
@@ -77,7 +77,7 @@ updates:
   - package-ecosystem: docker
     directories:
       - "/backend"
-      - "/frontend-next"
+      - "/frontend"
     # Node majors are a decision, not a bump: the images run an LTS line the CI matrix and
     # `engines` name (22 / 24, then 26), and an odd major (25) is never LTS — `engines`
     # excludes it outright. A move to the next LTS comes with the matrix change, by hand.

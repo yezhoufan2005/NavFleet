@@ -17,7 +17,7 @@ navfleet/
 ├── package.json          # workspace 根：统一脚本 + 预提交钩子
 ├── packages/shared/      # @navfleet/shared —— 领域类型单一来源（前后端共用）
 ├── backend/              # navfleet-backend —— Node + TS，Express/ws/mqtt/mongodb
-├── frontend-next/        # navfleet-console —— 控制台
+├── frontend/        # navfleet-frontend —— 控制台
 ├── e2e/                  # Playwright + axe-core（唯一不在 workspaces 里的源码树）
 ├── config-runtime/       # 运行时配置（车辆/编队/场景/地图资源）
 └── deploy/               # Docker Compose + nginx + mosquitto + 运维文档
@@ -75,7 +75,7 @@ npm run e2e                     # Playwright 端到端（自动拉起 backend + 
                                 # 无需 MongoDB / MQTT；首次先 npx playwright install chromium）
 
 npm run dev:backend             # 后端 dev（tsx watch）
-npm run dev:console             # 控制台 dev（vite，:7070）
+npm run dev:frontend             # 控制台 dev（vite，:7070）
 npm run sim -- live             # 演示车队实时上报（需本机 broker；先 catchup 才有历史）
 npm run screenshots             # 逐页截图到 docs/screenshots/（独立 Playwright 配置，不进 CI）
 ```
@@ -86,10 +86,10 @@ npm run screenshots             # 逐页截图到 docs/screenshots/（独立 Pla
 
 `npm run e2e` 使用独立端口 3199（后端）与 5298（控制台 vite dev），并且**始终自己拉起服务**、
 不复用已有进程——因为每次运行的登录口令是临时生成的，只有它自己启动的后端才认。所以可以和本地
-开发服务（3000/7070）同时跑。端口被占时用 `E2E_BACKEND_PORT` / `E2E_CONSOLE_PORT` 覆盖。
+开发服务（3000/7070）同时跑。端口被占时用 `E2E_BACKEND_PORT` / `E2E_FRONTEND_PORT` 覆盖。
 
 针对单个 workspace：`npm run <script> -w <name>`，名字是 `navfleet-backend` /
-`navfleet-console` / `@navfleet/shared`。
+`navfleet-frontend` / `@navfleet/shared`。
 
 ## 分支与提交
 
@@ -134,5 +134,5 @@ Release-As: 1.0.0
 release-please 只管理**根** `package.json` 的版本。各 workspace 都是 `private: true`、从不发布到 npm，
 也不写 `version` 字段（`backend/test/release-version.test.ts` 会拦），版本只有根这一个来源。
 
-发布出去的镜像是 `navfleet-backend` 与 `navfleet-console` 两个，回滚到已发布版本见
+发布出去的镜像是 `navfleet-backend` 与 `navfleet-frontend` 两个，回滚到已发布版本见
 [deploy/docs/deployment.md](deploy/docs/deployment.md#96-控制台回滚)。

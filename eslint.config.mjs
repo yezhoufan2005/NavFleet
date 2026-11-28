@@ -19,7 +19,7 @@ export default tseslint.config(
     ignores: [
       "node_modules/**",
       "backend/**",
-      "frontend-next/**",
+      "frontend/**",
       "packages/**",
       "playwright-report/**",
       "test-results/**",

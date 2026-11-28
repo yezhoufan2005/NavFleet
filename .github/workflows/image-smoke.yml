@@ -20,7 +20,7 @@ on:
       - "*/package.json"
       - "packages/*/package.json"
       - "backend/build.mjs"
-      - "frontend-next/nginx.conf"
+      - "frontend/nginx.conf"
       - ".github/workflows/publish-images.yml"
       - ".github/workflows/image-smoke.yml"
 
@@ -37,8 +37,8 @@ jobs:
         include:
           - name: backend
             dockerfile: backend/Dockerfile
-          - name: console
-            dockerfile: frontend-next/Dockerfile
+          - name: frontend
+            dockerfile: frontend/Dockerfile
     steps:
       - uses: actions/checkout@v7
       - uses: docker/setup-qemu-action@v4

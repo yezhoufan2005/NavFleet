@@ -25,7 +25,7 @@ ADMIN_PASS="admin123"
 DEV_MONGO_CONTAINER="navfleet-dev-mongo"
 DEV_MONGO_URI=""
 
-FRONTEND_WORKSPACE="frontend-next"
+FRONTEND_WORKSPACE="frontend"
 FRONTEND_LABEL="控制台"
 FRONTEND_URL="http://127.0.0.1:7070"
 

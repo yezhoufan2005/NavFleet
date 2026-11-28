@@ -5,7 +5,7 @@ import { join, relative, resolve } from "node:path";
 /**
  * **跨模块契约对象的每个成员都必须有读者。**
  *
- * 这是 console 侧 `frontend-next/test/dead-exports.test.ts` 的后端对应物 —— 但**故意小得多**，
+ * 这是 console 侧 `frontend/test/dead-exports.test.ts` 的后端对应物 —— 但**故意小得多**，
  * 而它为什么小，比它检查什么更值得读。
  *
  * ## 第一版是「每个 export 都要有非测试消费者」，那是错的

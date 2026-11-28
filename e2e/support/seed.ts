@@ -136,7 +136,7 @@ export const SEEDED_ALERTING: SeededDevice = findAlerting();
  * broke a spec whose failure message said nothing about why.
  *
  * The deployment now declares five formations, more than the panel's three-row cap, so
- * three rows stay visible and the rest scroll. `console-overview.spec.ts` asserts exactly
+ * three rows stay visible and the rest scroll. `overview.spec.ts` asserts exactly
  * that (row count from this constant, the pinned 166px height, and a present scrollbar),
  * so the coupling to `config-runtime/formations.json` stays visible rather than hidden in
  * bare literals.

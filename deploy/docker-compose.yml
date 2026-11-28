@@ -12,7 +12,7 @@ services:
     # container, so nothing in the request path is root.
     image: nginxinc/nginx-unprivileged:1.31-alpine
     depends_on:
-      - web
+      - frontend
       - backend
     ports:
       - "${HTTP_HOST_PORT:-8080}:8080"
@@ -35,12 +35,12 @@ services:
           memory: 128M
     restart: unless-stopped
 
-  # The served SPA: the console (`frontend-next`), listening on 8080 as uid 101. It
+  # The served SPA: the console (`frontend`), listening on 8080 as uid 101. It
   # carries its own nginx conf for the web-history index.html fallback.
-  web:
+  frontend:
     build:
       context: ..
-      dockerfile: frontend-next/Dockerfile
+      dockerfile: frontend/Dockerfile
       args:
         VITE_AMAP_KEY: ${VITE_AMAP_KEY:-}
         VITE_AMAP_SECURITY_JS_CODE: ${VITE_AMAP_SECURITY_JS_CODE:-}
@@ -257,7 +257,7 @@ volumes:
 
 # Three segments instead of one flat default network, so a compromise of the web
 # tier does not hand over the database and the broker:
-#   edge — nginx <-> web <-> backend (the only segment with a host port)
+#   edge — nginx <-> frontend <-> backend (the only segment with a host port)
 #   data — backend <-> mongo
 #   bus  — backend <-> mosquitto
 # The backend is the only service on all three; nothing on `edge` can address

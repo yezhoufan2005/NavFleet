@@ -7,7 +7,7 @@
 默认 Docker Compose 会启动完整闭环：
 
 - `nginx`：统一 Web 入口。
-- `web`：控制台静态页面，由 `frontend-next/` 构建；回滚到已发布版本见 [9.6 控制台回滚](#96-控制台回滚)。
+- `frontend`：控制台静态页面，由 `frontend/` 构建；回滚到已发布版本见 [9.6 控制台回滚](#96-控制台回滚)。
 - `backend`：后端 API、WebSocket、MQTT 客户端和配置热加载。
 - `mongo`：历史遥测、最新快照、告警存储。
 - `mosquitto`：MQTT Broker。
@@ -26,7 +26,7 @@ MQTT: mqtt://127.0.0.1:1883   # 仅宿主机本机可达，且需要凭据
 ```text
 /opt/navfleet/
 ├─ backend/
-├─ frontend-next/         # 控制台
+├─ frontend/         # 控制台
 ├─ packages/              # shared
 ├─ config-runtime/
 │  ├─ fleet.json
@@ -113,7 +113,7 @@ docker info --format '{{.KernelVersion}}'
 至少需要包含：
 
 - `backend/`
-- `frontend-next/`
+- `frontend/`
 - `packages/`、根 `package.json` 与 `package-lock.json`
 - `config-runtime/`
 - `deploy/`
@@ -349,8 +349,9 @@ docker compose --env-file deploy/.env -f deploy/docker-compose.yml up -d --build
 # 1) 升级前强制备份（迁移不可逆，回滚靠这一步的产物）
 deploy/tools/mongo-backup.sh
 
-# 2) 部署新镜像；后端启动时自动迁移
-docker compose --env-file deploy/.env -f deploy/docker-compose.yml up -d --build
+# 2) 部署新镜像；后端启动时自动迁移。--remove-orphans 清掉新版本里已改名或删除的服务
+#    （例如 1.8.0 把 `web` 改名为 `frontend`，旧的 web 容器会留着占内存，但不再被路由）
+docker compose --env-file deploy/.env -f deploy/docker-compose.yml up -d --build --remove-orphans
 
 # 3) 确认后端起来了（迁移失败会让 backend 容器退出，日志有 "Schema migration failed"）
 docker compose --env-file deploy/.env -f deploy/docker-compose.yml logs --tail=50 backend
@@ -432,7 +433,7 @@ docker compose --env-file deploy/.env -f deploy/docker-compose.yml up -d --build
 
 `deploy/nginx/default.conf` 负责：
 
-- `/` 代理到 `web` 容器（并注入 SPA 安全响应头与高德地图作用域的 CSP）。
+- `/` 代理到 `frontend` 容器（并注入 SPA 安全响应头与高德地图作用域的 CSP）。
 - `/api/` 代理到后端（边缘限流 ~30r/s）。
 - `/health` 代理到后端存活探针。
 - `/openapi.json` 代理到后端 OpenAPI 文档（后端侧已要求登录会话）。
@@ -440,12 +441,12 @@ docker compose --env-file deploy/.env -f deploy/docker-compose.yml up -d --build
 - `/ws` 代理到后端 WebSocket。
 - `/scene-maps/` 代理到后端静态资源。
 
-两个 nginx 容器（边缘与 `web`）都用 `nginxinc/nginx-unprivileged` 镜像，以 uid 101
+两个 nginx 容器（边缘与 `frontend`）都用 `nginxinc/nginx-unprivileged` 镜像，以 uid 101
 运行、容器内监听 8080；宿主机端口仍由 `HTTP_HOST_PORT` 决定，对外不变。
 
 四个安全响应头（`X-Frame-Options` / `X-Content-Type-Options` / `Referrer-Policy` / CSP）
 只挂在 `location /` 内部，因为 nginx 的 `add_header` **不跨 location 继承** —— 加新路由时
-要连头一起加，不能指望从 server 段继承下来。`web` 镜像自己也设前三个（这样它不挂在边缘
+要连头一起加，不能指望从 server 段继承下来。`frontend` 镜像自己也设前三个（这样它不挂在边缘
 后面时依然正确），边缘用 `proxy_hide_header` 把上游那三个摘掉：否则客户端会各收到两遍，
 而两处都不再是唯一权威，之后改其中一处会**看起来生效、实际没有**。`Cache-Control`
 故意不摘 —— 镜像对 `/assets/` 发 `immutable`、对入口文档发 `no-store`，这个区分比边缘能
@@ -680,7 +681,7 @@ DRILL PASSED: 4 collection(s) restored, none empty.
 ### 9.5 GHCR 镜像发布
 
 合并 release-please 的 release PR 后，`Release` workflow 会在打完 tag 之后直接调用
-`publish-images.yml`，把 `navfleet-backend` 与 `navfleet-console` 推到
+`publish-images.yml`，把 `navfleet-backend` 与 `navfleet-frontend` 推到
 `ghcr.io/<owner>/`，标签为 `<x.y.z>`、`<x.y>`、`latest` 与短 sha。
 
 镜像是**多平台**的（`linux/amd64` + `linux/arm64`，一个 image index，`docker pull` 按宿主机自动选），
@@ -722,26 +723,29 @@ gh workflow run publish-images.yml -f tag=v1.0.0
 
 ### 9.6 控制台回滚
 
-`web` 服务默认从源码构建控制台（`frontend-next/Dockerfile`）。新版本的控制台有问题、需要退回上一版时，
+`frontend` 服务默认从源码构建控制台（`frontend/Dockerfile`）。新版本的控制台有问题、需要退回上一版时，
 改用一个已发布的签名镜像，不重新构建：
 
 ```bash
 cosign verify \
   --certificate-identity-regexp '^https://github.com/<owner>/NavFleet/\.github/workflows/publish-images\.yml@.*' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-  ghcr.io/<owner>/navfleet-console:<x.y.z>
+  ghcr.io/<owner>/navfleet-frontend:<x.y.z>
 
-ROLLBACK_WEB_IMAGE=ghcr.io/<owner>/navfleet-console:<x.y.z> \
+ROLLBACK_FRONTEND_IMAGE=ghcr.io/<owner>/navfleet-frontend:<x.y.z> \
 docker compose --env-file deploy/.env -f deploy/docker-compose.yml \
-  -f deploy/docker-compose.rollback.yml up -d web
+  -f deploy/docker-compose.rollback.yml up -d frontend
 ```
 
-`ROLLBACK_WEB_IMAGE` 也可以写进 `deploy/.env`。叠加文件 `docker-compose.rollback.yml` 只替换 `web` 的镜像，
+`ROLLBACK_FRONTEND_IMAGE` 也可以写进 `deploy/.env`。叠加文件 `docker-compose.rollback.yml` 只替换 `frontend` 的镜像，
 服务名、网络、健康检查与资源上限都继承基础文件，nginx 与 `depends_on` 不用改。回到当前源码：去掉这个叠加文件，
-执行 `up -d --build web`。
+执行 `up -d --build frontend`。
 
 只回滚控制台、不回滚后端时，旧控制台面对的是新后端：接口只增不改的版本之间可以这样做；跨越了接口变更的版本，
 后端也要回到同一版本（同样用已发布的 `navfleet-backend:<x.y.z>` 镜像）。
+
+回滚到 1.8.0 之前的版本时，镜像名是 `navfleet-console`（1.8.x 期间新版本也同时推送到这个名字）。
+`navfleet-frontend` 名下 1.0.x 的标签是很早以前另一套界面，不要用作回滚目标。
 
 ## 10. MQTT 部署策略
 

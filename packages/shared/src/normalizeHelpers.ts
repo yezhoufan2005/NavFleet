@@ -3,7 +3,7 @@ import type { CodeState, DeviceSnapshot, Severity } from "./index";
 /**
  * The pure coercions applied to an arriving frame by the backend's ingest normaliser
  * (`backend/src/normalize.ts`) and to a snapshot by the console's reader
- * (`frontend-next/src/lib/fleet/fleetNormalize.ts`), so the two cannot disagree.
+ * (`frontend/src/lib/fleet/fleetNormalize.ts`), so the two cannot disagree.
  */
 
 /** A plain object — not `null`, not an array. The guard every parser of untrusted JSON starts with. */

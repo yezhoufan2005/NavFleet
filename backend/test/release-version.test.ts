@@ -29,7 +29,7 @@ const REPO_ROOT = path.join(__dirname, "..", "..");
 
 const WORKSPACE_MANIFESTS = [
   "backend/package.json",
-  "frontend-next/package.json",
+  "frontend/package.json",
   "packages/shared/package.json",
 ] as const;
 

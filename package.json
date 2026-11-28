@@ -6,7 +6,7 @@
   "workspaces": [
     "packages/*",
     "backend",
-    "frontend-next"
+    "frontend"
   ],
   "engines": {
     "node": "^22.13.0 || ^24.0.0 || >=26.0.0"
@@ -26,14 +26,14 @@
     "check:map-contrast": "node docs/tools/check-map-contrast.mjs",
     "e2e": "npm run e2e:install && playwright test -c e2e",
     "e2e:ui": "npm run e2e:install && playwright test -c e2e --ui",
-    "axe:incomplete": "npm run e2e:install && AXE_REVIEW=1 playwright test -c e2e --project=console console-axe-incomplete-review.spec.ts",
-    "build": "npm run build -w @navfleet/shared --if-present && npm run build -w navfleet-backend && npm run build -w navfleet-console",
+    "axe:incomplete": "npm run e2e:install && AXE_REVIEW=1 playwright test -c e2e --project=frontend axe-incomplete-review.spec.ts",
+    "build": "npm run build -w @navfleet/shared --if-present && npm run build -w navfleet-backend && npm run build -w navfleet-frontend",
     "dev:backend": "npm run dev -w navfleet-backend",
     "seed:demo": "npm run seed:demo -w navfleet-backend",
     "sim": "npm run sim -w navfleet-backend --",
     "e2e:install": "playwright install chromium",
     "screenshots": "npm run e2e:install && playwright test -c e2e/screenshots.config.ts",
-    "dev:console": "npm run dev -w navfleet-console",
+    "dev:frontend": "npm run dev -w navfleet-frontend",
     "check:deploy": "node scripts/check-deploy-wiring.mjs",
     "check:markers": "node scripts/check-generation-markers.mjs",
     "format": "npm run format --workspaces --if-present && npm run format:e2e && prettier --write \"*.{md,json,mjs}\" \"docs/**/*.md\" \"deploy/**/*.{md,yml}\" \".github/**/*.{yml,md}\" \"scripts/**/*.mjs\"",

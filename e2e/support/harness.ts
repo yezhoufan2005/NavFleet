@@ -9,7 +9,7 @@
  *
  * The vite dev server — not `vite preview` — serves the UI, because only the dev
  * server proxies `/api`, `/ws`, `/health` and `/scene-maps` to the backend
- * (frontend-next/vite.config.ts).
+ * (frontend/vite.config.ts).
  */
 
 import { randomBytes } from "node:crypto";
@@ -27,9 +27,9 @@ export const REPO_ROOT = path.resolve(__dirname, "..", "..");
  * conflict rather than a silent credential mismatch.
  */
 export const BACKEND_PORT = Number(process.env.E2E_BACKEND_PORT ?? 3199);
-export const CONSOLE_PORT = Number(process.env.E2E_CONSOLE_PORT ?? 5298);
+export const FRONTEND_PORT = Number(process.env.E2E_FRONTEND_PORT ?? 5298);
 export const BACKEND_URL = `http://127.0.0.1:${BACKEND_PORT}`;
-export const CONSOLE_URL = `http://127.0.0.1:${CONSOLE_PORT}`;
+export const FRONTEND_URL = `http://127.0.0.1:${FRONTEND_PORT}`;
 
 /**
  * Per-run throw-away credentials.
@@ -96,13 +96,13 @@ export const backendEnv: Record<string, string> = {
 };
 
 /**
- * Frontend environment. A developer's `frontend-next/.env` may carry a real AMap key,
+ * Frontend environment. A developer's `frontend/.env` may carry a real AMap key,
  * which makes the GPS panel pull the AMap SDK over the network — behaviour that
  * differs from CI (no `.env` there) and adds console noise. Blanking both keys
  * pins the panel to its "no key configured" placeholder everywhere.
  *
  * `BACKEND_ORIGIN` points the dev-server proxy at this run's backend rather than
- * the 3000 default (see `frontend-next/vite.config.ts`).
+ * the 3000 default (see `frontend/vite.config.ts`).
  */
 export const frontendEnv: Record<string, string> = {
   VITE_AMAP_KEY: "",
@@ -112,7 +112,7 @@ export const frontendEnv: Record<string, string> = {
 
 /**
  * The console's theme-preference localStorage key (mirrors
- * `frontend-next/src/composables/useTheme.ts`'s `STORAGE_KEY`). Only the
+ * `frontend/src/composables/useTheme.ts`'s `STORAGE_KEY`). Only the
  * README screenshot run reads it, to capture the dark_dimmed theme.
  */
 export const THEME_KEY = "navfleet:theme";

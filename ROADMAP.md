@@ -9,8 +9,8 @@ REST/WebSocket → Vue 控制台。本文件回答两个问题：**现在是什�
 
 ## 当前状态
 
-- **已发布 1.7.0**。前端是 `frontend-next`（workspace `navfleet-console`，compose 服务 `web`）。发布镜像
-  `navfleet-backend` / `navfleet-console`；控制台回滚改用已发布的签名镜像。
+- **已发布 1.7.0**。前端是 `frontend`（workspace 与 compose 服务同名，镜像 `navfleet-frontend`）。发布镜像
+  `navfleet-backend` / `navfleet-frontend`；控制台回滚改用已发布的签名镜像。
 - **工程门禁**：lint `--max-warnings 0` + type-aware；shared / backend / console 各自 vitest
   覆盖率门槛（只升不降）；OpenAPI 覆盖全部已注册路由（测试扫路由源码）；
   E2E `retries: 0`；CI 跨 Node 22/24 跑后端+shared、控制台、E2E 分片与部署接线。
@@ -106,7 +106,7 @@ REST/WebSocket → Vue 控制台。本文件回答两个问题：**现在是什�
 
 ## 长期搁置（已识别，现在不做，不自行开工）
 
-- 多厂商 / 多车型适配；`frontend-next` 更名；告警分区版式；`prom-client` → `@prometheus-io/client`
+- 多厂商 / 多车型适配；`frontend` 更名；告警分区版式；`prom-client` → `@prometheus-io/client`
   （上游采用不足）；国际化 i18n（仅在有海外交付时做）。各项都有触发条件，到点再议。
 
 ## 明确不做（范围约束，不是待办）
