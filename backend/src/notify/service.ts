@@ -13,7 +13,8 @@
  * - **re-notify dedup**: the same `(eventKey, channel)` is not re-sent within `renotifySeconds`.
  * - **digest**: a channel's `digestSeverities` are buffered and flushed as one combined send every
  *   `digestSeconds`; **critical is never digested** (always immediate).
- * - **escalation**: a critical alert unacked/uncleared for `afterSeconds` is re-sent to another channel.
+ * - **escalation**: a critical alert nobody has claimed or ignored, still active after `afterSeconds`,
+ *   is re-sent to another channel. A claim or ignore pauses it; a release or un-ignore restarts it.
  *   Timers are in-memory (single-instance); a restart forgets pending escalations (documented).
  */
 import { worstSeverity } from "@navfleet/shared";
@@ -95,6 +96,14 @@ export class NotifyService {
   >();
   /** Pending escalation timers per eventKey (an alert may arm one per escalating channel). */
   private readonly escalationTimers = new Map<string, NodeJS.Timeout[]>();
+  /**
+   * What each pending escalation was armed with, so a claim can pause it and a release can arm it
+   * again. Kept until the alert clears or the escalation fires.
+   */
+  private readonly escalationSpecs = new Map<
+    string,
+    { channel: NotifyConfig["channels"][number]; context: NotifyAlertContext }[]
+  >();
 
   constructor(private readonly deps: NotifyServiceDeps) {
     this.resolveEnv = deps.resolveEnv ?? ((name) => process.env[name]);
@@ -234,6 +243,9 @@ export class NotifyService {
       );
     }
     if (channel.escalation && context.severity === "critical") {
+      const specs = this.escalationSpecs.get(eventKey) ?? [];
+      specs.push({ channel, context });
+      this.escalationSpecs.set(eventKey, specs);
       this.armEscalation(eventKey, channel, context);
     }
   }
@@ -406,6 +418,7 @@ export class NotifyService {
         // whose resolve path never reached `onAlertResolved` accumulated forever on a long-running
         // instance).
         this.forgetEscalationTimer(eventKey, timer);
+        this.forgetEscalationSpec(eventKey, channel.id);
         void this.fireEscalation(eventKey, escalation.channelId, context);
       },
       Math.max(1, escalation.afterSeconds) * 1000,
@@ -432,6 +445,21 @@ export class NotifyService {
     }
   }
 
+  private forgetEscalationSpec(eventKey: string, channelId: string): void {
+    const remaining = (this.escalationSpecs.get(eventKey) ?? []).filter(
+      (spec) => spec.channel.id !== channelId,
+    );
+    if (remaining.length > 0) this.escalationSpecs.set(eventKey, remaining);
+    else this.escalationSpecs.delete(eventKey);
+  }
+
+  private clearEscalationTimers(eventKey: string): void {
+    for (const timer of this.escalationTimers.get(eventKey) ?? []) {
+      clearTimeout(timer);
+    }
+    this.escalationTimers.delete(eventKey);
+  }
+
   private async fireEscalation(
     eventKey: string,
     targetChannelId: string,
@@ -453,16 +481,32 @@ export class NotifyService {
     }
   }
 
-  /** Cancel any pending escalation for an alert once it is acknowledged or cleared. */
-  onAlertResolved(eventKey: string): void {
-    const timers = this.escalationTimers.get(eventKey);
-    if (!timers) {
+  /**
+   * Someone is on it (claimed) or decided it needs no action (ignored): pause the escalation. It is
+   * remembered, not dropped, so handing the message back resumes it.
+   */
+  onAlertAttended(eventKey: string): void {
+    this.clearEscalationTimers(eventKey);
+  }
+
+  /**
+   * The message is back to 待处理 (released, or un-ignored): escalation starts its full delay again,
+   * counted from now, as it would for a message nobody had touched.
+   */
+  onAlertReopened(eventKey: string): void {
+    const specs = this.escalationSpecs.get(eventKey);
+    if (!specs || this.escalationTimers.has(eventKey)) {
       return;
     }
-    for (const timer of timers) {
-      clearTimeout(timer);
+    for (const spec of specs) {
+      this.armEscalation(eventKey, spec.channel, spec.context);
     }
-    this.escalationTimers.delete(eventKey);
+  }
+
+  /** The message cleared: nothing left to escalate. */
+  onAlertResolved(eventKey: string): void {
+    this.clearEscalationTimers(eventKey);
+    this.escalationSpecs.delete(eventKey);
   }
 
   /** Cancel all pending escalation timers (graceful shutdown). */
@@ -473,6 +517,7 @@ export class NotifyService {
       }
     }
     this.escalationTimers.clear();
+    this.escalationSpecs.clear();
   }
 
   /** Recent send records, newest first. Delegates to persistence. */

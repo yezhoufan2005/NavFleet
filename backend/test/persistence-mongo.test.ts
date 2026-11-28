@@ -1379,6 +1379,47 @@ describe("遥测小时汇总（telemetry_hourly）", () => {
     );
     expect(invalidation?.filter).toEqual({ hour: { $in: [hourAgo(5)] } });
   });
+
+  it("a late frame landing while its hour is being summarised leaves that hour to be redone", async () => {
+    const target = hourAgo(4);
+    const { db, calls } = createFakeDb({ telemetry_ts: [{ ts: target }] });
+    // While the rollup aggregates hour -4, a buffered frame for that hour is written.
+    const collection = db.collection.bind(db);
+    let injected = false;
+    (db as unknown as { collection: typeof db.collection }).collection = ((name: string) => {
+      const real = collection(name);
+      if (name !== "telemetry_ts") return real;
+      return {
+        ...real,
+        aggregate: (pipeline: unknown) => {
+          const cursor = real.aggregate(pipeline as never);
+          const first = (pipeline as Array<{ $match?: { ts: { $gte: Date } } }>)[0];
+          return {
+            toArray: async () => {
+              if (!injected && first?.$match?.ts.$gte.getTime() === target.getTime()) {
+                injected = true;
+                await persistence.writeTelemetry(
+                  snapshot("agv-1", {
+                    stamp: new Date(target.getTime() + 5 * 60_000).toISOString(),
+                  }),
+                );
+              }
+              return cursor.toArray();
+            },
+          };
+        },
+      } as never;
+    }) as typeof db.collection;
+    persistence.__setDbForTests(db);
+
+    await persistence.rollupTelemetry(90);
+
+    expect(injected).toBe(true);
+    const marked = calls.updateOne
+      .filter((call) => call.collection === "telemetry_hourly_runs")
+      .map((call) => (call.filter as { _id: string })._id);
+    expect(marked).not.toContain(target.toISOString());
+  });
 });
 
 describe("登录锁定字段", () => {

@@ -942,6 +942,8 @@ export class ConfigRegistry {
   private reloadTimer: NodeJS.Timeout | null = null;
   private configQueue: Promise<void> = Promise.resolve();
   private pendingReloadReason = "startup";
+  /** Files the watcher has seen change since its last reload. */
+  private readonly pendingReloadPaths = new Set<string>();
   private status: ConfigStatus = { ok: true, issues: [], checkedAt: null };
   /** Version of each config file's on-disk text as of the last load (see `getConfigVersion`). */
   private fileVersions: Partial<Record<ConfigFileKey, string>> = {};
@@ -1393,6 +1395,24 @@ export class ConfigRegistry {
     return this.serialize(() => this.reloadInternal(reason));
   }
 
+  /**
+   * Whether every changed path is a config file whose text is exactly what was last applied — the
+   * echo of an API write, which reloaded already. Scene-map assets are not versioned, so any of
+   * them counts as a real change.
+   */
+  private async alreadyApplied(changedPaths: string[]): Promise<boolean> {
+    for (const changed of changedPaths) {
+      const key = CONFIG_FILE_KEYS.find(
+        (entry) => path.resolve(CONFIG_FILES[entry].path) === changed,
+      );
+      if (!key) return false;
+      if (versionOf(await readTextIfExists(CONFIG_FILES[key].path)) !== this.fileVersions[key]) {
+        return false;
+      }
+    }
+    return changedPaths.length > 0;
+  }
+
   private async reloadInternal(reason: string): Promise<boolean> {
     try {
       await this.commitLoaded(await this.loadWithFallback());
@@ -1564,6 +1584,7 @@ export class ConfigRegistry {
 
     const scheduleReload = (eventName: string, filePath: string): void => {
       this.pendingReloadReason = `${eventName}:${this.describeWatchPath(filePath)}`;
+      this.pendingReloadPaths.add(path.resolve(filePath));
       if (this.reloadTimer) {
         clearTimeout(this.reloadTimer);
       }
@@ -1571,7 +1592,10 @@ export class ConfigRegistry {
       this.reloadTimer = setTimeout(() => {
         this.reloadTimer = null;
         const reason = this.pendingReloadReason;
-        void this.reload(reason)
+        const paths = [...this.pendingReloadPaths];
+        this.pendingReloadPaths.clear();
+        void this.alreadyApplied(paths)
+          .then((applied) => (applied ? false : this.reload(reason)))
           .then(async (didReload) => {
             if (didReload) {
               await onReload();

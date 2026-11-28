@@ -276,7 +276,11 @@ export const buildAuthRouter = (
     // fresh session for the initiating device and issue cookies at the new version, so the
     // caller stays signed in here while every other device is logged out.
     const sessionId = randomUUID();
-    await authService.createSession({ sessionId, username, ...sessionContext(request) });
+    // The kiosk horizon, as on login: the refresh cookie below is issued for it.
+    await authService.createSession(
+      { sessionId, username, ...sessionContext(request) },
+      updated.kiosk,
+    );
     issueSessionCookies(response, updated, sessionId);
     void audit.record({
       actor: username,

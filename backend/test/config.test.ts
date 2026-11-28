@@ -69,3 +69,18 @@ describe("parseConfig", () => {
     );
   });
 });
+
+describe("time zone and token lifetimes are checked at startup", () => {
+  it("refuses an unknown REPORT_TIMEZONE instead of failing every report later", () => {
+    expect(() => parseConfig({ REPORT_TIMEZONE: "Asia/Beijing" })).toThrow(ZodError);
+    expect(parseConfig({ REPORT_TIMEZONE: "Europe/Berlin" }).reportTimezone).toBe("Europe/Berlin");
+  });
+
+  it("accepts only the duration form the cookies and sessions are timed by", () => {
+    for (const value of ["1.5h", "2 days", "90", "0d"]) {
+      expect(() => parseConfig({ JWT_REFRESH_TTL: value }), value).toThrow(ZodError);
+      expect(() => parseConfig({ KIOSK_REFRESH_TTL: value }), value).toThrow(ZodError);
+    }
+    expect(() => parseConfig({ JWT_ACCESS_TTL: "30m", KIOSK_REFRESH_TTL: "90d" })).not.toThrow();
+  });
+});

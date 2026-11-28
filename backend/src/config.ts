@@ -141,6 +141,28 @@ const envStr = (fallback: string) =>
     .optional()
     .transform((value) => (value === undefined || value === "" ? fallback : value));
 
+/**
+ * A token lifetime: digits and one unit (s / m / h / d). jsonwebtoken would also take "1.5h" or
+ * "2 days", but the session row and the cookie are timed by `durationToMs`, which reads only this
+ * form — anything else would leave the token valid and its cookie and session expiring at once.
+ */
+const envDuration = (fallback: string) =>
+  envStr(fallback).superRefine((value, ctx) => {
+    if (!/^\d+[smhd]$/.test(value.trim()) || /^0+[smhd]$/.test(value.trim())) {
+      ctx.addIssue({ code: "custom", message: `must look like 15m, 12h or 7d (got "${value}")` });
+    }
+  });
+
+/** An IANA time zone the runtime knows; an unknown one would fail every report at query time. */
+const envTimeZone = (fallback: string) =>
+  envStr(fallback).superRefine((value, ctx) => {
+    try {
+      new Intl.DateTimeFormat("en", { timeZone: value });
+    } catch {
+      ctx.addIssue({ code: "custom", message: `unknown IANA time zone "${value}"` });
+    }
+  });
+
 const configSchema = z.object({
   PORT: envInt(3000),
   NODE_ENV: envStr("development"),
@@ -205,14 +227,13 @@ const configSchema = z.object({
   DEVICE_CLOCK_TOLERANCE_SECONDS: envInt(60, 1),
   CONFIG_WATCH_USE_POLLING: envBool(false),
   CONFIG_WATCH_DEBOUNCE_MS: envInt(1000, 100),
-  // 告警外发。渠道/路由走盘上 notify.json；这里只放发送行为的旋钮。
-  // 每次尝试的超时（毫秒）与最多尝试次数（含首发）；出站在 ingest 之外 fire-and-forget，超时是为了
-  // 一个不响应的群机器人不至于把发送任务挂死。
+  // Outbound sends: per-attempt timeout and attempts including the first. Channels and routing live
+  // in notify.json. The timeout keeps one unresponsive robot from hanging the send task.
   NOTIFY_TIMEOUT_MS: envInt(5_000, 100),
   NOTIFY_MAX_ATTEMPTS: envInt(3, 1),
-  // 报表聚合。告警日频次按这个 IANA 时区切日界——默认按部署所在地（国内内网车队），
-  // 交给 Mongo 的 `$dateToString`。按 UTC 切日会把 UTC+8 午夜后的告警错算到"昨天"。
-  REPORT_TIMEZONE: envStr("Asia/Shanghai"),
+  // The business time zone: report day/hour boundaries, schedules and notify silence windows.
+  // Splitting days in UTC would move messages after a UTC+8 midnight into "yesterday".
+  REPORT_TIMEZONE: envTimeZone("Asia/Shanghai"),
   // Report / list query bounds: the widest window a report or history query may span (days), and
   // how long one aggregation may run before the database gives up on it (ms) — below the edge's
   // 180 s report timeout, so a runaway query stops instead of computing for nobody.
@@ -220,12 +241,12 @@ const configSchema = z.object({
   REPORT_QUERY_TIMEOUT_MS: envInt(150_000),
   AUTH_ENABLED: envBool(true),
   JWT_SECRET: envStr(""),
-  JWT_ACCESS_TTL: envStr("15m"),
-  JWT_REFRESH_TTL: envStr("7d"),
+  JWT_ACCESS_TTL: envDuration("15m"),
+  JWT_REFRESH_TTL: envDuration("7d"),
   // Refresh horizon for a kiosk account: a wall display stays logged in for months
   // without a human. Access tokens stay short (JWT_ACCESS_TTL) so revocation latency is unchanged;
   // this only lengthens the *refresh* horizon + the session row's expiry for kiosk users.
-  KIOSK_REFRESH_TTL: envStr("180d"),
+  KIOSK_REFRESH_TTL: envDuration("180d"),
   BCRYPT_ROUNDS: envInt(10),
   ADMIN_USERNAME: envStr("admin"),
   ADMIN_PASSWORD: envStr(""),

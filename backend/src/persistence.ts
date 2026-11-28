@@ -290,6 +290,12 @@ export class Persistence {
   private droppedTelemetry = 0;
   private rollupRunning = false;
   /**
+   * Per closed hour, how many times late frames have invalidated it. The rollup reads it before and
+   * after summarising an hour: a frame that lands in between deletes a run that has not been
+   * written yet, so the rollup must not write it either.
+   */
+  private readonly rollupInvalidations = new Map<number, number>();
+  /**
    * Mongo write operations that succeeded / failed against the driver.
    * Counted per *operation* (one upsert, one insert, one flush batch), not per
    * document. Until now a write that threw was warn-logged and — for telemetry —
@@ -1293,6 +1299,9 @@ export class Persistence {
       }
     }
     if (!hours.size) return;
+    for (const hour of hours) {
+      this.rollupInvalidations.set(hour, (this.rollupInvalidations.get(hour) ?? 0) + 1);
+    }
     try {
       await db
         .collection(ROLLUP_RUNS_COLLECTION)
@@ -1341,6 +1350,7 @@ export class Persistence {
         if (covered.has(hour)) continue;
         if (Date.now() - startedAt > budgetMs) break;
         const hourStart = new Date(hour);
+        const invalidationsBefore = this.rollupInvalidations.get(hour) ?? 0;
         await db.collection(ROLLUP_COLLECTION).deleteMany({ hour: hourStart });
         await db
           .collection("telemetry_ts")
@@ -1349,6 +1359,11 @@ export class Persistence {
             maxTimeMS: config.reportQueryTimeoutMs,
           })
           .toArray();
+        if ((this.rollupInvalidations.get(hour) ?? 0) !== invalidationsBefore) {
+          // A late frame landed while this hour was being summarised; leave it unmarked so the
+          // next tick recomputes it with that frame included.
+          continue;
+        }
         await db
           .collection<{ _id: string }>(ROLLUP_RUNS_COLLECTION)
           .updateOne(
@@ -1356,6 +1371,7 @@ export class Persistence {
             { $set: { hour: hourStart, maxGapMs, timezone, computedAt: new Date() } },
             { upsert: true },
           );
+        this.rollupInvalidations.delete(hour);
         done += 1;
       }
       if (done) {

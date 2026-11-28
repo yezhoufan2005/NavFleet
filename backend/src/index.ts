@@ -15,6 +15,7 @@ import { buildTopicScheme } from "./topics";
 import { createApp } from "./app";
 import { createWebSocketBridge } from "./websocket";
 import { connectMqtt } from "./mqtt";
+import type { AlertDispositionPayload } from "@navfleet/shared";
 import type { SocketEvent } from "./types";
 
 // Composition root: build the dependency graph, wire HTTP + WebSocket + MQTT,
@@ -59,12 +60,17 @@ const topicScheme = buildTopicScheme(config.topicPattern);
 // the WebSocket bridge below — it taps `alert.created` (emitted once when an alert id first
 // appears) and dispatches fire-and-forget. Un-awaited on purpose: `alert.created` fires inside
 // the store's serial ingest queue, so awaiting a slow webhook here would stall all ingest;
-// `dispatch` contains its own failures and never rejects. A disposition change (claimed/ignored)
-// or a clear cancels a pending escalation — the message has been attended to, or has gone away.
+// `dispatch` contains its own failures and never rejects. Escalation follows the message's
+// disposition: a claim or ignore pauses it, a release or un-ignore restarts it, a clear ends it.
 store.on("event", (event: SocketEvent) => {
   if (event.type === "alert.created") {
     void notifyService.dispatch(event.payload as AlertCreatedEvent);
-  } else if (event.type === "alert.disposition" || event.type === "alert.cleared") {
+  } else if (event.type === "alert.disposition") {
+    const payload = event.payload as AlertDispositionPayload;
+    const eventKey = `${payload.deviceId}:${payload.alertId}`;
+    if (payload.disposition === "unhandled") notifyService.onAlertReopened(eventKey);
+    else notifyService.onAlertAttended(eventKey);
+  } else if (event.type === "alert.cleared") {
     const payload = event.payload as { deviceId: string; alertId: string };
     notifyService.onAlertResolved(`${payload.deviceId}:${payload.alertId}`);
   }
@@ -129,11 +135,15 @@ const shutdown = async (signal: string): Promise<void> => {
   }, 5_000);
   forceExitTimer.unref();
 
-  // The order below is the point of this sequence: stop what is coming *in*, let what is
-  // already in flight finish, then get it on disk, and only then close the connection it
-  // needs. The previous order closed MongoDB first, while ingests were still running and
-  // with the write-behind buffer unflushed — up to `MONGO_BUFFER_LIMIT` documents left
-  // with the process.
+  // The order below is the point of this sequence: stop what is coming *in* (HTTP, WebSocket,
+  // MQTT, timers), let what is already in flight finish, then get it on disk, and only then close
+  // the database it needs. A request accepted after MongoDB closed would fall back to the
+  // in-memory stores and answer 200 for a change that is then lost.
+  const httpClosed = new Promise<Error | undefined>((resolve) => {
+    server.close((error) => resolve(error));
+  });
+  server.closeIdleConnections();
+  wsBridge.close();
   if (offlineSweep) {
     clearInterval(offlineSweep);
     offlineSweep = null;
@@ -198,6 +208,9 @@ const shutdown = async (signal: string): Promise<void> => {
     logger.warn({ err: error, signal }, "Failed to flush buffered telemetry");
   }
 
+  // Requests that were already running finish before the database they write to goes away.
+  const httpError = await httpClosed;
+
   try {
     // Also cancels any pending MongoDB reconnect attempt.
     await persistence.close();
@@ -205,18 +218,14 @@ const shutdown = async (signal: string): Promise<void> => {
     logger.warn({ err: error, signal }, "Failed to close MongoDB cleanly");
   }
 
-  wsBridge.close();
-
-  server.close((error) => {
-    clearTimeout(forceExitTimer);
-    if (error) {
-      logger.error({ err: error, signal }, "HTTP server shutdown failed");
-      process.exit(1);
-      return;
-    }
-    logger.info({ signal }, "Fleet backend stopped");
-    process.exit(process.exitCode || 0);
-  });
+  clearTimeout(forceExitTimer);
+  if (httpError) {
+    logger.error({ err: httpError, signal }, "HTTP server shutdown failed");
+    process.exit(1);
+    return;
+  }
+  logger.info({ signal }, "Fleet backend stopped");
+  process.exit(process.exitCode || 0);
 };
 
 const start = async (): Promise<void> => {
