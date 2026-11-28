@@ -5,26 +5,16 @@ import {
   BACKEND_URL,
   CONSOLE_PORT,
   CONSOLE_URL,
-  FRONTEND_PORT,
-  FRONTEND_URL,
   REPO_ROOT,
   backendEnv,
   frontendEnv,
 } from "./support/harness";
 
 /**
- * Specs that describe behaviour **both** consoles owe the operator, and therefore
- * run against both. Where the two differ, they consult `support/ia.ts` rather than
- * forking — see that file for why, and for the complete list of differences.
- *
- * This list stopped growing when the switch landed: the v3 console is now the one
- * in service, and its own `console-*` specs cover it page by page. What stays here
- * is what must keep working in **both** — i.e. what the rollback still owes.
+ * Every spec in `specs/`. Matched by pattern, not listed by name, so a new spec file
+ * runs without being registered anywhere.
  */
-const SHARED_SPECS = [/login\.spec\.ts$/, /not-found\.spec\.ts$/];
-
-/** Specs that only make sense against the v3 console. */
-const CONSOLE_ONLY = /console-.*\.spec\.ts$/;
+const SPECS = /\.spec\.ts$/;
 
 /**
  * Escape hatch for a machine whose bundled-browser download will not complete — set
@@ -64,7 +54,7 @@ export default defineConfig({
    *
    * 之所以现在敢去掉，是因为疑虑已经被逐个消掉了：`fleet.setup.ts` 通过 `POST /debug/ingest`
    * 同步注入种子（不依赖 broker 的时序），套件本身 `workers: 1` 且 `fullyParallel: false`
-   * （不存在跨用例竞争），端口固定（后端 3199，冻结前端 5299，控制台 5298）且从不复用已有 server
+   * （不存在跨用例竞争），端口固定（后端 3199，控制台 5298）且从不复用已有 server
    * （不会连到上一次运行的残留）。
    * 也就是说这个套件里没有「同一份代码有时过有时不过」的合法来源。
    *
@@ -95,10 +85,6 @@ export default defineConfig({
     ],
   ],
   use: {
-    // The console, because it is the one compose deploys. A spec that forgets to
-    // say which console it means should get the one that is in service — before
-    // the switch this defaulted to the v1.0.0 frontend, which now would silently
-    // point new specs at the frozen half.
     baseURL: CONSOLE_URL,
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
@@ -107,7 +93,7 @@ export default defineConfig({
   projects: [
     // Ingests the demo telemetry once, before any spec runs. `fleet.setup.ts`
     // issues relative `/api/...` calls, so it needs a baseURL that proxies to the
-    // backend — both consoles' dev servers do. Pinned rather than inherited so a
+    // backend — the console's dev server does. Pinned rather than inherited so a
     // later change to the file-level default cannot silently move the seed.
     {
       name: "seed",
@@ -115,64 +101,8 @@ export default defineConfig({
       use: { baseURL: CONSOLE_URL },
     },
     {
-      // The v1.0.0 frontend. **Frozen but kept**: no further work goes into it, it
-      // is no longer what compose deploys, and it stays in the repo so that it can
-      // be put back without being rewritten
-      // (deploy/docker-compose.legacy-frontend.yml).
-      //
-      // Its suite runs for one reason: this is the only thing that proves the
-      // frozen code still *runs*, not merely compiles. `@navfleet/shared` and
-      // `@navfleet/fleet-core` keep moving, and either can break it without a file
-      // under `frontend/` changing. These specs also never ask the frozen code to
-      // change — unlike the coverage threshold CI drops for this workspace, they
-      // cannot go red because someone else refactored a shared package's branches.
-      name: "frontend",
-      // Everything except the console's own specs — the frozen frontend keeps its
-      // full suite, because a rollback restores all of those pages at once.
-      testIgnore: CONSOLE_ONLY,
-      use: {
-        ...devices["Desktop Chrome"],
-        // Overrides the file-level default, which is now the console.
-        baseURL: FRONTEND_URL,
-        viewport: { width: 1440, height: 900 },
-        channel: BROWSER_CHANNEL,
-      },
-      dependencies: ["seed"],
-    },
-    {
-      /**
-       * The v3 console — **the one in service** since the switch from v1.0.0.
-       *
-       * Its spec list stayed shorter than the frontend's, and that is not a gap:
-       * the shared specs cover what both consoles owe, the `console-*` ones listed
-       * below cover this console's own pages, and the frontend's remaining specs assert
-       * an IA this console deliberately replaced (see `support/ia.ts`). Pointing
-       * them here would test the old information architecture, not this one.
-       *
-       * Shared specs on the net today: login (3) + unknown routes (1).
-       */
       name: "console",
-      testMatch: [
-        ...SHARED_SPECS,
-        /console-shell\.spec\.ts$/,
-        /console-accessibility\.spec\.ts$/,
-        /console-charts\.spec\.ts$/,
-        /console-devices\.spec\.ts$/,
-        /console-overview\.spec\.ts$/,
-        /console-alerts\.spec\.ts$/,
-        /console-alert-history\.spec\.ts$/,
-        /console-playback\.spec\.ts$/,
-        /console-admin\.spec\.ts$/,
-        /console-codebook\.spec\.ts$/,
-        /console-notify\.spec\.ts$/,
-        /console-rules\.spec\.ts$/,
-        /console-report-schedules\.spec\.ts$/,
-        /console-reports\.spec\.ts$/,
-        // On-demand axe `incomplete` review surface. Every test in it skips unless
-        // AXE_REVIEW is set (npm run axe:incomplete), so it is inert in CI but can be
-        // driven against this project's servers when a human reviews the bucket.
-        /console-axe-incomplete-review\.spec\.ts$/,
-      ],
+      testMatch: SPECS,
       use: {
         ...devices["Desktop Chrome"],
         baseURL: CONSOLE_URL,
@@ -199,15 +129,6 @@ export default defineConfig({
       // The dev server, not `vite preview`: only dev proxies /api, /ws, /health
       // and /scene-maps to the backend. The trailing --port wins over the one in
       // the workspace `dev` script.
-      command: `npm run dev -w navfleet-frontend -- --port ${FRONTEND_PORT}`,
-      cwd: REPO_ROOT,
-      url: FRONTEND_URL,
-      env: frontendEnv,
-      reuseExistingServer: false,
-      timeout: 120_000,
-    },
-    {
-      // Both consoles proxy to the same backend, so one seeded fleet serves both.
       command: `npm run dev -w navfleet-console -- --port ${CONSOLE_PORT}`,
       cwd: REPO_ROOT,
       url: CONSOLE_URL,
@@ -219,7 +140,6 @@ export default defineConfig({
   metadata: {
     ports: {
       backend: BACKEND_PORT,
-      frontend: FRONTEND_PORT,
       console: CONSOLE_PORT,
     },
   },

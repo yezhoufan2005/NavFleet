@@ -34,9 +34,9 @@ concurrency:
 # what is actually supported. Artifacts come off the **floor** of the matrix, which is why
 # the `if:` conditions below name 22 rather than the lowest number that used to be here.
 jobs:
-  # 部署接线：CI 此前完全不看 `deploy/`，而切换到 v3 控制台引入了几条**跨文件**约束 —— nginx 的上游
-  # 必须是 compose 里存在的服务、回滚 overlay 必须复用同一个服务名（否则回滚会同时拉起两套）、
-  # publish-images 的 dockerfile 必须存在。每个文件单看都合法，只有放在一起才知道对不对。
+  # 部署接线：`deploy/` 里有几条**跨文件**约束——nginx 的上游必须是 compose 里存在的服务、
+  # 叠加文件只覆盖已有服务、publish-images 的 dockerfile 必须存在。每个文件单看都合法，
+  # 只有放在一起才知道对不对。
   #
   # 纯静态、不需要 Docker，所以是最快的那个 job（约 10 秒）。需要真起栈的那一层在
   # scripts/verify-stack.sh，不进 CI —— 它要 5 个容器。
@@ -98,52 +98,8 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-  # The v1.0.0 frontend is **frozen**: it is no longer deployed (the `web` service
-  # builds the console), no further work goes into it, and it is kept in the repo
-  # for one reason — if the v3 console disappoints, it can be put back without
-  # being rewritten (deploy/docker-compose.legacy-frontend.yml).
-  #
-  # So this job's question is narrow: *does the frozen code still work against the
-  # packages that keep moving?* `@navfleet/shared` and `@navfleet/fleet-core` are
-  # shared, so a change in either can break it without a single file under
-  # `frontend/` changing.
-  #
-  # The one gate deliberately dropped is the **coverage threshold** — `test`, not
-  # `test:coverage`. It is the only gate here that can go red without anyone
-  # touching anything relevant: a fleet-core refactor changes which branches the
-  # frontend's tests reach, the ratchet trips, and the only fix is editing tests in
-  # a workspace whose whole value is being left alone. It is also one of the four
-  # thresholds blocking the vitest 5 upgrade, so dropping it leaves three.
-  #
-  # lint / format:check / typecheck stay: on unchanged code they are deterministic,
-  # they cost seconds, and keeping them means the root `npm run lint` (which uses
-  # `--workspaces`) and this job cannot disagree. If a future eslint or prettier
-  # major flags the frozen sources, the answer is to ignore this workspace at that
-  # point, with the actual errors in hand — not to pre-emptively stop looking.
-  frontend:
-    name: Frontend v1.0.0, frozen (node ${{ matrix.node }})
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        node: [22, 24]
-    steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/setup-workspace
-        with:
-          node-version: ${{ matrix.node }}
-      # Static checks on the matrix floor only (see the backend job); test + build on both legs.
-      - if: matrix.node == 22
-        run: npm run lint -w navfleet-frontend
-      - if: matrix.node == 22
-        run: npm run format:check -w navfleet-frontend
-      - if: matrix.node == 22
-        run: npm run typecheck -w navfleet-frontend
-      - run: npm run test -w navfleet-frontend
-      - run: npm run build -w navfleet-frontend
-
   console:
-    name: Console v3, deployed (node ${{ matrix.node }})
+    name: Console (node ${{ matrix.node }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -157,11 +113,7 @@ jobs:
       # Static checks (lint / format:check / typecheck / check:map-contrast) are Node-version
       # independent, so they run once on the matrix floor; tests and build stay on both legs.
       #
-      # `@navfleet/fleet-core` is the shared logic layer, and its gates run here —
-      # with the console — rather than with the frozen frontend: this is the
-      # workspace that keeps developing against it, so this is where breaking it
-      # should show up. (Same reason `@navfleet/shared`'s gates run in the backend
-      # job: finding out in the same run is cheaper than a second one.)
+      # `@navfleet/fleet-core` is used only by the console, so its gates run here.
       - if: matrix.node == 22
         run: npm run lint -w @navfleet/fleet-core
       - if: matrix.node == 22
@@ -169,10 +121,6 @@ jobs:
       - if: matrix.node == 22
         run: npm run typecheck -w @navfleet/fleet-core
       - run: npm run test:coverage -w @navfleet/fleet-core
-      # A separate job from `frontend` rather than extra steps in it. The original
-      # reason was that the two consoles were independent deliverables until the
-      # switch; after the switch the reason inverts but still holds — this is
-      # now the deployed half, and it should not go red because the frozen one did.
       - if: matrix.node == 22
         run: npm run lint -w navfleet-console
       - if: matrix.node == 22
@@ -245,14 +193,10 @@ jobs:
         run: npm run typecheck:e2e
       - if: matrix.first
         run: npm run format:check:e2e
-      # Playwright starts the backend and both vite dev servers itself; the run
-      # needs neither MongoDB nor an MQTT broker (see e2e/support/harness.ts).
-      # Two browser projects share one seeded fleet: `console` is the deployed v3
-      # one, `frontend` is the frozen v1.0.0 one kept as the rollback. The latter's
-      # specs run here rather than in its own job because they are the only proof
-      # the frozen code still *runs* — and unlike lint or coverage, they never ask
-      # it to change. Called directly (not `npm run e2e`) so the shard arguments reach
-      # `playwright test`; the browser is already installed above.
+      # Playwright starts the backend and the console's vite dev server itself; the run
+      # needs neither MongoDB nor an MQTT broker (see e2e/support/harness.ts). Called
+      # directly (not `npm run e2e`) so the shard arguments reach `playwright test`;
+      # the browser is already installed above.
       - run: npx playwright test -c e2e ${{ matrix.args }}
       - if: failure()
         uses: actions/upload-artifact@v7

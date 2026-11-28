@@ -1,7 +1,5 @@
-# Console image (the v3 frontend) — built from the monorepo root context, like the
-# other two. **This is what compose deploys** by default: the `web` service builds
-# this file, and deploy/docker-compose.legacy-frontend.yml swaps in
-# frontend/Dockerfile for a rollback.
+# Console image — built from the monorepo root context, like the backend image. The
+# compose `web` service builds this file.
 FROM node:24-alpine AS build
 WORKDIR /app
 
@@ -21,7 +19,6 @@ COPY package.json package-lock.json ./
 COPY packages/shared/package.json ./packages/shared/
 COPY packages/fleet-core/package.json ./packages/fleet-core/
 COPY backend/package.json ./backend/
-COPY frontend/package.json ./frontend/
 COPY frontend-next/package.json ./frontend-next/
 RUN npm ci --ignore-scripts
 
@@ -31,7 +28,6 @@ COPY frontend-next ./frontend-next
 RUN npm run build -w navfleet-console
 
 FROM nginxinc/nginx-unprivileged:1.31-alpine
-# Unlike the v1.0.0 frontend image, this one needs its own conf: web history means
-# unknown paths must fall back to index.html. See frontend-next/nginx.conf.
+# Web-history routing means unknown paths must fall back to index.html. See frontend-next/nginx.conf.
 COPY --from=build /app/frontend-next/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/frontend-next/dist /usr/share/nginx/html

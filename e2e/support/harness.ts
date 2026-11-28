@@ -9,34 +9,26 @@
  *
  * The vite dev server — not `vite preview` — serves the UI, because only the dev
  * server proxies `/api`, `/ws`, `/health` and `/scene-maps` to the backend
- * (frontend/vite.config.js).
+ * (frontend-next/vite.config.ts).
  */
 
 import { randomBytes } from "node:crypto";
 import path from "node:path";
 
-/** Repo root, resolved from `e2e/support/`. Both web servers run from here. */
+/** Repo root, resolved from `e2e/support/`. The web servers run from here. */
 export const REPO_ROOT = path.resolve(__dirname, "..", "..");
 
 /**
- * Dedicated ports, deliberately not the 3000/5173 a developer's `npm run dev`
- * occupies. The suite mints throw-away credentials per run (below), so a server
+ * Dedicated ports, deliberately not the 3000/7070 a developer's dev servers
+ * occupy. The suite mints throw-away credentials per run (below), so a server
  * it did not start cannot authenticate its requests — reusing a dev backend
  * produced a baffling 401 during seeding. Separate ports let the suite run
  * alongside a dev session instead, and make a leftover listener a clear port
  * conflict rather than a silent credential mismatch.
  */
 export const BACKEND_PORT = Number(process.env.E2E_BACKEND_PORT ?? 3199);
-export const FRONTEND_PORT = Number(process.env.E2E_FRONTEND_PORT ?? 5299);
-/**
- * The v3 console runs alongside the v1.0.0 frontend during the switch-over,
- * so the suite drives both in one run: two projects over two dev servers against
- * one backend. That is what makes "does the new frontend still do what the old one
- * did" a question the same specs can answer.
- */
 export const CONSOLE_PORT = Number(process.env.E2E_CONSOLE_PORT ?? 5298);
 export const BACKEND_URL = `http://127.0.0.1:${BACKEND_PORT}`;
-export const FRONTEND_URL = `http://127.0.0.1:${FRONTEND_PORT}`;
 export const CONSOLE_URL = `http://127.0.0.1:${CONSOLE_PORT}`;
 
 /**
@@ -104,13 +96,13 @@ export const backendEnv: Record<string, string> = {
 };
 
 /**
- * Frontend environment. A developer's `frontend/.env` may carry a real AMap key,
+ * Frontend environment. A developer's `frontend-next/.env` may carry a real AMap key,
  * which makes the GPS panel pull the AMap SDK over the network — behaviour that
  * differs from CI (no `.env` there) and adds console noise. Blanking both keys
  * pins the panel to its "no key configured" placeholder everywhere.
  *
  * `BACKEND_ORIGIN` points the dev-server proxy at this run's backend rather than
- * the 3000 default (see vite.config.js).
+ * the 3000 default (see `frontend-next/vite.config.ts`).
  */
 export const frontendEnv: Record<string, string> = {
   VITE_AMAP_KEY: "",

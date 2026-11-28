@@ -4,12 +4,10 @@ import vue from "@vitejs/plugin-vue";
 import tailwindcss from "@tailwindcss/vite";
 
 /**
- * Dev server for the v3 console.
+ * Dev server for the console.
  *
- * Port 7070 (set in package.json's `dev` script), deliberately apart from the 5173 the
- * v1.0.0 frontend uses and the 5299/5298 the e2e harness drives: nothing collides when
- * several of them run side by side. The proxy targets are the same backend, so
- * `scripts/dev.sh` can keep pointing one backend at both consoles.
+ * Port 7070 (set in package.json's `dev` script), apart from the 5298 the e2e harness
+ * drives, so a dev session and an e2e run can share one machine.
  *
  * `base` is left at "/" and the router uses web history (an information-architecture
  * decision), so the image needs an SPA fallback — see frontend-next/nginx.conf.

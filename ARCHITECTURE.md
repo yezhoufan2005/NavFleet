@@ -18,7 +18,7 @@ NavFleet（智能车队监控平台）是一个面向 AGV、巡检车、无人�
 
 ### 前端
 
-两套控制台并存，见第 6 节。默认部署的是 v3（`frontend-next/`）：
+控制台在 `frontend-next/`：
 
 - Vue 3（`<script setup lang="ts">`，全量 TypeScript）
 - Vite
@@ -28,9 +28,6 @@ NavFleet（智能车队监控平台）是一个面向 AGV、巡检车、无人�
 - 高德地图 JS API，需要配置浏览器 Key
 - 自定义点云、场景地图和路网渲染逻辑
 - Vitest 单元测试
-
-保留作回滚的 v1.0.0（`frontend/`）差别在：vue-router **hash 路由**、原生 CSS、渐进式
-TypeScript 迁移、无 ECharts。
 
 ### 后端
 
@@ -121,23 +118,7 @@ NavFleet/
 │  ├─ test/                  # Vitest 单测
 │  ├─ package.json
 │  └─ Dockerfile
-├─ frontend/                 # v1.0.0 控制台，保留作回滚
-│  ├─ src/
-│  │  ├─ components/         # GpsMap / RosSceneMap / LoginForm / SkeletonBlock 等
-│  │  ├─ composables/        # useAuth / useTheme / useNotifications / useAlertAck
-│  │  │                      # useSvgViewport / useSceneOverlay / useHistoryPlayback
-│  │  ├─ lib/                # fleetNormalize（纯归一化）
-│  │  ├─ services/           # fleetApi（REST）
-│  │  ├─ stores/             # fleet（Pinia）
-│  │  ├─ router/             # vue-router
-│  │  ├─ views/              # Dashboard / History / Alerts / Settings / NotFound
-│  │  ├─ utils/
-│  │  ├─ App.vue
-│  │  └─ main.ts
-│  ├─ test/                  # Vitest 单测
-│  ├─ package.json
-│  └─ Dockerfile
-├─ frontend-next/            # v3 控制台（navfleet-console）—— 默认部署的这一套
+├─ frontend-next/            # 控制台（navfleet-console）
 │  ├─ src/
 │  │  ├─ views/              # Overview / Devices / DeviceDetail / Alerts / AlertHistory
 │  │  │                      # Reports / Wall / Profile / NotFound + admin/（Admin /
@@ -158,7 +139,7 @@ NavFleet/
 │  └─ Dockerfile
 ├─ packages/
 │  ├─ shared/                # @navfleet/shared —— 领域类型单一来源，前后端共同引用
-│  └─ fleet-core/            # @navfleet/fleet-core —— 两套前端共用的归一化与派生逻辑
+│  └─ fleet-core/            # @navfleet/fleet-core —— 控制台的归一化与派生逻辑
 ├─ e2e/                      # Playwright 端到端 + axe-core 无障碍审计
 ├─ config-runtime/
 │  ├─ fleet.json
@@ -172,7 +153,7 @@ NavFleet/
    ├─ docker-compose.tls.yml # TLS 叠加
    ├─ docker-compose.monitoring.yml       # Prometheus + Alertmanager + Grafana 叠加
    ├─ docker-compose.backup.yml           # 定时备份叠加
-   ├─ docker-compose.legacy-frontend.yml  # 回滚叠加：web 换回 v1.0.0 控制台
+   ├─ docker-compose.rollback.yml         # 回滚叠加：web 改用已发布的控制台镜像
    ├─ .env.example
    ├─ nginx/                 # default.conf / locations.conf / tls.conf
    ├─ mosquitto/             # mosquitto.conf + 生成账号与 ACL 的 entrypoint
@@ -313,26 +294,9 @@ PR #28 按职责拆开：
 
 ## 6. 前端模块
 
-仓库里有两套控制台，共用同一个后端与 `@navfleet/fleet-core`：
-
-| 目录             | 版本                     | 路由模式    | 状态                                 |
-| ---------------- | ------------------------ | ----------- | ------------------------------------ |
-| `frontend-next/` | v3（`navfleet-console`） | web history | **默认部署的这一套**（1.1.0 起）     |
-| `frontend/`      | v1.0.0                   | hash        | 保留作一条命令的回滚，不再是交付产物 |
-
-路由模式的差异有部署含义，不只是 URL 好看：web history 要求任何未知路径都回 `index.html`，
-所以 v3 镜像自带一份 nginx conf（`frontend-next/nginx.conf`）做兜底，而 v1.0.0 用 hash
-路由、基础镜像的默认站点就够。**副作用**：边缘上任何没被显式代理的路径（例如 `/metrics`）
-现在返回 200 + HTML 而不是 404，见 `deploy/docs/deployment.md` 第 9 节。
-
-> **这一节此前描述的是 v1.0.0 那一套**，并附了一句「等旧前端正式下线时再合并进来 —— 提前重写
-> 会让这一章描述一个还没退役的东西」。那个理由在切换之前是成立的；**切换之后它反过来了**：
-> 旧前端已冻结、1.1.0 部署的是 v3，于是这一章变成了在描述没人部署的那个前端。它点名的
-> `src/services/fleetApi.ts`、`src/lib/fleetNormalize.ts`、`src/components/GpsMap.vue`、
-> `src/components/RosSceneMap.vue`、`src/data-defaults.ts` 在 `frontend-next/` 里一个都不存在
-> —— 其中前两个连**冻结的那一套里也早已不在**（已抽进 `packages/fleet-core`），
-> `data-defaults.ts` 两边都没有。
-> 现在按 v3 重写；冻结的那一套只留本节末尾一段差异说明。
+控制台用 web history 路由，所以镜像自带一份 nginx conf（`frontend-next/nginx.conf`），把任何未知路径
+回给 `index.html`。**副作用**：边缘上任何没被显式代理的路径（例如 `/metrics`）返回 200 + HTML
+而不是 404，见 `deploy/docs/deployment.md` 第 9 节。
 
 入口 `src/main.ts` 装载 Pinia 与 router，`App.vue` 是鉴权门（未登录渲染登录表单，已登录渲染
 `AppShell`）。
@@ -365,9 +329,8 @@ PR #28 按职责拆开：
 | `reportsView.ts`         | 报表页的 KPI 汇总 / 时序序列 / CSV 的纯逻辑                    |
 | `wallView.ts`            | 大屏值班页的纯派生逻辑                                         |
 
-**跨前端共用的两块不在这里**：REST 访问层与纯归一化逻辑住在 `packages/fleet-core`
-（`fleetApi.ts` / `fleetNormalize.ts` / `deviceTone.ts` / `reportCodes.ts` …），两套控制台共同
-引用 —— 这是建新控制台之前先抽包的原因：从结构上让「修一处漏一处」不可能发生。
+REST 访问层与纯归一化逻辑在 `packages/fleet-core`（`fleetApi.ts` / `fleetNormalize.ts` /
+`deviceTone.ts` …）。
 
 ### `src/router/` 与 `src/views/`
 
@@ -401,8 +364,7 @@ README「页面地图」）。另有开发专用的 `/__charts-perf`（仅 dev /
 | `device/` | 设备详情的四个 tab 与设备行卡片                                                                                                      |
 | `charts/` | ECharts 封装与 `timeSeriesOption`，**懒加载**：只有曲线/回放两个 tab 会取                                                            |
 
-`SceneMap.vue` 是 v1.0.0 `RosSceneMap.vue` 的继任者，改名是因为它现在同时承担三类场景底图，
-不只是 ROS 栅格。缩放 / 拖拽 / 视角持久化抽在 `useSvgViewport` 与
+`SceneMap.vue` 承担三类场景底图（栅格 / 矢量图片、路网、点云），不只是 ROS 栅格。缩放 / 拖拽 / 视角持久化抽在 `useSvgViewport` 与
 `useSceneViewportPersistence`。
 
 ### `src/composables/`
@@ -412,19 +374,6 @@ README「页面地图」）。另有开发专用的 `/__charts-perf`（仅 dev /
 `useHistoryPlayback`（时间轴回放）、`useAlertSound`（告警声，含浏览器自动播放策略的处理）、
 `useAlertAck`（告警确认，**服务端落库**——薄封装 `POST /api/alerts/(un)ack`，
 localStorage 仅作一次性迁移）。
-
-### 冻结的 v1.0.0（`frontend/`）差在哪
-
-hash 路由、原生 CSS（无 Tailwind / Reka UI）、渐进式 TypeScript、无 ECharts、五个页面
-（Dashboard / History / Alerts / Settings / NotFound）、地图组件叫 `GpsMap.vue` 与
-`RosSceneMap.vue`、高德加载与点云解析在 `src/utils/` 而不是 `src/lib/`。
-
-**它的 REST 层与归一化逻辑也已经不在自己家里了** —— 两者都已抽进 `packages/fleet-core`，所以
-`frontend/src/services/` 与 `frontend/src/lib/fleetNormalize.ts` 都不存在，冻结的这一套同样从共享
-包引用。这正是抽包的目的：两个前端不可能对同一份派生逻辑给出不同答案。
-
-冻结意味着**代码全留、不再改动**，回滚只需一行 `dockerfile:`（见
-`deploy/docker-compose.legacy-frontend.yml`）。
 
 ## 7. 数据链路
 
@@ -771,9 +720,7 @@ Compose 服务与镜像：
 
 边缘 nginx 对 JSON、JS、CSS、SVG、文本响应开 gzip（`locations.conf`，HTTP 与 TLS 入口共用）。
 
-`web` 的服务名取的是**角色**而不是实现，换用哪一套控制台只是一行 `dockerfile:` —— 回滚见
-`deploy/docker-compose.legacy-frontend.yml`。四个叠加文件（TLS / 监控 / 备份 / 回滚）都不改基础
-编排。
+回滚控制台用 `deploy/docker-compose.rollback.yml`，它只把 `web` 换成已发布的镜像。叠加文件都不改基础编排。
 
 `mongo` 钉 7.0 的一句话版本：**本项目一行代码都不需要 8.0**（时序集合、TTL、`collMod`、唯一
 索引都是 7.0 就有的），而 8.0+ 在 Linux 内核 6.19–7.0.13 上拒绝启动（SERVER-121912）。
@@ -788,7 +735,7 @@ Compose 服务与镜像：
 - Backend → Mosquitto：`mqtt://mosquitto:1883`（带 `MQTT_SUBSCRIBER_*` 凭据）
 - Backend → Mongo：`mongodb://<user>:<pass>@mongo:27017/fleet_monitor?authSource=admin`
 - Nginx → Backend：`http://backend:3000`
-- Nginx → Web：`http://web:8080` —— 两个前端镜像都用 `nginx-unprivileged`，以 uid 101 运行、
+- Nginx → Web：`http://web:8080` —— 控制台镜像用 `nginx-unprivileged`，以 uid 101 运行、
   容器内监听 **8080**（不是 80，非 root 绑不上特权端口）
 
 网络分三段（`edge` / `data` / `bus`），`backend` 是唯一同时在三段上的服务；`data` 是

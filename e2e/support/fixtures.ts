@@ -10,7 +10,6 @@
 import { expect, test as base } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { ADMIN } from "./harness";
-import { profileFor, type IaProfile } from "./ia";
 
 /** A non-2xx response the run is allowed to produce. */
 interface AllowedFailure {
@@ -19,12 +18,11 @@ interface AllowedFailure {
 }
 
 /**
- * The shell asks who is signed in before it can render the login form, so a 401 is part of
- * every cold start: on `/api/auth/refresh` for the console (it probes by renewing), on
- * `/api/auth/me` for the frozen v1.0.0 frontend.
+ * The shell probes the session by renewing it before it can render the login form, so a 401
+ * on `/api/auth/refresh` is part of every cold start.
  */
 const DEFAULT_ALLOWED_FAILURES: AllowedFailure[] = [
-  { status: 401, url: /\/api\/auth\/(me|refresh)$/ },
+  { status: 401, url: /\/api\/auth\/refresh$/ },
   // The demo config ships one scene whose floor plan is not uploaded yet (南区二号月台 — the 取不到
   // resource the scene page and map exist to report), so any page that loads that scene 404s on it
   // by design.
@@ -40,21 +38,7 @@ export interface BrowserIssues {
 
 export const test = base.extend<{
   browserIssues: BrowserIssues;
-  ia: IaProfile;
 }>({
-  /**
-   * Which frontend this test is running against, and the handful of things the IA
-   * rebuild changed about it. Derived from the project name so a spec never has to
-   * know — see `support/ia.ts` for why the deltas live in one table.
-   */
-  // Playwright parses the first parameter to work out which fixtures this one
-  // depends on, and rejects anything that is not a destructuring pattern — so the
-  // empty pattern is required here rather than a placeholder name. It also says
-  // exactly the right thing: this fixture depends on nothing.
-  // eslint-disable-next-line no-empty-pattern
-  ia: async ({}, use, testInfo) => {
-    await use(profileFor(testInfo.project.name));
-  },
   browserIssues: [
     async ({ page }, use) => {
       const issues: string[] = [];
@@ -121,10 +105,9 @@ export async function signIn(page: Page): Promise<void> {
   await page.getByLabel("用户名").fill(ADMIN.username);
   await page.getByLabel("密码").fill(ADMIN.password);
   await page.getByRole("button", { name: "登录" }).click();
-  // Named rather than a bare role query. The v3 console has two navigation
+  // Named rather than a bare role query. The console has two navigation
   // landmarks — the primary nav and the breadcrumb trail — and a bare
   // `getByRole("navigation")` would be a strict-mode violation there rather than a
-  // failed assertion, which is a confusing way to find out. The v1.0.0 shell names
-  // its nav the same way, so this is compatible with both.
+  // failed assertion, which is a confusing way to find out.
   await expect(page.getByRole("navigation", { name: "主导航" })).toBeVisible();
 }

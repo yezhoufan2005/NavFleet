@@ -39,10 +39,7 @@ export default tseslint.config(
       ],
       "@typescript-eslint/no-explicit-any": "error",
       "vue/multi-word-component-names": "off",
-      // The v1.0.0 frontend has this at `allowNoLang: true` because all 12 of its
-      // SFCs predate the TypeScript migration. This workspace starts clean, so
-      // there is no reason to leave the door open: every SFC declares lang="ts"
-      // or lint fails.
+      // Every SFC declares lang="ts" or lint fails.
       "vue/block-lang": ["error", { script: { lang: "ts" } }],
       /**
        * Off, and this is an argument rather than a dodge.

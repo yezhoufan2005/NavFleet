@@ -14,7 +14,7 @@ const MARKER =
 
 const result = spawnSync(
   "git",
-  ["grep", "-nE", MARKER, "--", ".", ":!frontend/**", ":!package-lock.json"],
+  ["grep", "-nE", MARKER, "--", ".", ":!package-lock.json"],
   { encoding: "utf8" },
 );
 if (result.status === 0) {

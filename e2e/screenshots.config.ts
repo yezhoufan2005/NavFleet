@@ -15,8 +15,7 @@ import {
  * so it is never part of the graded e2e suite or CI. Run via `npm run
  * screenshots`.
  *
- * It boots only the backend + the v3 console (the frozen frontend is not needed
- * here), against the same in-memory backend the e2e harness uses: no MongoDB,
+ * It boots only the backend + the console, against the same in-memory backend the e2e harness uses: no MongoDB,
  * no MQTT broker. The single spec under `./screenshots` seeds the demo fleet
  * itself and writes PNGs into `docs/screenshots/`.
  */
