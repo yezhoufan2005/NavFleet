@@ -42,14 +42,17 @@ const IS_AUTO_RECOVERED = {
 };
 const countIf = (condition: Document): Document => ({ $sum: { $cond: [condition, 1, 0] } });
 
-/** 严重度的轻重次序，用来取一类消息里最重的一档。 */
+/**
+ * The severity's position in `SEVERITIES` (0 = worst), so `$min` picks a message type's worst tier.
+ * Anything unrecognized ranks as the lightest.
+ */
 const SEVERITY_RANK = {
   $switch: {
-    branches: [
-      { case: { $eq: ["$severity", "critical"] }, then: 2 },
-      { case: { $eq: ["$severity", "warning"] }, then: 1 },
-    ],
-    default: 0,
+    branches: SEVERITIES.map((severity, rank) => ({
+      case: { $eq: ["$severity", severity] },
+      then: rank,
+    })),
+    default: SEVERITIES.length - 1,
   },
 };
 
@@ -146,7 +149,7 @@ export const buildAlertStatsPipeline = (params: AlertStatsPipelineParams): Docum
           $group: {
             _id: { title: "$title", code: { $ifNull: ["$code", null] } },
             count: { $sum: 1 },
-            rank: { $max: SEVERITY_RANK },
+            rank: { $min: SEVERITY_RANK },
             // 报码消息的 detail 是报码字典里的含义（同码同义），比通用标题「提示报码」更能说明是哪类。
             detail: { $first: "$detail" },
           },
@@ -254,12 +257,11 @@ export const mapAlertStatsFacet = (facet: AlertStatsFacet): AlertStatsReport => 
     autoRecovered: bucket.autoRecovered ?? 0,
   }));
 
-  const RANKED: Severity[] = ["notice", "warning", "critical"];
   const topTypes: ReportMessageType[] = (facet.topTypes ?? []).map((bucket) => ({
     title: String(bucket._id?.title ?? "") || "（无标题）",
     code: typeof bucket._id?.code === "number" ? bucket._id.code : null,
     detail: typeof bucket._id?.code === "number" ? String(bucket.detail ?? "") : "",
-    severity: RANKED[bucket.rank ?? 0] ?? "notice",
+    severity: SEVERITIES[bucket.rank ?? SEVERITIES.length - 1] ?? "notice",
     count: bucket.count,
   }));
 

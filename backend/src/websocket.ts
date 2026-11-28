@@ -1,6 +1,7 @@
 import http from "node:http";
 import type { Duplex } from "node:stream";
 import { WebSocketServer, type RawData } from "ws";
+import { isRecord } from "@navfleet/shared";
 import type { DashboardStore } from "./store";
 import type { AppConfig } from "./config";
 import { ACCESS_COOKIE, type SessionCheck, type UserLookup } from "./auth/middleware";
@@ -28,9 +29,6 @@ export const rawToText = (raw: RawData): string => {
   }
   return Buffer.from(raw).toString("utf8");
 };
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null;
 
 const log = moduleLogger("websocket");
 

@@ -199,6 +199,41 @@ export const emptyAvailabilityReport = (
   available,
 });
 
+/** Fleet-wide availability over a report: what the KPI band and the report email both show. */
+export interface AvailabilitySummary {
+  /** Σ online seconds / Σ covered seconds across every device and bucket; null without data. */
+  onlineRatio: number | null;
+  /** Sample-weighted mean state of charge, skipping buckets without one; null without samples. */
+  socMean: number | null;
+  deviceCount: number;
+}
+
+/**
+ * The online rate is time-weighted (a device sends nothing while offline, so counting frames would
+ * miss exactly the time that matters); the charge mean is weighted by `totalSamples`.
+ */
+export const summarizeAvailability = (report: AvailabilityReport): AvailabilitySummary => {
+  let online = 0;
+  let total = 0;
+  let socWeighted = 0;
+  let socWeight = 0;
+  for (const device of report.devices) {
+    for (const bucket of device.buckets) {
+      online += bucket.onlineSeconds;
+      total += bucket.spanSeconds;
+      if (bucket.socMean !== null && bucket.totalSamples > 0) {
+        socWeighted += bucket.socMean * bucket.totalSamples;
+        socWeight += bucket.totalSamples;
+      }
+    }
+  }
+  return {
+    onlineRatio: total > 0 ? online / total : null,
+    socMean: socWeight > 0 ? socWeighted / socWeight : null,
+    deviceCount: report.devices.length,
+  };
+};
+
 // ── 定时报表───────────────────────────────────────────────────────────────
 //
 // 把报表按周期（每天/每周某时）生成并邮件推送给收件方。配置在盘上 reports.json（configRegistry），

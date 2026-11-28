@@ -16,6 +16,7 @@
  * - **escalation**: a critical alert unacked/uncleared for `afterSeconds` is re-sent to another channel.
  *   Timers are in-memory (single-instance); a restart forgets pending escalations (documented).
  */
+import { worstSeverity } from "@navfleet/shared";
 import { moduleLogger } from "../logger";
 import type { Persistence } from "../persistence";
 import type {
@@ -36,7 +37,6 @@ import type { AttemptOutcome } from "./retry";
 const logger = moduleLogger("notify");
 
 /** Ranks severities so a digest's synthetic severity is the most serious one it carries. */
-const SEVERITY_RANK: Record<Severity, number> = { critical: 3, warning: 2, notice: 1 };
 
 /** Default digested severities when a channel sets `digestSeconds` but not `digestSeverities`. */
 const DIGESTABLE_BY_DEFAULT: Severity[] = ["warning", "notice"];
@@ -372,11 +372,7 @@ export class NotifyService {
 
   /** Coalesce buffered alerts into one synthetic context, sent through the channel's normal formatter. */
   private buildDigestContext(contexts: NotifyAlertContext[]): NotifyAlertContext {
-    const severity = contexts.reduce<Severity>(
-      (worst, current) =>
-        SEVERITY_RANK[current.severity] > SEVERITY_RANK[worst] ? current.severity : worst,
-      "notice",
-    );
+    const severity = worstSeverity(contexts.map((entry) => entry.severity));
     const devices = new Set(contexts.map((entry) => entry.deviceId));
     const detail = contexts.map((entry) => `${entry.title}（${entry.deviceName}）`).join("；");
     return {

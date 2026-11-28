@@ -1,3 +1,5 @@
+import { isRecord } from "./normalizeHelpers";
+
 /**
  * 设备当前任务的只读内容（车端上报，平台只展示、不下发）。
  *
@@ -22,9 +24,6 @@ export interface DeviceTask {
   startedAt: string | null;
 }
 
-type UnknownRecord = Record<string, unknown>;
-const isRecord = (value: unknown): value is UnknownRecord =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
 const text = (value: unknown): string =>
   typeof value === "string" ? value.trim() : typeof value === "number" ? String(value) : "";
 const textOrNull = (value: unknown): string | null => text(value) || null;
@@ -41,7 +40,7 @@ const positiveInt = (value: unknown): number | null => {
  * - `toIso` 把车端时间转成平台时间（后端用帧的校正时钟；前端读快照时原样转 ISO）。
  */
 export const parseDeviceTask = (
-  raw: UnknownRecord,
+  raw: Record<string, unknown>,
   fallback: DeviceTask | null | undefined,
   toIso: (value: unknown) => string | null,
 ): DeviceTask | null => {

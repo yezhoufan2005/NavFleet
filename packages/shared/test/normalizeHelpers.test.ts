@@ -92,7 +92,10 @@ describe("normalizeSeverity", () => {
     ["fatal", "critical"],
     ["ERROR", "critical"],
     ["warn", "warning"],
-    ["low", "warning"],
+    ["Warning", "warning"],
+    ["SEVERITY_ERROR", "critical"],
+    ["low", "notice"],
+    ["slowdown", "notice"],
     ["info", "notice"],
     [undefined, "notice"],
   ])("folds %j onto %s", (input, expected) => {

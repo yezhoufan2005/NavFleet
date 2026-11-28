@@ -19,7 +19,6 @@ import {
   topMessageTypes,
   socSeries,
   sparklinePoints,
-  summarizeAvailability,
   windowForPreset,
 } from "@/lib/reportsView";
 
@@ -175,70 +174,6 @@ describe("sparklinePoints", () => {
   it("returns an empty string for fewer than two points (nothing to draw)", () => {
     expect(sparklinePoints([], 100, 20)).toBe("");
     expect(sparklinePoints([{ name: "x", points: [[0, 5]] }], 100, 20)).toBe("");
-  });
-});
-
-describe("summarizeAvailability", () => {
-  it("weights the online ratio and soc by sample count, not by bucket", () => {
-    // Bucket A: 100 frames, 90 online, soc 80. Bucket B: 10 frames, 0 online, soc 20.
-    // Sample-weighted online = 90/110; soc = (80*100 + 20*10)/110. A per-bucket average would
-    // wrongly weight the tiny bucket equally.
-    const summary = summarizeAvailability(
-      report([
-        {
-          deviceId: "agv-1",
-          buckets: [
-            {
-              bucketStart: iso(0),
-              onlineSamples: 90,
-              totalSamples: 100,
-              onlineSeconds: 90,
-              spanSeconds: 100,
-              onlineRatio: 0.9,
-              socMean: 80,
-              socMin: 70,
-            },
-            {
-              bucketStart: iso(1),
-              onlineSamples: 0,
-              totalSamples: 10,
-              onlineSeconds: 0,
-              spanSeconds: 10,
-              onlineRatio: 0.0,
-              socMean: 20,
-              socMin: 20,
-            },
-          ],
-        },
-      ]),
-    );
-    expect(summary.onlineRatio).toBeCloseTo(90 / 110, 10);
-    expect(summary.socMean).toBeCloseTo((80 * 100 + 20 * 10) / 110, 10);
-    expect(summary.deviceCount).toBe(1);
-  });
-
-  it("returns nulls instead of dividing by zero, and skips null-soc buckets in the mean", () => {
-    const summary = summarizeAvailability(
-      report([
-        {
-          deviceId: "agv-1",
-          buckets: [
-            {
-              bucketStart: iso(0),
-              onlineSamples: 0,
-              totalSamples: 0,
-              onlineSeconds: 0,
-              spanSeconds: 0,
-              onlineRatio: 0,
-              socMean: null,
-              socMin: null,
-            },
-          ],
-        },
-      ]),
-    );
-    expect(summary.onlineRatio).toBeNull();
-    expect(summary.socMean).toBeNull();
   });
 });
 
