@@ -15,16 +15,16 @@ import { join, relative, resolve } from "node:path";
  * use ，or ；instead, which is what the sweep converted them to. So the rule is exactly
  * "the character does not appear", which is why this can be checked mechanically.
  *
- * `packages/fleet-core` is scanned too, and that is the point of scanning by tree rather
- * than by workspace: the largest single body of copy in the product is the 报码 dictionary,
- * and it lives there rather than in `src` because both front ends read it.
+ * `packages/shared` is scanned too, and that is the point of scanning by tree rather than by
+ * workspace: the largest single body of copy in the product is the 报码 dictionary, and it lives
+ * there because the backend's outbound messages read it as well.
  *
  * Comments are stripped first, for the same reason `dead-exports.test.ts` strips them:
  * prose about the code is not copy. A comment quoting a Chinese sentence — and several
  * quote acceptance reports verbatim — is documentation, and holding it to a UI convention
  * would be a rule about the wrong thing.
  */
-const TREES = [resolve(__dirname, "../src"), resolve(__dirname, "../../packages/fleet-core/src")];
+const TREES = [resolve(__dirname, "../src"), resolve(__dirname, "../../packages/shared/src")];
 
 const sourceFiles = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {

@@ -3,7 +3,7 @@ import { createPinia, setActivePinia } from "pinia";
 import { createMemoryHistory, createRouter } from "vue-router";
 import type { Router } from "vue-router";
 import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
-import { fleetApi } from "@navfleet/fleet-core";
+import { fleetApi } from "@/lib/fleet";
 import ScenesView from "@/views/admin/ScenesView.vue";
 import SystemStatusView from "@/views/admin/SystemStatusView.vue";
 import { clearStoredState, readStoredState, VALUE_PREVIEW_LIMIT } from "@/lib/localState";

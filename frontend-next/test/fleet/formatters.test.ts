@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { formatNumber, formatValue, formatStamp } from "../src/formatters";
+import { formatNumber, formatStamp } from "@/lib/fleet/formatters";
 
 /**
  * These three helpers had no direct tests: in the old frontend they were only
@@ -61,24 +61,6 @@ describe("formatNumber", () => {
     expect(formatNumber([])).toBe("--");
     expect(formatNumber([5])).toBe("--");
     expect(formatNumber({})).toBe("--");
-  });
-});
-
-describe("formatValue", () => {
-  it("stringifies anything present", () => {
-    expect(formatValue("D")).toBe("D");
-    expect(formatValue(42)).toBe("42");
-    expect(formatValue(false)).toBe("false");
-  });
-
-  it("keeps zero, which is a meaningful report code", () => {
-    expect(formatValue(0)).toBe("0");
-  });
-
-  it("returns the placeholder for null, undefined and the empty string", () => {
-    expect(formatValue(null)).toBe("--");
-    expect(formatValue(undefined)).toBe("--");
-    expect(formatValue("")).toBe("--");
   });
 });
 

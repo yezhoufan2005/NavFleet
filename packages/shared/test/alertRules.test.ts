@@ -12,9 +12,9 @@ import {
 import { blankDevice } from "./fixtures";
 
 /**
- * The rule engine, the single source both fleet-core and the backend reach. These cover the pure evaluator's branches directly; the backend's
+ * The rule engine, the single source the backend and the console reach. These cover the pure evaluator's branches directly; the backend's
  * `config-registry.test.ts` covers loading a deployment's `rules.json` over the defaults,
- * and `normalize`/`fleetNormalize` tests cover the two normalisers calling in.
+ * and the `normalize` / `fleetNormalize` tests cover the two callers.
  */
 const deviceWith = (
   overrides: Partial<ReturnType<typeof blankDevice>> = {},

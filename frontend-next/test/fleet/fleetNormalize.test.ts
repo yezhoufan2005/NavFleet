@@ -11,7 +11,7 @@ import {
   parseTimestampMs,
   toTimestampMsOrNow,
   formatDateTime,
-} from "../src/fleetNormalize";
+} from "@/lib/fleet/fleetNormalize";
 
 describe("normalizeDevice", () => {
   it("maps snake_case telemetry into the canonical camelCase shape", () => {

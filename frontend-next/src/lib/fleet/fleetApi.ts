@@ -163,17 +163,10 @@ export interface AvailabilityQueryParams {
   bucket?: ReportBucketUnit;
 }
 
-/**
- * The three built-in base roles. Alias of `@navfleet/shared`'s `UserRole` so the literal union has
- * a single source of truth; kept as a re-export because consumers (e.g. the console's user admin)
- * import the role type from this client.
- */
-export type UserRoleName = UserRole;
-
 /** A user as the admin API returns it (management view, never carries `passwordHash`). */
 export interface AdminUser {
   username: string;
-  role: UserRoleName;
+  role: UserRole;
   enabled: boolean;
   tokenVersion: number;
   displayName: string;
@@ -221,7 +214,7 @@ export interface SessionRecordView {
 export interface CreateUserPayload {
   username: string;
   password: string;
-  role: UserRoleName;
+  role: UserRole;
   displayName?: string;
   email?: string | null;
   phone?: string | null;
@@ -230,7 +223,7 @@ export interface CreateUserPayload {
 }
 
 export interface UpdateUserPayload {
-  role?: UserRoleName;
+  role?: UserRole;
   displayName?: string;
   email?: string | null;
   phone?: string | null;

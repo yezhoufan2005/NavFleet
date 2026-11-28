@@ -3,7 +3,7 @@ import { normalizePayload } from "../src/normalize";
 
 /**
  * `toNumeric` as the ingest path reaches it: through `normalizePayload`. The helper itself
- * lives in `@navfleet/shared` (one copy for the backend and fleet-core, tested there); this
+ * lives in `@navfleet/shared` (one copy for the backend and the console, tested there); this
  * pins that a missing reading on an arriving frame stays missing rather than becoming 0.
  */
 
@@ -24,7 +24,7 @@ const socOf = (vehicleInfo: Record<string, unknown>): number | null | undefined 
   return result.devices[0]?.vehicleInfo.soc;
 };
 
-describe("numeric telemetry readings (backend side of the fleet-core parity)", () => {
+describe("numeric telemetry readings (backend side)", () => {
   const cases: ReadonlyArray<[label: string, input: unknown, expected: number | null]> = [
     ["a number", 42, 42],
     ["a real zero", 0, 0],

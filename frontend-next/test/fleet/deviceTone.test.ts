@@ -7,7 +7,7 @@ import {
   alertHeadline,
   deviceToneRank,
   getDeviceTone,
-} from "../src/deviceTone";
+} from "@/lib/fleet/deviceTone";
 
 /**
  * These tests exist because the logic they cover used to be in three places at once
@@ -106,7 +106,7 @@ describe("labels and ordering", () => {
   });
 
   it("uses the labels the Playwright suite matches on", () => {
-    // Changing any of these breaks e2e assertions in both frontends at once, which
+    // Changing any of these breaks e2e assertions, which
     // is the intended cost of having one source of truth.
     expect(deviceToneLabels).toEqual({
       normal: "正常",

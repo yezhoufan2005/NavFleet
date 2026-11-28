@@ -213,7 +213,7 @@ for (const target of includeTargets) {
 
 // 8. 边缘的请求体上限与超时必须作用在控制台**实际调用的路径**上，并与后端一致。nginx 默认只放行
 //    1 MB、读超时 60 s，比后端的 JSON（2mb）、底图上传（RAW_LIMIT）与报表查询超时都小。
-//    路径取自 fleet-core 的 fleetApi.ts，按 nginx 的规则选块（正则 location 按出现顺序先匹配者
+//    路径取自控制台的 `lib/fleet/fleetApi.ts`，按 nginx 的规则选块（正则 location 按出现顺序先匹配者
 //    胜，否则取最长前缀）：此前专用块只写了 /api/scenes/ 与 /api/reports/，控制台走的
 //    /api/v1/… 全部落进 /api/ 块，这条检查却只按块的表头取值，所以一直是绿的。
 {
@@ -253,7 +253,7 @@ for (const target of includeTargets) {
   const directive = (block, name) =>
     block?.body.match(new RegExp(`^\\s*${name}\\s+(\\S+);`, "m"))?.[1] ?? null;
 
-  const fleetApi = read(join(ROOT, "packages/fleet-core/src/fleetApi.ts"));
+  const fleetApi = read(join(ROOT, "frontend-next/src/lib/fleet/fleetApi.ts"));
   const assetPath =
     fleetApi
       .match(/`(\/api\/[^`]*\/scenes\/)\$\{[^}]+\}(\/asset\/)\$\{[^}]+\}`/)

@@ -13,8 +13,8 @@
  * growing.
  *
  * The enum fields go through `formatEnum` + `describeEnum` for the reason
- * `DeviceDetailView` documents: the maps have carried a `description` beside every
- * `label` since they moved into `fleet-core`, and reading only the labels is how
+ * `DeviceDetailView` documents: the maps carry a `description` beside every `label`,
+ * and reading only the labels is how
  * «自动驾驶» loses the sentence explaining what that mode does.
  */
 import { computed } from "vue";
@@ -30,7 +30,7 @@ import {
   hasPose,
   taskStatusMap,
   alertHeadline,
-} from "@navfleet/fleet-core";
+} from "@/lib/fleet";
 import {
   compareSeverity,
   formatTaskRoute,

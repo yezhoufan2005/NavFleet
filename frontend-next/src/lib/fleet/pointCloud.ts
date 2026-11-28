@@ -1,5 +1,14 @@
 import type { SceneMapDefinition } from "@navfleet/shared";
-import { mapFootprintBounds, worldToMap } from "@navfleet/shared";
+import {
+  PCD_HEADER_SCAN_BYTES,
+  mapFootprintBounds,
+  readPcdHeader,
+  worldToMap,
+  type PcdFieldDescriptor,
+  type PcdHeader,
+} from "@navfleet/shared";
+
+export type { PcdFieldDescriptor, PcdHeader };
 
 /**
  * Point-cloud rasterization, minus the canvas.
@@ -8,7 +17,7 @@ import { mapFootprintBounds, worldToMap } from "@navfleet/shared";
  * all the arithmetic in it can be tested and shared: a binary PCD header parser, a
  * geometry derivation with three layers of fallback, a z-band classifier, and the
  * loop that turns points into an occupancy grid. None of it touches the DOM, which
- * is what lets both frontends import it instead of each keeping a copy honest.
+ * is what lets it be tested without a canvas.
  *
  * What stays in the frontends is the last 20 lines of the old file: putting the
  * pixels on a `<canvas>` and asking it for a data URL. That genuinely needs a
@@ -34,21 +43,6 @@ export interface PointCloudMeta {
   shape?: { width?: unknown; height?: unknown };
   floor_band?: { min_z?: unknown; max_z?: unknown };
   obstacle_band?: { min_z?: unknown; max_z?: unknown };
-}
-
-export interface PcdFieldDescriptor {
-  name: string;
-  size: number;
-  type: string;
-  count: number;
-  offset: number;
-}
-
-export interface PcdHeader {
-  headerLength: number;
-  pointCount: number;
-  pointStride: number;
-  fields: PcdFieldDescriptor[];
 }
 
 export interface PointCloudGeometry {
@@ -83,7 +77,6 @@ export interface OccupancyGrid {
 
 type ScenePart = Partial<SceneMapDefinition>;
 
-const HEADER_SCAN_BYTES = 64 * 1024;
 const ASCII_DECODER = new TextDecoder("ascii");
 
 const toFiniteNumber = (value: unknown, fallback: number | null = null): number | null => {
@@ -92,65 +85,16 @@ const toFiniteNumber = (value: unknown, fallback: number | null = null): number 
 };
 
 export const parsePcdHeader = (arrayBuffer: ArrayBuffer): PcdHeader => {
-  const headerSlice = new Uint8Array(
-    arrayBuffer,
-    0,
-    Math.min(arrayBuffer.byteLength, HEADER_SCAN_BYTES),
+  const headerText = ASCII_DECODER.decode(
+    new Uint8Array(arrayBuffer, 0, Math.min(arrayBuffer.byteLength, PCD_HEADER_SCAN_BYTES)),
   );
-  const headerText = ASCII_DECODER.decode(headerSlice);
-  // The DATA token itself, not a prefix: `binary_compressed` is LZF-packed, and reading it with
-  // the uncompressed stride yields an empty grid with no error.
-  const match = headerText.match(/(?:^|\n)DATA[ \t]+(\S+)[^\r\n]*\r?\n/i);
-
-  if (!match || match.index === undefined) {
-    throw new Error("暂不支持当前 PCD 格式，未找到 DATA binary 头信息");
-  }
-  const dataType = (match[1] ?? "").toLowerCase();
-  if (dataType !== "binary") {
-    throw new Error(`暂不支持 DATA ${dataType} 格式的 PCD，请导出为 DATA binary`);
-  }
-
-  const headerLength = match.index + match[0].length;
-  const lines = headerText
-    .slice(0, headerLength)
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter(Boolean);
-  const header: Record<string, string[]> = {};
-
-  lines.forEach((line) => {
-    const [keyword, ...rest] = line.split(/\s+/);
-    if (keyword) header[keyword.toUpperCase()] = rest;
-  });
-
-  const fields = header.FIELDS || [];
-  const sizes = (header.SIZE || []).map((value) => Number(value));
-  const types = header.TYPE || [];
-  const counts = (header.COUNT || []).map((value) => Number(value));
-
-  let runningOffset = 0;
-  const descriptors: PcdFieldDescriptor[] = fields.map((name, index) => {
-    const descriptor: PcdFieldDescriptor = {
-      name,
-      size: sizes[index] || 4,
-      type: types[index] || "F",
-      count: counts[index] || 1,
-      offset: runningOffset,
-    };
-    runningOffset += descriptor.size * descriptor.count;
-    return descriptor;
-  });
-
-  const width = Number(header.WIDTH?.[0] || 0);
-  const height = Number(header.HEIGHT?.[0] || 1);
-  const points = Number(header.POINTS?.[0] || width * height || 0);
-
-  return {
-    headerLength,
-    pointCount: points,
-    pointStride: runningOffset,
-    fields: descriptors,
-  };
+  const result = readPcdHeader(headerText);
+  if (result.ok) return result.header;
+  throw new Error(
+    result.reason === "no-data-line"
+      ? "暂不支持当前 PCD 格式，未找到 DATA binary 头信息"
+      : `暂不支持 DATA ${result.dataType} 格式的 PCD，请导出为 DATA binary`,
+  );
 };
 
 /** Reads one PCD scalar. `NaN` for a field this reader does not handle. */

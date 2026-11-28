@@ -23,7 +23,7 @@ import {
   type Capability,
   type UserRole,
 } from "@navfleet/shared";
-import { formatStamp, type SessionRecordView } from "@navfleet/fleet-core";
+import { formatStamp, type SessionRecordView } from "@/lib/fleet";
 import PageHeader from "@/components/PageHeader.vue";
 import UiButton from "@/components/ui/UiButton.vue";
 import UiInput from "@/components/ui/UiInput.vue";

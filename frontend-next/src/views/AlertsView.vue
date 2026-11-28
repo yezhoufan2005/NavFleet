@@ -45,7 +45,7 @@ import { useListPagination } from "@/composables/useListPagination";
 import { useAuth } from "@/composables/useAuth";
 import { useDebouncedText } from "@/composables/useDebouncedText";
 import { useNotifications } from "@/composables/useNotifications";
-import { formatDateTime } from "@navfleet/fleet-core";
+import { formatDateTime } from "@/lib/fleet";
 import { ALERT_DISPOSITION_LABELS, type AlertDisposition, type Severity } from "@navfleet/shared";
 
 /**
@@ -57,7 +57,7 @@ import { ALERT_DISPOSITION_LABELS, type AlertDisposition, type Severity } from "
  * whether a row came off a vehicle's own report code or was derived by the rule engine,
  * which decides whether the vehicle or the platform is the thing to look at.
  *
- * A snapshot-sourced alert can carry any string (`fleetNormalize.ts:500` defaults it to
+ * A snapshot-sourced alert can carry any string (`lib/fleet/fleetNormalize.ts` defaults it to
  * `"snapshot"`), so unknown values fall through to the raw value rather than being hidden.
  */
 // The three report-code sources read 车端报码: the title already says which channel (告警报码 / 预警报码 /

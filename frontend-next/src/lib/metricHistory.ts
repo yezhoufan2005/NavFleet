@@ -15,7 +15,7 @@
  */
 
 import { toNumeric } from "@navfleet/shared";
-import type { HistorySample } from "@navfleet/fleet-core";
+import type { HistorySample } from "@/lib/fleet";
 import type { TimePoint, TimeSeries } from "@/components/charts/timeSeriesOption";
 
 const DAY_MS = 86_400_000;

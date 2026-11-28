@@ -1,14 +1,5 @@
 /**
- * The alert rule engine — the single source of truth, shared verbatim.
- *
- * It used to be written twice: once in `backend/src/normalize.ts` (the live ingest
- * normaliser) and once in `packages/fleet-core/src/fleetNormalize.ts` (the reader both
- * frontends compile in). The two are on opposite sides of a boundary — the backend does
- * not depend on `@navfleet/fleet-core` — so neither could import the other, and the low
- * battery threshold `20` lived as a literal on both sides. This module is the place they
- * *can* both reach: `@navfleet/shared` is the one package every consumer already depends
- * on, and it is DOM-free and framework-free, so a pure evaluator belongs here as much as
- * the `DeviceAlert` shape it returns does.
+ * The alert rule engine: one pure evaluator for the backend and the console.
  *
  * The backend is the configurable authority: it loads `rules.json` and passes the merged
  * config in, so a deployment can retune thresholds / disable a rule / scope it to some

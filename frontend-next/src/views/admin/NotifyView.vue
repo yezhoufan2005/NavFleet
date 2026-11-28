@@ -26,7 +26,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch, nextTick } from "vue"
 import { useLatestRequest } from "@/composables/useLatestRequest";
 import { useDirtySnapshot } from "@/composables/useDirtySnapshot";
 import { useRoute, useRouter } from "vue-router";
-import { fleetApi } from "@navfleet/fleet-core";
+import { fleetApi } from "@/lib/fleet";
 import {
   NOTIFY_CHANNEL_TYPES,
   NOTIFY_SEVERITIES,

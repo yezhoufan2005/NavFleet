@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
-import { fleetApi } from "@navfleet/fleet-core";
+import { fleetApi } from "@/lib/fleet";
 import { useFleetStore } from "@/stores/fleet";
 import { useNotifications, __resetNotifications } from "@/composables/useNotifications";
 import { acceptLastSocket, openedSockets } from "./setup";

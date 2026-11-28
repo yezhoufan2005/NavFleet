@@ -1,11 +1,9 @@
 /**
  * The report-code dictionary: what a number on screen actually means.
  *
- * Moved here from `@navfleet/fleet-core` for the same reason the alert rule
- * engine moved ([[alertRules]]): the backend has to layer a deployment's `codebook.json`
- * over the built-in table and **下发 the merged result**, and the backend depends only on
- * `@navfleet/shared`, not on `fleet-core`. So the built-in data, the wire type, and the
- * pure merge/lookup live here, and every caller resolves against the codebook it was handed
+ * The backend layers a deployment's `codebook.json` over the built-in table and serves the merged
+ * result, so the built-in data, the wire type and the pure merge/lookup live here, where both the
+ * backend and the console can reach them. Every caller resolves against the codebook it was handed
  * (`describeCodeWith` and friends) rather than against a built-in-bound wrapper.
  *
  * ## Where the model comes from

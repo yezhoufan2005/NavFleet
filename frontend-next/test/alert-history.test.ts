@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { createMemoryHistory, createRouter, type Router } from "vue-router";
 import { createPinia, setActivePinia } from "pinia";
 import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
-import { fleetApi, type AlertRecord } from "@navfleet/fleet-core";
+import { fleetApi, type AlertRecord } from "@/lib/fleet";
 import AlertHistoryPanel from "@/components/alerts/AlertHistoryPanel.vue";
 
 /**

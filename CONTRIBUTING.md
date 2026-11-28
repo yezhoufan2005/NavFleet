@@ -16,7 +16,6 @@ REST/WebSocket → Vue）。范围严格锁定**只读监控**：不做控制下
 navfleet/
 ├── package.json          # workspace 根：统一脚本 + 预提交钩子
 ├── packages/shared/      # @navfleet/shared —— 领域类型单一来源（前后端共用）
-├── packages/fleet-core/  # @navfleet/fleet-core —— 控制台的归一化与派生逻辑
 ├── backend/              # navfleet-backend —— Node + TS，Express/ws/mqtt/mongodb
 ├── frontend-next/        # navfleet-console —— 控制台
 ├── e2e/                  # Playwright + axe-core（唯一不在 workspaces 里的源码树）
@@ -90,7 +89,7 @@ npm run screenshots             # 逐页截图到 docs/screenshots/（独立 Pla
 开发服务（3000/7070）同时跑。端口被占时用 `E2E_BACKEND_PORT` / `E2E_CONSOLE_PORT` 覆盖。
 
 针对单个 workspace：`npm run <script> -w <name>`，名字是 `navfleet-backend` /
-`navfleet-console` / `@navfleet/shared` / `@navfleet/fleet-core`。
+`navfleet-console` / `@navfleet/shared`。
 
 ## 分支与提交
 

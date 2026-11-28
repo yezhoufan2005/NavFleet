@@ -29,8 +29,8 @@
 import UiLoading from "@/components/ui/UiLoading.vue";
 import { computed, ref, watch } from "vue";
 import { RouterLink } from "vue-router";
-import { fleetApi, formatDateTime } from "@navfleet/fleet-core";
-import type { AlertRecord } from "@navfleet/fleet-core";
+import { fleetApi, formatDateTime } from "@/lib/fleet";
+import type { AlertRecord } from "@/lib/fleet";
 import { SEVERITY_BADGE, SEVERITY_LABELS } from "@/lib/severity";
 import {
   alertCloseDisposition,

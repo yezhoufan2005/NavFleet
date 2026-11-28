@@ -11,7 +11,7 @@ REST/WebSocket → Vue 控制台。本文件回答两个问题：**现在是什�
 
 - **已发布 1.7.0**。前端是 `frontend-next`（workspace `navfleet-console`，compose 服务 `web`）。发布镜像
   `navfleet-backend` / `navfleet-console`；控制台回滚改用已发布的签名镜像。
-- **工程门禁**：lint `--max-warnings 0` + type-aware；shared / fleet-core / backend / console 各自 vitest
+- **工程门禁**：lint `--max-warnings 0` + type-aware；shared / backend / console 各自 vitest
   覆盖率门槛（只升不降）；OpenAPI 覆盖全部已注册路由（测试扫路由源码）；
   E2E `retries: 0`；CI 跨 Node 22/24 跑后端+shared、控制台、E2E 分片与部署接线。
 - **演示数据**：32 台车 / 8 编队 / 9 场景（`config-runtime/`）。

@@ -10,7 +10,7 @@ import type { DeviceSnapshot, VehicleInfoState } from "@navfleet/shared";
  * need. It is *derived*, not a new telemetry field: every signal it reads
  * (`online`, `controlMode`, `taskStatus`, the active error code) already arrives on
  * `DeviceSnapshot`, so there is nothing to add to the ingest path — see
- * `packages/fleet-core/src/enums.ts` for the raw `controlModeMap` / `taskStatusMap`
+ * `enums.ts` for the raw `controlModeMap` / `taskStatusMap`
  * these values come from. Framework-free like the rest of the package so both
  * frontends share one definition rather than each inventing its own.
  */
@@ -66,7 +66,3 @@ export const getDeviceStatus = (
   if (device.taskStatus === 3) return "interrupted";
   return "standby";
 };
-
-/** The 实时状态 label for a device in one call. */
-export const deviceStatusLabel = (device: Parameters<typeof getDeviceStatus>[0]): string =>
-  deviceStatusLabels[getDeviceStatus(device)];

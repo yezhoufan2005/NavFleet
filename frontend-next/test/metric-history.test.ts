@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import type { HistorySample } from "@navfleet/fleet-core";
+import type { HistorySample } from "@/lib/fleet";
 import { buildMetricHistory } from "@/lib/metricHistory";
 
 /**

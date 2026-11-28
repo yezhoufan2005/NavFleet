@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { createMemoryHistory, createRouter } from "vue-router";
 import type { Router } from "vue-router";
 import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
-import { fleetApi } from "@navfleet/fleet-core";
+import { fleetApi } from "@/lib/fleet";
 import type { NotifyChannelConfig, NotifyChannelView, NotifySendRecord } from "@navfleet/shared";
 import NotifyView from "@/views/admin/NotifyView.vue";
 import { useAuth, __resetAuth } from "@/composables/useAuth";

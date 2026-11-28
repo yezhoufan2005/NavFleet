@@ -46,7 +46,7 @@ const PAIRS = [
  *
  * 它们**总是带透明度画的**，所以不能像上面那样单独判 —— 透明色的对比度取决于它叠在什么
  * 上面。这里叠的东西是确定的（`ros-canvas`），alpha 也是确定的：栅格化时 obstacle 的
- * alpha 下限是 164/255、floor 的默认值是 82/255（见 fleet-core 的 `paintOccupancy`）。
+ * alpha 下限是 164/255、floor 的默认值是 82/255（见 `frontend-next/src/lib/fleet/pointCloud.ts` 的 `paintOccupancy`）。
  * 所以按"最不利但真实会出现"的 alpha 合成后再判。
  *
  * 第三组是这里最要紧的一组：obstacle 与 floor 编码的是**两件不同的事**（撞得到 / 开得过），
@@ -133,14 +133,8 @@ const toLinearRgb = (value) => {
   }
   const oklch = value.match(/^oklch\(\s*([\d.]+)\s+([\d.]+)\s+([\d.]+)\s*\)$/);
   if (oklch) {
-    return oklchToLinear(
-      Number(oklch[1]),
-      Number(oklch[2]),
-      Number(oklch[3]),
-    ).map((channel) =>
-      srgbToLinear(
-        Math.round(clamp01(linearToSrgb(clamp01(channel))) * 255) / 255,
-      ),
+    return oklchToLinear(Number(oklch[1]), Number(oklch[2]), Number(oklch[3])).map((channel) =>
+      srgbToLinear(Math.round(clamp01(linearToSrgb(clamp01(channel))) * 255) / 255),
     );
   }
   // 半透明值的对比度取决于它叠在什么上面，不能单独判定 —— 与其偷偷放过，不如报错。
@@ -158,9 +152,7 @@ const ramp = readTokens(readFileSync(resolve(STYLES, "ramp.css"), "utf8"));
 const semanticCss = readFileSync(resolve(STYLES, "semantic.css"), "utf8");
 const themes = {
   浅色: readTokens(blockAfter(semanticCss, /^@theme\s*\{/m)),
-  深色: readTokens(
-    blockAfter(semanticCss, /^:root\[data-theme="dark"\]\s*\{/m),
-  ),
+  深色: readTokens(blockAfter(semanticCss, /^:root\[data-theme="dark"\]\s*\{/m)),
 };
 
 /** 语义 token 可能是 `var(--color-slate-300)`，跟一跳进 ramp。 */
@@ -178,9 +170,7 @@ const resolve1 = (tokens, name) => {
  * 数值上直接插值会得到偏暗的结果。
  */
 const composite = (fgLinear, bgLinear, alpha) =>
-  fgLinear.map(
-    (channel, index) => channel * alpha + bgLinear[index] * (1 - alpha),
-  );
+  fgLinear.map((channel, index) => channel * alpha + bgLinear[index] * (1 - alpha));
 
 let failed = 0;
 const report = (themeName, label, ratio, floor, why) => {

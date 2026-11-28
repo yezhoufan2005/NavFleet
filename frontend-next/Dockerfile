@@ -17,13 +17,11 @@ ARG NPM_CONFIG_REGISTRY=https://registry.npmjs.org/
 # missing.
 COPY package.json package-lock.json ./
 COPY packages/shared/package.json ./packages/shared/
-COPY packages/fleet-core/package.json ./packages/fleet-core/
 COPY backend/package.json ./backend/
 COPY frontend-next/package.json ./frontend-next/
 RUN npm ci --ignore-scripts
 
 COPY packages/shared ./packages/shared
-COPY packages/fleet-core ./packages/fleet-core
 COPY frontend-next ./frontend-next
 RUN npm run build -w navfleet-console
 

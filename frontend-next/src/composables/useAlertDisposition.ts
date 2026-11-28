@@ -1,4 +1,4 @@
-import { fleetApi, ApiError } from "@navfleet/fleet-core";
+import { fleetApi, ApiError } from "@/lib/fleet";
 import { useFleetStore } from "@/stores/fleet";
 import { useAuth } from "@/composables/useAuth";
 import { notify } from "@/composables/useNotifications";

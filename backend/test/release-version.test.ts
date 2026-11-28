@@ -30,7 +30,6 @@ const REPO_ROOT = path.join(__dirname, "..", "..");
 const WORKSPACE_MANIFESTS = [
   "backend/package.json",
   "frontend-next/package.json",
-  "packages/fleet-core/package.json",
   "packages/shared/package.json",
 ] as const;
 

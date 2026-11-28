@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { createMemoryHistory, createRouter, type Router } from "vue-router";
 import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
-import { fleetApi } from "@navfleet/fleet-core";
+import { fleetApi } from "@/lib/fleet";
 import type { ReportScheduleConfig } from "@navfleet/shared";
 import ReportSchedulesView from "@/views/admin/ReportSchedulesView.vue";
 import { useAuth, __resetAuth } from "@/composables/useAuth";

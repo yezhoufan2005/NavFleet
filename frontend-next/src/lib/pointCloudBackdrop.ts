@@ -1,7 +1,7 @@
 /**
  * The scene map's point-cloud backdrop: fetch, rasterize, cache.
  *
- * Everything with arithmetic in it is in `@navfleet/fleet-core` (and has 23 tests
+ * Everything with arithmetic in it is in `lib/fleet/pointCloud.ts` (and has 23 tests
  * there). What is left here is the canvas — `createImageData` / `putImageData` /
  * `toDataURL` — plus the cache, which is where this file's own two fixes live.
  *
@@ -19,13 +19,13 @@
  * grew a set of multi-megabyte strings that nothing could reclaim.
  */
 
-import { buildOccupancyGrid, paintOccupancy } from "@navfleet/fleet-core";
+import { buildOccupancyGrid, paintOccupancy } from "@/lib/fleet";
 import type {
   PointCloudBounds,
   PointCloudGeometry,
   PointCloudMeta,
   PointCloudPalette,
-} from "@navfleet/fleet-core";
+} from "@/lib/fleet";
 import type { SceneMapDefinition } from "@navfleet/shared";
 
 export type { PointCloudPalette };

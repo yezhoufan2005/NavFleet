@@ -1,10 +1,9 @@
 import type { CodeState, DeviceSnapshot, Severity } from "./index";
 
 /**
- * The pure coercions both normalisers apply to an arriving frame — the backend's (`normalize.ts`,
- * on ingest) and fleet-core's (`fleetNormalize.ts`, in the consoles). They used to be two copies
- * kept identical by hand, with tests on both sides asserting the pair still agreed. One copy here
- * makes the agreement structural instead of policed.
+ * The pure coercions applied to an arriving frame by the backend's ingest normaliser
+ * (`backend/src/normalize.ts`) and to a snapshot by the console's reader
+ * (`frontend-next/src/lib/fleet/fleetNormalize.ts`), so the two cannot disagree.
  */
 
 /** A plain object — not `null`, not an array. The guard every parser of untrusted JSON starts with. */

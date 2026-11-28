@@ -72,8 +72,6 @@ interface ScenePartLike {
   [key: string]: unknown;
 }
 
-export const cloneValue = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
-
 /** A loose object as a readable record; anything else as an empty one. */
 const asRecord = (value: unknown): Record<string, unknown> =>
   value && typeof value === "object" ? (value as Record<string, unknown>) : {};
@@ -113,7 +111,7 @@ export const extractDeviceIdFromTopic = (topic: unknown): string => {
   return match?.[1] || "";
 };
 
-export const isNormalizedSnapshot = (raw: unknown): boolean =>
+const isNormalizedSnapshot = (raw: unknown): boolean =>
   !!raw &&
   (Object.prototype.hasOwnProperty.call(raw, "runtimeSceneId") ||
     Object.prototype.hasOwnProperty.call(raw, "defaultSceneId") ||
@@ -122,7 +120,7 @@ export const isNormalizedSnapshot = (raw: unknown): boolean =>
     Object.prototype.hasOwnProperty.call(raw, "infoCode") ||
     Object.prototype.hasOwnProperty.call(raw, "speedLimit"));
 
-export const createDefaultFormation = (formationId = ""): FormationSnapshot => ({
+const createDefaultFormation = (formationId = ""): FormationSnapshot => ({
   formationId,
   formationName: formationId || "未命名编队",
   deviceIds: [],
@@ -133,7 +131,7 @@ export const createDefaultFormation = (formationId = ""): FormationSnapshot => (
   color: "",
 });
 
-export const createDefaultDevice = (deviceId: string, topic = ""): DeviceSnapshot => ({
+const createDefaultDevice = (deviceId: string, topic = ""): DeviceSnapshot => ({
   deviceId,
   deviceName: deviceId || "未命名设备",
   topic,
@@ -207,7 +205,7 @@ export const normalizeFormation = (
   };
 };
 
-export const buildCodeAlerts = (device: DeviceSnapshot): DeviceAlert[] => {
+const buildCodeAlerts = (device: DeviceSnapshot): DeviceAlert[] => {
   const items: Array<{
     /**
      * The id's middle segment, spelled out rather than derived from `source`.
@@ -299,8 +297,7 @@ const specFields = (
  * without an `alerts` array; a normal backend snapshot already carries the alerts the
  * backend evaluated against its (possibly retuned) `rules.json`, and those are kept as-is.
  */
-export const buildRuleAlerts = (device: DeviceSnapshot): DeviceAlert[] =>
-  evaluateRuleAlerts(device);
+const buildRuleAlerts = (device: DeviceSnapshot): DeviceAlert[] => evaluateRuleAlerts(device);
 
 export const normalizeDevice = (
   rawInput: unknown,

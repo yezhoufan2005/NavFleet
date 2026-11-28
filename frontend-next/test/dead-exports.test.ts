@@ -218,7 +218,7 @@ describe("every export has a non-test consumer", () => {
    * `storeToRefs`. Searching for the bare identifier makes the store's four redundant
    * re-exports (`getDeviceTone` / `hasPose` / `round` / `formatDateTime`) look alive:
    * every component that needs them imports the same names straight from
-   * `@navfleet/fleet-core`, so the word is all over `src` while **nothing goes through
+   * `@/lib/fleet`, so the word is all over `src` while **nothing goes through
    * the store**. That is a false negative in exactly the place this test is meant to be
    * sharp, so store members are matched on property access.
    *

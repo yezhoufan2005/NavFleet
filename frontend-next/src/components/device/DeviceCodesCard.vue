@@ -18,7 +18,7 @@ import {
   type CodeChannel,
   type DescribedCode,
 } from "@navfleet/shared";
-import { formatStamp } from "@navfleet/fleet-core";
+import { formatStamp } from "@/lib/fleet";
 import { textClasses } from "@/lib/uiClasses";
 import { vOverflowTitle } from "@/directives/overflowTitle";
 import { CODE_CHANNEL_LABELS, SEVERITY_BADGE } from "@/lib/severity";

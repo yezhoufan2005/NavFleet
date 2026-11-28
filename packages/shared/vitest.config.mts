@@ -2,9 +2,8 @@ import { defineConfig } from "vitest/config";
 
 /**
  * The domain package both the backend and the consoles build on: its parsers decide what config a
- * deployment may load, its rule engine what messages a vehicle raises. Its tests used to live in
- * fleet-core (which only re-exported a few of these), so a change here was gated by the coverage
- * of a different package. Node environment: nothing here touches a DOM.
+ * deployment may load, its rule engine what messages a vehicle raises. Node environment: nothing
+ * here touches a DOM.
  */
 export default defineConfig({
   test: {

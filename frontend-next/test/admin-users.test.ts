@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { createMemoryHistory, createRouter, type Router } from "vue-router";
 import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
-import { fleetApi, type AdminUser } from "@navfleet/fleet-core";
+import { fleetApi, type AdminUser } from "@/lib/fleet";
 import UsersView from "@/views/admin/UsersView.vue";
 import UiConfirmDialog from "@/components/ui/UiConfirmDialog.vue";
 import { useNotifications, __resetNotifications } from "@/composables/useNotifications";

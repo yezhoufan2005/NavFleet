@@ -1,11 +1,11 @@
 import { describe, it, expect } from "vitest";
-import { mergeSceneDefinitionParts } from "../src/fleetNormalize";
+import { mergeSceneDefinitionParts } from "@/lib/fleet/fleetNormalize";
 import {
   buildOccupancyGrid,
   CELL_EMPTY,
   CELL_FLOOR,
   derivePointCloudGeometry,
-} from "../src/pointCloud";
+} from "@/lib/fleet/pointCloud";
 
 /** A minimal binary PCD (float32 x y z) — enough to bin points into a grid. */
 const pcdOf = (points: Array<{ x: number; y: number; z: number }>): ArrayBuffer => {
@@ -25,7 +25,7 @@ const pcdOf = (points: Array<{ x: number; y: number; z: number }>): ArrayBuffer 
   return buffer;
 };
 
-/** Scene-map geometry as fleet-core consumes it (the pure transforms are tested in shared). */
+/** Scene-map geometry as the console consumes it (the pure transforms are tested in shared). */
 describe("mergeSceneDefinitionParts — derived bounds honour yaw", () => {
   it("derives the rotated footprint when no bounds are stated", () => {
     const merged = mergeSceneDefinitionParts(

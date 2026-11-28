@@ -3,7 +3,7 @@ import { createPinia, setActivePinia } from "pinia";
 import { createMemoryHistory, createRouter } from "vue-router";
 import type { Router } from "vue-router";
 import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
-import { fleetApi, ApiError } from "@navfleet/fleet-core";
+import { fleetApi, ApiError } from "@/lib/fleet";
 import { capabilitiesForRole, type UserRole, type AlertDispositionPayload } from "@navfleet/shared";
 import AlertsView from "@/views/AlertsView.vue";
 import UiMultiSelect from "@/components/ui/UiMultiSelect.vue";

@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
 import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
-import { fleetApi } from "@navfleet/fleet-core";
-import type { HistorySample } from "@navfleet/fleet-core";
+import { fleetApi } from "@/lib/fleet";
+import type { HistorySample } from "@/lib/fleet";
 import DeviceMetricCurve from "@/components/device/DeviceMetricCurve.vue";
 import TimeSeriesChart from "@/components/charts/TimeSeriesChart.vue";
 import { useFleetStore } from "@/stores/fleet";

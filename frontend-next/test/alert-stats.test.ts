@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import type { AlertRecord } from "@navfleet/fleet-core";
+import type { AlertRecord } from "@/lib/fleet";
 import { computeAlertStats, formatDurationMs, severityOf, dateHourHeatmap } from "@/lib/alertStats";
 
 /**

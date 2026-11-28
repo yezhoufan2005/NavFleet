@@ -1,4 +1,4 @@
-import { fleetApi } from "@navfleet/fleet-core";
+import { fleetApi } from "@/lib/fleet";
 
 /**
  * The 默认场景 dropdown the vehicle and formation editors share: a "none" entry, then every scene
