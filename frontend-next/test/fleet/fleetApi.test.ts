@@ -4,7 +4,7 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { __resetConfigVersions, fleetApi, ApiError } from "../src/fleetApi";
+import { __resetConfigVersions, fleetApi, ApiError } from "@/lib/fleet/fleetApi";
 
 interface FetchCall {
   url: string;

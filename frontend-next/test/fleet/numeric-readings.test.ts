@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { hasPose, normalizeDevice, toNumeric } from "../src/fleetNormalize";
-import { formatNumber } from "../src/formatters";
+import { hasPose, normalizeDevice, toNumeric } from "@/lib/fleet/fleetNormalize";
+import { formatNumber } from "@/lib/fleet/formatters";
 
 /**
  * `toNumeric` had no test at all, which is how it kept a defect that the formatter

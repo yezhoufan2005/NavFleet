@@ -13,7 +13,7 @@ import UiHelpTip from "@/components/ui/UiHelpTip.vue";
 import { FIELD_HELP } from "@/lib/fieldHelp";
 import { computed, onMounted, ref, nextTick, watch } from "vue";
 import { useDirtySnapshot } from "@/composables/useDirtySnapshot";
-import { fleetApi } from "@navfleet/fleet-core";
+import { fleetApi } from "@/lib/fleet";
 import type { DeviceConfig, FormationConfig } from "@navfleet/shared";
 import PageHeader from "@/components/PageHeader.vue";
 import UiLoading from "@/components/ui/UiLoading.vue";

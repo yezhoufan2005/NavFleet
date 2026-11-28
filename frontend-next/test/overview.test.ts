@@ -5,7 +5,7 @@ import { createPinia, setActivePinia } from "pinia";
 import { createMemoryHistory, createRouter, createWebHistory } from "vue-router";
 import type { Router } from "vue-router";
 import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
-import { fleetApi } from "@navfleet/fleet-core";
+import { fleetApi } from "@/lib/fleet";
 import OverviewView from "@/views/OverviewView.vue";
 import { useFleetStore } from "@/stores/fleet";
 
@@ -240,7 +240,7 @@ describe("who needs attention", () => {
 
     const rows = wrapper.find("section[aria-labelledby='attention-heading']").findAll("li");
     expect(rows).toHaveLength(3);
-    // critical, then warning, then offline — the fleet-core severity order.
+    // critical, then warning, then offline — the device-tone severity order.
     expect(rows[0]?.text()).toContain("告警车");
     expect(rows[1]?.text()).toContain("预警车");
     expect(rows[2]?.text()).toContain("离线车");

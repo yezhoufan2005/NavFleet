@@ -4,8 +4,8 @@ import { createPinia, setActivePinia } from "pinia";
 import { createMemoryHistory, createRouter } from "vue-router";
 import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import type { VueWrapper } from "@vue/test-utils";
-import { fleetApi, formatDateTime } from "@navfleet/fleet-core";
-import type { AlertRecord } from "@navfleet/fleet-core";
+import { fleetApi, formatDateTime } from "@/lib/fleet";
+import type { AlertRecord } from "@/lib/fleet";
 import DeviceAlertsTab from "@/components/device/DeviceAlertsTab.vue";
 
 /**

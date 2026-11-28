@@ -28,8 +28,8 @@ import { useLatestRequest } from "@/composables/useLatestRequest";
 import { useChartTheme } from "@/composables/useChartTheme";
 import { useListPagination } from "@/composables/useListPagination";
 import { useFleetStore } from "@/stores/fleet";
-import { fleetApi, formatDateTime } from "@navfleet/fleet-core";
-import type { AlertRecord } from "@navfleet/fleet-core";
+import { fleetApi, formatDateTime } from "@/lib/fleet";
+import type { AlertRecord } from "@/lib/fleet";
 import { computeAlertStats, formatDurationMs, severityOf, dateHourHeatmap } from "@/lib/alertStats";
 import type { Severity } from "@navfleet/shared";
 import {

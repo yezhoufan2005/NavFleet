@@ -18,8 +18,8 @@
  */
 import UiLoading from "@/components/ui/UiLoading.vue";
 import { computed, onMounted, ref, watch } from "vue";
-import { fleetApi } from "@navfleet/fleet-core";
-import type { HistorySample } from "@navfleet/fleet-core";
+import { fleetApi } from "@/lib/fleet";
+import type { HistorySample } from "@/lib/fleet";
 import { toNumeric } from "@navfleet/shared";
 import TimeSeriesChart from "@/components/charts/TimeSeriesChart.vue";
 import UiButton from "@/components/ui/UiButton.vue";

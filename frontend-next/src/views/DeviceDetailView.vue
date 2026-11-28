@@ -29,7 +29,7 @@ import { useRoute } from "vue-router";
 import PageHeader from "@/components/PageHeader.vue";
 import AppSectionTabs from "@/components/shell/AppSectionTabs.vue";
 import { useFleetStore } from "@/stores/fleet";
-import { deviceToneLabels, getDeviceTone } from "@navfleet/fleet-core";
+import { deviceToneLabels, getDeviceTone } from "@/lib/fleet";
 
 const route = useRoute();
 const fleet = useFleetStore();

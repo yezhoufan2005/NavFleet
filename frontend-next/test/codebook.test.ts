@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { createMemoryHistory, createRouter } from "vue-router";
 import type { Router } from "vue-router";
 import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
-import { fleetApi } from "@navfleet/fleet-core";
+import { fleetApi } from "@/lib/fleet";
 import { DEFAULT_REPORT_CODES, type ReportCodeEntry } from "@navfleet/shared";
 import CodebookView from "@/views/admin/CodebookView.vue";
 import { useCodebook, __resetCodebook } from "@/composables/useCodebook";

@@ -25,7 +25,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import GpsMap from "@/components/map/GpsMap.vue";
 import { useFleetStore } from "@/stores/fleet";
 import { useNowTicker } from "@/composables/useNowTicker";
-import { alertHeadline, formatDateTime } from "@navfleet/fleet-core";
+import { alertHeadline, formatDateTime } from "@/lib/fleet";
 import { buildWallTiles, flattenActiveAlerts, wallFreshness, type WallTone } from "@/lib/wallView";
 import { SEVERITY_BADGE, SEVERITY_LABELS } from "@/lib/severity";
 

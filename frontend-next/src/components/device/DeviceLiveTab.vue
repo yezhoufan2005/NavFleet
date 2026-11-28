@@ -10,7 +10,7 @@
  * The headline section is **报码解读**, and it is the first thing here for a reason:
  * v1.0.0 printed `5102` and whatever string the firmware attached, so the number
  * meant nothing until someone who knew the vehicle explained it. The dictionary in
- * `@navfleet/fleet-core` turns it into 含义 + 处理建议 + **车辆还能做什么** — that last
+ * `lib/fleet` turns it into 含义 + 处理建议 + **车辆还能做什么** — that last
  * one is VDA 5050's model, and it is the part a dispatcher can act on.
  *
  * Every panel is always rendered, and a field the vehicle has no value for reads 缺失
@@ -31,7 +31,7 @@ import {
   hasGps,
   hasPose,
   taskStatusMap,
-} from "@navfleet/fleet-core";
+} from "@/lib/fleet";
 import { useCodebook } from "@/composables/useCodebook";
 import DeviceCodesCard from "@/components/device/DeviceCodesCard.vue";
 import { textClasses } from "@/lib/uiClasses";

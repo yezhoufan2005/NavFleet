@@ -28,7 +28,7 @@
 
 import { onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import type { ComputedRef } from "vue";
-import { hasPose } from "@navfleet/fleet-core";
+import { hasPose } from "@/lib/fleet";
 import { useSceneViewportPersistence } from "./useSceneViewportPersistence";
 
 /** Pointer travel (px) beyond which a press counts as a pan, not a click. */

@@ -9,8 +9,8 @@ import {
   paintOccupancy,
   parsePcdHeader,
   readScalar,
-} from "../src/pointCloud";
-import type { PointCloudPalette } from "../src/pointCloud";
+} from "@/lib/fleet/pointCloud";
+import type { PointCloudPalette } from "@/lib/fleet/pointCloud";
 
 /**
  * The point-cloud pipeline had no tests at all in v1.0.0 — it was 375 lines of

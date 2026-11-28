@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { DeviceSnapshot } from "@navfleet/shared";
-import { getDeviceStatus, deviceStatusLabel, deviceStatusLabels } from "../src/deviceStatus";
+import { getDeviceStatus } from "@/lib/fleet/deviceStatus";
 
 /**
  * 实时状态 is derived from fields already on the snapshot, so these tests pin the
@@ -102,10 +102,5 @@ describe("getDeviceStatus", () => {
         errorCode: undefined as unknown as DeviceSnapshot["errorCode"],
       }),
     ).toBe("standby");
-  });
-
-  it("deviceStatusLabel maps to the Chinese label", () => {
-    expect(deviceStatusLabel(device({ taskStatus: 4 }))).toBe(deviceStatusLabels.charging);
-    expect(deviceStatusLabel(device({ taskStatus: 4 }))).toBe("充电中");
   });
 });

@@ -3,7 +3,7 @@ import { createPinia, setActivePinia } from "pinia";
 import { createMemoryHistory, createRouter } from "vue-router";
 import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import { nextTick } from "vue";
-import { fleetApi } from "@navfleet/fleet-core";
+import { fleetApi } from "@/lib/fleet";
 import DevicesView from "@/views/DevicesView.vue";
 import UiSelect from "@/components/ui/UiSelect.vue";
 import { useFleetStore } from "@/stores/fleet";

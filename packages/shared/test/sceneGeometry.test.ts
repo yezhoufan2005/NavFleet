@@ -8,7 +8,7 @@ import {
 } from "../src/index";
 
 /**
- * Scene-map geometry (`@navfleet/shared` sceneGeometry) and its fleet-core consumer. The ROS
+ * Scene-map geometry (`@navfleet/shared` sceneGeometry) and its console consumer. The ROS
  * map_server convention: origin is the lower-left corner's world pose, yaw rotates about it.
  */
 const close = (actual: { x: number; y: number }, x: number, y: number) => {

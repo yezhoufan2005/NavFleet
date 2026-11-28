@@ -7,7 +7,7 @@
  * along (a segmented bar, one segment per step), from where to where, and since when.
  */
 import { computed } from "vue";
-import { formatStamp } from "@navfleet/fleet-core";
+import { formatStamp } from "@/lib/fleet";
 import { textClasses } from "@/lib/uiClasses";
 import { vOverflowTitle } from "@/directives/overflowTitle";
 import { parseTimestampMs, type DeviceTask } from "@navfleet/shared";

@@ -14,8 +14,7 @@ import {
 } from "../src/index";
 
 /**
- * The coercions both normalisers share. They used to be two copies pinned to each other by
- * matching tables on both sides; this is now the one table.
+ * The coercions the backend normaliser and the console reader share.
  */
 describe("asText", () => {
   it("keeps scalars and drops everything else to the fallback", () => {

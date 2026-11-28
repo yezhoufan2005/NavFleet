@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { createMemoryHistory, createRouter, type Router } from "vue-router";
 import { createPinia, setActivePinia } from "pinia";
 import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
-import { fleetApi } from "@navfleet/fleet-core";
+import { fleetApi } from "@/lib/fleet";
 import { CAPABILITIES, type RbacRole } from "@navfleet/shared";
 import { useAuth, __resetAuth } from "@/composables/useAuth";
 import RolesView from "@/views/admin/RolesView.vue";

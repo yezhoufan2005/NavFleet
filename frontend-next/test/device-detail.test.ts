@@ -3,8 +3,8 @@ import { createPinia, setActivePinia } from "pinia";
 import { createMemoryHistory, createRouter } from "vue-router";
 import type { Router } from "vue-router";
 import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
-import { controlModeMap, describeEnum, fleetApi, formatStamp } from "@navfleet/fleet-core";
-import type { HistorySample } from "@navfleet/fleet-core";
+import { controlModeMap, describeEnum, fleetApi, formatStamp } from "@/lib/fleet";
+import type { HistorySample } from "@/lib/fleet";
 import DeviceDetailView from "@/views/DeviceDetailView.vue";
 import DeviceLiveTab from "@/components/device/DeviceLiveTab.vue";
 import DeviceChartsTab from "@/components/device/DeviceChartsTab.vue";
@@ -333,7 +333,7 @@ describe("遥测面板", () => {
   });
 
   it("explains an enum code on hover, not just names it", async () => {
-    // `describeEnum` has lived in fleet-core with tests and had zero readers:
+    // `describeEnum` once had tests and zero readers:
     // the port took `formatEnum`'s label and left the sentence behind. No hover underline:
     // the value reads as plain text, the sentence rides on the tooltip and to AT.
     seed();

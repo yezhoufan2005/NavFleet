@@ -1,5 +1,5 @@
 import { computed, ref } from "vue";
-import { fleetApi } from "@navfleet/fleet-core";
+import { fleetApi } from "@/lib/fleet";
 import {
   DEFAULT_REPORT_CODES,
   buildCodebookIndex,
@@ -13,9 +13,8 @@ import {
 /**
  * The report-code dictionary the console renders against.
  *
- * The device-detail card used to describe codes against `@navfleet/fleet-core`'s built-in
- * table, so it showed the reference meanings even when a deployment had loaded its own 码表.
- * This composable fetches the table **in effect** — the built-in base with the deployment's
+ * Describing codes against the built-in table alone would show the reference meanings even
+ * when a deployment has loaded its own 码表. This composable fetches the table **in effect** — the built-in base with the deployment's
  * `codebook.json` layered over it, from `GET /api/v1/codebook` — and describes against that.
  *
  * Module-level singleton: one fetch is shared by every consumer (the device-detail card and

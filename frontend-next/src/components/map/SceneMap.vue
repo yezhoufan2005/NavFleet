@@ -7,7 +7,7 @@
  *
  * - **It takes the fleet from the store's shapes, not from function props.** The old
  *   component received `getDeviceTone` and `round` as props because the dashboard
- *   owned them; both now live in `@navfleet/fleet-core` and are imported directly.
+ *   owned them; both now live in `lib/fleet` and are imported directly.
  * - **Colours come from tokens** in a scoped stylesheet rather than a global
  *   `map-overlays.css`, so the map follows the theme like everything else. The
  *   point-cloud backdrop is the exception that proves the rule: it is a PNG, so its
@@ -21,7 +21,7 @@
  */
 import { computed, ref } from "vue";
 import type { DeviceSnapshot, SceneMapDefinition } from "@navfleet/shared";
-import { getDeviceTone, hasPose, round } from "@navfleet/fleet-core";
+import { getDeviceTone, hasPose, round } from "@/lib/fleet";
 import { mapFootprintBounds, toScenePose, yawToDegrees } from "@navfleet/shared";
 import { useSceneOverlay } from "@/composables/useSceneOverlay";
 import { useSvgViewport } from "@/composables/useSvgViewport";

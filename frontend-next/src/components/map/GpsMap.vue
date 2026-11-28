@@ -16,7 +16,7 @@
  */
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import type { DeviceSnapshot } from "@navfleet/shared";
-import { deviceToneLabels, getDeviceTone, wgs84ToGcj02 } from "@navfleet/fleet-core";
+import { deviceToneLabels, getDeviceTone, wgs84ToGcj02 } from "@/lib/fleet";
 import { getAmapConfigError, hasAmapConfig, loadAmap } from "@/lib/amap";
 import { useTheme } from "@/composables/useTheme";
 

@@ -152,7 +152,7 @@ export interface SceneMapDefinition {
   imageUrl?: string;
   /**
    * External scene-metadata document (a map_server-style JSON exported with the map: resolution,
-   * origin) that both consoles fetch and merge over the inline definition; when it cannot be
+   * origin) that the console fetches and merges over the inline definition; when it cannot be
    * fetched the inline values stand. The demo's 二号冷库 ships one next to its PNG.
    */
   metadataUrl?: string;
@@ -384,8 +384,7 @@ export * from "./alertRules";
 export * from "./metrics";
 
 // The report-code dictionary — built-in table, wire type, and the pure merge/lookup the
-// backend layers a deployment's codebook over and 下发s. Moved here from
-// fleet-core so the backend, which does not depend on fleet-core, can reach it.
+// backend layers a deployment's codebook over.
 export * from "./reportCodes";
 
 // Outbound-notification contracts: the effective-channel view and send-record shapes the
@@ -429,5 +428,8 @@ export * from "./csv";
 // the pure transition guards — orthogonal to the signal lifecycle on DeviceAlert.
 export * from "./alertDisposition";
 
-// The pure coercions both normalisers (backend ingest, fleet-core in the consoles) apply.
+// The pure coercions the backend's ingest normaliser and the console's snapshot reader apply.
 export * from "./normalizeHelpers";
+
+// The PCD point-cloud header reader, shared by the upload check and the console renderer.
+export * from "./pcd";

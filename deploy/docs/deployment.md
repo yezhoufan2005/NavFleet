@@ -27,7 +27,7 @@ MQTT: mqtt://127.0.0.1:1883   # 仅宿主机本机可达，且需要凭据
 /opt/navfleet/
 ├─ backend/
 ├─ frontend-next/         # 控制台
-├─ packages/              # shared / fleet-core
+├─ packages/              # shared
 ├─ config-runtime/
 │  ├─ fleet.json
 │  ├─ vehicles.json

@@ -49,7 +49,7 @@ import {
   normalizeDevice,
   pickTrailPose,
   taskStatusMap,
-} from "@navfleet/fleet-core";
+} from "@/lib/fleet";
 import { toNumeric, formatSoc, type DeviceSnapshot } from "@navfleet/shared";
 import UiSelect from "@/components/ui/UiSelect.vue";
 import type { TimeSeries } from "@/components/charts/timeSeriesOption";

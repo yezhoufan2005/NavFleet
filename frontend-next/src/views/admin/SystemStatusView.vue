@@ -35,7 +35,7 @@ import UiButton from "@/components/ui/UiButton.vue";
 import { tableClasses, textClasses } from "@/lib/uiClasses";
 import { useAutoRefresh } from "@/composables/useAutoRefresh";
 import { useFleetStore } from "@/stores/fleet";
-import { fleetApi, formatDateTime, type ConfigStatus } from "@navfleet/fleet-core";
+import { fleetApi, formatDateTime, type ConfigStatus } from "@/lib/fleet";
 import {
   clearStoredState,
   readStoredState,

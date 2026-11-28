@@ -7,7 +7,7 @@ import {
   type PublicUser,
   type UserRole,
 } from "@navfleet/shared";
-import type { SessionRecordView } from "@navfleet/fleet-core";
+import type { SessionRecordView } from "@/lib/fleet";
 import { notify } from "@/composables/useNotifications";
 
 /**

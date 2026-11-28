@@ -10,7 +10,7 @@ import { requestUrl } from "./helpers/requestUrl";
 
 /**
  * The cache, which is where this module's own two fixes are. The rasterization it
- * wraps is tested in `@navfleet/fleet-core` (23 cases) — here the questions are
+ * wraps is tested in `test/fleet/pointCloud.test.ts` — here the questions are
  * whether a theme switch produces a new image and whether the cache can grow without
  * limit.
  */

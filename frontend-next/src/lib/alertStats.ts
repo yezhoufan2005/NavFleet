@@ -1,4 +1,4 @@
-import type { AlertRecord } from "@navfleet/fleet-core";
+import type { AlertRecord } from "@/lib/fleet";
 import { SEVERITIES, type Severity } from "@navfleet/shared";
 
 /**

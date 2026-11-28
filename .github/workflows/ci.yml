@@ -69,18 +69,13 @@ jobs:
       # eslint and prettier produce the same verdict on 22 and 24 — so they run once, on the floor
       # of the matrix, instead of twice. Only what can actually differ across runtimes stays on
       # both legs: the tests and the build.
-      #
-      # shared 是全仓唯一曾经没有 lint 与 format 门禁的 workspace —— 根配置 ignore 了
-      # `packages/**`（那条是为 fleet-core 自带配置写的），于是它从两边同时漏了下去。
-      # 而它恰好是最不该没门禁的那个：前后端共同引用的领域类型单一来源。
       - if: matrix.node == 22
         run: npm run lint -w @navfleet/shared
       - if: matrix.node == 22
         run: npm run format:check -w @navfleet/shared
       - if: matrix.node == 22
         run: npm run typecheck -w @navfleet/shared
-      # 码表、消息规则、配置解析器与场景几何的测试跟着代码住在 shared 里，门槛在它自己的
-      # vitest.config.mts —— 之前这些测试挂在 fleet-core 名下，shared 的改动由别的包的覆盖率把关。
+      # shared's own coverage gate (packages/shared/vitest.config.mts).
       - run: npm run test:coverage -w @navfleet/shared
       - if: matrix.node == 22
         run: npm run lint -w navfleet-backend
@@ -112,15 +107,6 @@ jobs:
           node-version: ${{ matrix.node }}
       # Static checks (lint / format:check / typecheck / check:map-contrast) are Node-version
       # independent, so they run once on the matrix floor; tests and build stay on both legs.
-      #
-      # `@navfleet/fleet-core` is used only by the console, so its gates run here.
-      - if: matrix.node == 22
-        run: npm run lint -w @navfleet/fleet-core
-      - if: matrix.node == 22
-        run: npm run format:check -w @navfleet/fleet-core
-      - if: matrix.node == 22
-        run: npm run typecheck -w @navfleet/fleet-core
-      - run: npm run test:coverage -w @navfleet/fleet-core
       - if: matrix.node == 22
         run: npm run lint -w navfleet-console
       - if: matrix.node == 22

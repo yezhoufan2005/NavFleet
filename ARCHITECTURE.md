@@ -138,8 +138,7 @@ NavFleet/
 │  ├─ package.json
 │  └─ Dockerfile
 ├─ packages/
-│  ├─ shared/                # @navfleet/shared —— 领域类型单一来源，前后端共同引用
-│  └─ fleet-core/            # @navfleet/fleet-core —— 控制台的归一化与派生逻辑
+│  └─ shared/                # @navfleet/shared —— 领域类型单一来源，前后端共同引用
 ├─ e2e/                      # Playwright 端到端 + axe-core 无障碍审计
 ├─ config-runtime/
 │  ├─ fleet.json
@@ -329,7 +328,7 @@ PR #28 按职责拆开：
 | `reportsView.ts`         | 报表页的 KPI 汇总 / 时序序列 / CSV 的纯逻辑                    |
 | `wallView.ts`            | 大屏值班页的纯派生逻辑                                         |
 
-REST 访问层与纯归一化逻辑在 `packages/fleet-core`（`fleetApi.ts` / `fleetNormalize.ts` /
+REST 访问层与快照归一化在 `src/lib/fleet/`（`fleetApi.ts` / `fleetNormalize.ts` /
 `deviceTone.ts` …）。
 
 ### `src/router/` 与 `src/views/`

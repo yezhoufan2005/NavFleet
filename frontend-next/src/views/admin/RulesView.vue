@@ -18,7 +18,7 @@ import { FIELD_HELP } from "@/lib/fieldHelp";
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
 import { onBeforeRouteLeave } from "vue-router";
 import { useDirtySnapshot } from "@/composables/useDirtySnapshot";
-import { fleetApi } from "@navfleet/fleet-core";
+import { fleetApi } from "@/lib/fleet";
 import { DEFAULT_ALERT_RULES, type AlertRulesConfig, type RuleScope } from "@navfleet/shared";
 import PageHeader from "@/components/PageHeader.vue";
 import AppSectionTabs from "@/components/shell/AppSectionTabs.vue";

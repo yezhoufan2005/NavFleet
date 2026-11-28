@@ -3,7 +3,7 @@
  *
  * Owns the reactive fleet state, the derived views every page reads, and the
  * bootstrap sequence. Pure shaping logic and REST access live in
- * `@navfleet/fleet-core`, and the socket lives in `lib/realtimeLink.ts`; what is
+ * `lib/fleet`, and the socket lives in `lib/realtimeLink.ts`; what is
  * left here is the part that is genuinely about *this* application's state.
  *
  * Ported from the v1.0.0 store with three deliberate differences:
@@ -44,8 +44,8 @@ import {
   toTimestampMsOrNow,
   TRAIL_MAX_POINTS,
   TRAIL_MIN_DISTANCE,
-} from "@navfleet/fleet-core";
-import type { SceneDefinition } from "@navfleet/fleet-core";
+} from "@/lib/fleet";
+import type { SceneDefinition } from "@/lib/fleet";
 import { offlineAlertId, alertDisposition } from "@navfleet/shared";
 import type {
   AlertClearedPayload,
@@ -513,8 +513,7 @@ export const useFleetStore = defineStore("fleet", () => {
    *
    * This is what the overview page is for — "which few need me right now" rather
    * than "where is everyone". The ordering lives here rather than in the page so the
-   * wall display cannot invent a different answer to the same question, which is the
-   * argument that hoisted `deviceToneRank` into `fleet-core` in the first place.
+   * wall display cannot invent a different answer to the same question.
    */
   const devicesByAttention = computed<DeviceSnapshot[]>(() =>
     [...sortedDevices.value].sort((left, right) => {
@@ -1016,8 +1015,7 @@ export const useFleetStore = defineStore("fleet", () => {
    * A four-state indicator rather than a boolean, because "the API answered but
    * the socket is down" and "nothing is reachable" call for different actions from
    * whoever is watching. Derived here rather than in the component so a second
-   * consumer (the wall view) reads the same answer instead of re-deriving one —
-   * the same argument that hoisted device tone into `fleet-core`.
+   * consumer (the wall view) reads the same answer instead of re-deriving one.
    *
    * `connecting` is grouped with the bootstrap rather than with `reconnecting`, and
    * that distinction is a defect the first test on this found: every cold start
@@ -1102,16 +1100,10 @@ export const useFleetStore = defineStore("fleet", () => {
   /**
    * What the console holds when the backend cannot be reached: **nothing**, said plainly.
    *
-   * `fallbackFleetPayload.devices` and `sceneCatalog` used to be permanently empty
-   * constants in `fleet-core`, copied over from v1.0.0 verbatim, and five lookups across
-   * the two front ends never once hit them. So "the console shows demo content when the
-   * backend is down" had never been true in any release — and ingesting that empty payload
-   * dressed the absence up as a fleet of zero vehicles, which is a different and much more
-   * alarming statement than "we cannot reach the backend".
-   *
-   * An earlier change did this half (seed only the two label fields; leave the device map
-   * untouched so a reconnect merges into what was last known); 1.0.3 deleted the constants
-   * themselves, which had to wait because `fleet-core` is imported by the shipped v1.0.0 too.
+   * Only the two label fields are seeded; the device map is left untouched so a reconnect merges
+   * into what was last known. Ingesting an empty payload instead would dress the absence up as a
+   * fleet of zero vehicles, a different and much more alarming statement than "we cannot reach
+   * the backend".
    */
   const bootstrapEmptyState = (): void => {
     if (!state.fleetName) state.fleetName = fallbackFleetPayload.fleetName;
@@ -1211,12 +1203,6 @@ export const useFleetStore = defineStore("fleet", () => {
     connection,
     getSceneDefinition,
     loadSceneCatalog,
-    /*
-     * Not `getDeviceTone` / `hasPose` / `round` / `formatDateTime`. They were re-exported
-     * here and every consumer imports them straight from `@navfleet/fleet-core` instead,
-     * so the store was publishing four aliases nobody read — and, worse, publishing them
-     * made the store look like the place those helpers come from.
-     */
     ingestPayload,
     selectDevice,
     selectFormation,

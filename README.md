@@ -314,7 +314,6 @@ NavFleet/
 │  ├─ src/               # 20 条产品路由、web history、Tailwind v4 双主题、Reka UI、ECharts（懒加载）
 │  └─ test/              # Vitest + jsdom + @vue/test-utils
 ├─ packages/shared/      # @navfleet/shared —— 领域类型单一来源
-├─ packages/fleet-core/  # @navfleet/fleet-core —— 控制台的归一化 / 派生 / REST 访问逻辑
 ├─ e2e/                  # Playwright + axe-core（另含独立的 screenshots.config.ts）
 ├─ config-runtime/       # 运行期配置与地图资源（热加载，不进镜像）
 ├─ deploy/               # compose 编排、nginx、mosquitto、prometheus、grafana、文档、脚本
@@ -488,12 +487,12 @@ npm run check:deploy       # 部署接线：nginx 上游 / 叠加文件 / 镜像
 只有第三个能回答这类问题：`/docs` 有没有真被边缘路由、`/metrics` 在边缘是不是 SPA 兜底、broker 凭据
 对不对、Mongo 落库到查询是否通。
 
-| 门禁     | 数量    | 说明                                                                                           |
-| -------- | ------- | ---------------------------------------------------------------------------------------------- |
-| 后端测试 | **612** | Vitest + supertest：路由、鉴权、校验、迁移、错误中间件、WS、配置注册表、Mongo 语句形状         |
-| 前端测试 | **701** | Vitest + jsdom：store、实时链路、视图交互、composable（`navfleet-console`；fleet-core 另 168） |
-| E2E      | **87**  | Playwright：登录、总览、地图、消息、历史回放、报表、大屏、404 + axe-core 无障碍审计（控制台）  |
-| 覆盖率   | ratchet | 前后端各有阈值，只许上调，不许为了让红变绿而下调                                               |
+| 门禁     | 数量    | 说明                                                                                          |
+| -------- | ------- | --------------------------------------------------------------------------------------------- |
+| 后端测试 | **612** | Vitest + supertest：路由、鉴权、校验、迁移、错误中间件、WS、配置注册表、Mongo 语句形状        |
+| 前端测试 | **701** | Vitest + jsdom：store、实时链路、视图交互、composable（`navfleet-console`）                   |
+| E2E      | **87**  | Playwright：登录、总览、地图、消息、历史回放、报表、大屏、404 + axe-core 无障碍审计（控制台） |
+| 覆盖率   | ratchet | 前后端各有阈值，只许上调，不许为了让红变绿而下调                                              |
 
 CI 在 Node 22 / 24 上跑部署接线、backend + shared、console 与 E2E 分片。提交前 husky + lint-staged 会对暂存文件跑 prettier；完整门禁仍在 CI。约定式提交 +
 release-please 自动出 CHANGELOG 与 GHCR 镜像。贡献流程见 [CONTRIBUTING.md](CONTRIBUTING.md)。

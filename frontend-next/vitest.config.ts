@@ -48,7 +48,7 @@ export default defineConfig({
       ],
       // Calibrated from the first real measurement rather than guessed —
       // 94.07 / 88.07 / 89.23 / 94.07 — with a couple of points of headroom, the
-      // same way the fleet-core thresholds were set. These were deliberately left
+      // same way the other workspaces' thresholds were set. These were deliberately left
       // empty at first: with one button and one page, any number would have been
       // measuring the scaffold rather than the code.
       //

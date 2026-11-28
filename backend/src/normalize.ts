@@ -208,9 +208,7 @@ export type RuleMembership = (
 
 /**
  * The rule alerts for a snapshot, under the given rules (defaults when the store passes
- * none). A thin adapter over the shared evaluator: the low-battery threshold and the
- * offline alert used to be written out here *and* in `fleetNormalize.ts`, drifting on the
- * `round` vs `toFixed` detail text at least once. `rules` is how a deployment's
+ * none). A thin adapter over the shared evaluator. `rules` is how a deployment's
  * `rules.json` reaches ingest — see `ConfigRegistry.getAlertRules`.
  */
 const buildRuleAlerts = (

@@ -30,6 +30,8 @@ import {
   parseScenes,
   parseVehicles,
   isRecord,
+  PCD_HEADER_SCAN_BYTES,
+  readPcdHeader,
 } from "@navfleet/shared";
 import { config, runtimePaths } from "./config";
 import { MERGE_SPECS, mergeConfig } from "./configMerge";
@@ -130,9 +132,6 @@ const isWithin = (root: string, filePath: string): boolean => {
   return relative !== "" && !relative.startsWith("..") && !path.isAbsolute(relative);
 };
 
-/** How far into a .pcd to look for its `DATA` line — the same bound the console's parser uses. */
-const PCD_HEADER_SCAN_BYTES = 64 * 1024;
-
 /** A URL's extension as `validateSceneAsset` would name it (`.jpeg` is stored as `jpg`). */
 const normalizedExtension = (url: string): string => {
   const ext = path.extname(url).slice(1).toLowerCase();
@@ -198,15 +197,13 @@ const validateSceneAsset = (kind: SceneAssetKind, buffer: Buffer): string => {
       if (!/(^|\n)\s*#|VERSION|FIELDS/i.test(head)) {
         throw new SceneAssetValidationError("point cloud does not look like a .pcd file");
       }
-      // The console reads `DATA binary` only. A compressed or ASCII body would parse as garbage
-      // and draw an empty backdrop with no error, so it is refused here instead.
-      const data = /(?:^|\n)DATA[ \t]+(\S+)/i
-        .exec(buffer.subarray(0, PCD_HEADER_SCAN_BYTES).toString("latin1"))?.[1]
-        ?.toLowerCase();
-      if (data !== "binary") {
+      // The console's reader, so anything it cannot draw (a compressed or ASCII body would
+      // render as an empty backdrop with no error) is refused here instead.
+      const pcd = readPcdHeader(buffer.subarray(0, PCD_HEADER_SCAN_BYTES).toString("latin1"));
+      if (!pcd.ok) {
         throw new SceneAssetValidationError(
-          data
-            ? `point cloud is DATA ${data}; only DATA binary is supported`
+          pcd.reason === "unsupported-data"
+            ? `point cloud is DATA ${pcd.dataType}; only DATA binary is supported`
             : "point cloud has no DATA line",
         );
       }

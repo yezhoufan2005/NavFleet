@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { createMemoryHistory, createRouter, type Router } from "vue-router";
 import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
-import { fleetApi, type AuditRecord } from "@navfleet/fleet-core";
+import { fleetApi, type AuditRecord } from "@/lib/fleet";
 import AuditView from "@/views/admin/AuditView.vue";
 import UiSelect from "@/components/ui/UiSelect.vue";
 import UiMultiSelect from "@/components/ui/UiMultiSelect.vue";

@@ -36,7 +36,7 @@ import TopNSelect from "@/components/charts/TopNSelect.vue";
 import { useLatestRequest } from "@/composables/useLatestRequest";
 import { useChartTheme } from "@/composables/useChartTheme";
 import { useFleetStore } from "@/stores/fleet";
-import { fleetApi } from "@navfleet/fleet-core";
+import { fleetApi } from "@/lib/fleet";
 import {
   REPORT_RANGE_LABELS,
   type AlertStatsReport,

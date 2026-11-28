@@ -1,6 +1,6 @@
 import { computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { deviceToneRank, getDeviceTone, parseTimestampMs } from "@navfleet/fleet-core";
+import { deviceToneRank, getDeviceTone, parseTimestampMs } from "@/lib/fleet";
 import type { DeviceSnapshot } from "@navfleet/shared";
 
 /**

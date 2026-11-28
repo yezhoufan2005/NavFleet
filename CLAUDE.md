@@ -20,7 +20,6 @@ npm workspaces，单一根 lockfile，一律在仓库根安装（`npm ci`）。
 - `packages/shared`（`@navfleet/shared`）：类型、契约与前后端共用的纯逻辑
 - `backend`（`navfleet-backend`）：Express 5 + ws + mqtt + MongoDB；`backend/sim` 是演示模拟器
 - `frontend-next`（`navfleet-console`）：Vue 3 控制台（含大屏 `/wall`）
-- `packages/fleet-core`：控制台的无框架逻辑
 - `e2e`（Playwright + axe）、`config-runtime`（运行期配置与示范车队）、`deploy`（Compose、nginx、运维文档）、`scripts`
 
 ## 验证

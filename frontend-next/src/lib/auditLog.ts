@@ -1,5 +1,5 @@
 import type { AuditAction, Capability, UserRole } from "@navfleet/shared";
-import type { AuditRecord } from "@navfleet/fleet-core";
+import type { AuditRecord } from "@/lib/fleet";
 import { CAPABILITY_LABELS, ROLE_LABELS } from "@/lib/accessLabels";
 
 /**

@@ -14,7 +14,7 @@
  */
 import { computed, onMounted, ref, nextTick, watch } from "vue";
 import { useDirtySnapshot } from "@/composables/useDirtySnapshot";
-import { fleetApi, type AdminUser } from "@navfleet/fleet-core";
+import { fleetApi, type AdminUser } from "@/lib/fleet";
 import { canGrantCapabilities, type RbacGroup, type RbacRole } from "@navfleet/shared";
 import PageHeader from "@/components/PageHeader.vue";
 import UiLoading from "@/components/ui/UiLoading.vue";

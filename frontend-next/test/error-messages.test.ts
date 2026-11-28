@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { ApiError } from "@navfleet/fleet-core";
+import { ApiError } from "@/lib/fleet";
 import { loadErrorMessage, makeMessageFor } from "@/lib/errorMessages";
 
 describe("makeMessageFor", () => {

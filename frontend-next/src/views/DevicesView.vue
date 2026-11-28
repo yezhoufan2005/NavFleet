@@ -41,7 +41,7 @@ import { useDeviceView } from "@/composables/useDeviceView";
 import { useDeviceSort } from "@/composables/useDeviceSort";
 import type { DeviceSortKey } from "@/composables/useDeviceSort";
 import type { DeviceLayoutPreference, MapSurface } from "@/composables/useDeviceView";
-import { deviceToneLabels, formatStamp, getDeviceTone } from "@navfleet/fleet-core";
+import { deviceToneLabels, formatStamp, getDeviceTone } from "@/lib/fleet";
 import { formatSoc } from "@navfleet/shared";
 
 const fleet = useFleetStore();

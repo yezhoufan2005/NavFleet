@@ -1,9 +1,9 @@
-import { asText, formatDateTime } from "./fleetNormalize";
+import { formatDateTime } from "./fleetNormalize";
 
 /**
  * Display formatters shared by the views.
  *
- * One copy for both consoles' views. They render telemetry for humans and all fall back
+ * One copy for every view. They render telemetry for humans and all fall back
  * to the `--` placeholder rather than showing NaN/undefined.
  */
 
@@ -38,17 +38,6 @@ export function formatNumber(value: unknown, digits = 2, unit = ""): string {
     return "--";
   }
   return `${numeric.toFixed(digits)}${unit}`;
-}
-
-/** Raw value as text; "--" for null / undefined / empty string, and for anything non-scalar. */
-export function formatValue(value: unknown): string {
-  if (value === null || value === undefined || value === "") {
-    return "--";
-  }
-  // `String(value)` here rendered an object as `"[object Object]"` **on the page**. `"--"`
-  // is this function's own word for "nothing to show", and a field that should hold a
-  // scalar but holds an object has nothing to show.
-  return asText(value, "--");
 }
 
 /** Localised timestamp; "--" when absent. */

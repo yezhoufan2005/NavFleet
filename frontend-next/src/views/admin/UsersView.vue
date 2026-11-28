@@ -11,12 +11,8 @@
  */
 import { computed, onMounted, ref, watch, nextTick } from "vue";
 import { useDirtySnapshot } from "@/composables/useDirtySnapshot";
-import {
-  fleetApi,
-  type AdminUser,
-  type SessionRecordView,
-  type UserRoleName,
-} from "@navfleet/fleet-core";
+import { fleetApi, type AdminUser, type SessionRecordView } from "@/lib/fleet";
+import type { UserRole } from "@navfleet/shared";
 import PageHeader from "@/components/PageHeader.vue";
 import UiLoading from "@/components/ui/UiLoading.vue";
 import UiBusyRegion from "@/components/ui/UiBusyRegion.vue";
@@ -35,7 +31,7 @@ import { useFieldErrors } from "@/composables/useFieldErrors";
 import { useAuth } from "@/composables/useAuth";
 import { vOverflowTitle } from "@/directives/overflowTitle";
 
-const ALL_ROLES = Object.keys(ROLE_LABELS) as UserRoleName[];
+const ALL_ROLES = Object.keys(ROLE_LABELS) as UserRole[];
 
 const ERROR_MESSAGES: Record<string, string> = {
   conflict: "用户名已存在（不区分大小写）",
@@ -100,7 +96,7 @@ const lockReason = (user: AdminUser): string | undefined =>
       : undefined;
 
 /** Roles the caller may hand out: any for an admin, otherwise only those below its own. */
-const ROLE_RANK: Record<UserRoleName, number> = {
+const ROLE_RANK: Record<UserRole, number> = {
   viewer: 0,
   operator: 1,
   admin: 2,
@@ -129,7 +125,7 @@ const { errors, clearOn, setErrors, report } = useFieldErrors();
 // Shared form fields (a subset is used per mode).
 const fUsername = ref("");
 const fPassword = ref("");
-const fRole = ref<UserRoleName>("viewer");
+const fRole = ref<UserRole>("viewer");
 const fDisplayName = ref("");
 const fEmail = ref("");
 const fPhone = ref("");

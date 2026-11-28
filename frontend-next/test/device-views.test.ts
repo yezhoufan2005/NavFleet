@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { createPinia, setActivePinia } from "pinia";
 import { createMemoryHistory, createRouter } from "vue-router";
 import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
-import { fleetApi, formatStamp } from "@navfleet/fleet-core";
+import { fleetApi, formatStamp } from "@/lib/fleet";
 import DevicesView from "@/views/DevicesView.vue";
 import UiSelect from "@/components/ui/UiSelect.vue";
 import UiMultiSelect from "@/components/ui/UiMultiSelect.vue";
