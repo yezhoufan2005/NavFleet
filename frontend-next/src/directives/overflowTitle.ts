@@ -36,9 +36,7 @@ const apply = (el: Host): void => {
 export const vOverflowTitle: Directive<Host, string | undefined> = {
   mounted(el, binding) {
     const observer =
-      typeof ResizeObserver === "undefined"
-        ? null
-        : new ResizeObserver(() => apply(el));
+      typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => apply(el));
     el.__overflowTitle = { observer, text: binding.value };
     observer?.observe(el);
     apply(el);

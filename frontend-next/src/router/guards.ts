@@ -1,9 +1,5 @@
 import { watch } from "vue";
-import type {
-  RouteLocationNormalized,
-  RouteLocationRaw,
-  RouteMeta,
-} from "vue-router";
+import type { RouteLocationNormalized, RouteLocationRaw, RouteMeta } from "vue-router";
 import type { AuthStatus } from "@/composables/useAuth";
 import type { Capability, PublicUser } from "@navfleet/shared";
 
@@ -32,10 +28,7 @@ export interface AuthGuardState {
   capabilities?: readonly Capability[];
 }
 
-export type AuthGuardTarget = Pick<
-  RouteLocationNormalized,
-  "name" | "fullPath"
-> & {
+export type AuthGuardTarget = Pick<RouteLocationNormalized, "name" | "fullPath"> & {
   meta?: RouteMeta;
 };
 
@@ -64,10 +57,7 @@ export const safeRedirectPath = (value: unknown): string | null =>
  */
 export const AUTH_RESOLVE_TIMEOUT_MS = 8000;
 
-const waitForAuthResolution = (
-  state: AuthGuardState,
-  timeoutMs: number,
-): Promise<AuthStatus> =>
+const waitForAuthResolution = (state: AuthGuardState, timeoutMs: number): Promise<AuthStatus> =>
   new Promise((resolve) => {
     if (state.status !== "unknown") {
       resolve(state.status);
@@ -95,19 +85,14 @@ const waitForAuthResolution = (
     );
   });
 
-export const createAuthGuard = (
-  state: AuthGuardState,
-  options: { timeoutMs?: number } = {},
-) => {
+export const createAuthGuard = (state: AuthGuardState, options: { timeoutMs?: number } = {}) => {
   const timeoutMs = options.timeoutMs ?? AUTH_RESOLVE_TIMEOUT_MS;
 
   return async (to: AuthGuardTarget): Promise<true | RouteLocationRaw> => {
     if (to.name === AUTH_FALLBACK_ROUTE_NAME) return true;
 
     const status =
-      state.status === "unknown"
-        ? await waitForAuthResolution(state, timeoutMs)
-        : state.status;
+      state.status === "unknown" ? await waitForAuthResolution(state, timeoutMs) : state.status;
 
     if (status === "anonymous") {
       // `replace` so a rejected deep link does not sit in history, where Back
@@ -130,18 +115,13 @@ export const createAuthGuard = (
     // allowed, so no redirect loop). Defence in depth behind the nav hiding the entry.
     const held = state.capabilities ?? [];
     const meta = to.meta as
-      | { capability?: Capability; capabilities?: readonly Capability[] }
-      | undefined;
+      { capability?: Capability; capabilities?: readonly Capability[] } | undefined;
     const required = meta?.capability;
     if (required && !held.includes(required)) {
       return { name: AUTH_FALLBACK_ROUTE_NAME, replace: true };
     }
     const anyOf = meta?.capabilities;
-    if (
-      anyOf &&
-      anyOf.length > 0 &&
-      !anyOf.some((capability) => held.includes(capability))
-    ) {
+    if (anyOf && anyOf.length > 0 && !anyOf.some((capability) => held.includes(capability))) {
       return { name: AUTH_FALLBACK_ROUTE_NAME, replace: true };
     }
 

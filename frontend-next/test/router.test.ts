@@ -2,11 +2,7 @@ import { describe, it, expect, afterEach } from "vitest";
 import { createMemoryHistory } from "vue-router";
 import { mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
-import {
-  capabilitiesForRole,
-  type Capability,
-  type UserRole,
-} from "@navfleet/shared";
+import { capabilitiesForRole, type Capability, type UserRole } from "@navfleet/shared";
 import { createAppRouter, NAV_SECTIONS, routes } from "@/router";
 import { useAuth, __resetAuth } from "@/composables/useAuth";
 import AppSidebarNav from "@/components/shell/AppSidebarNav.vue";
@@ -133,9 +129,7 @@ describe("route table", () => {
     // The nav list lives beside the table rather than inside it, so this is what
     // keeps a renamed route from leaving a dead link in the sidebar.
     const router = createAppRouter(createMemoryHistory());
-    const names = new Set(
-      router.getRoutes().map((record) => record.name as string | undefined),
-    );
+    const names = new Set(router.getRoutes().map((record) => record.name as string | undefined));
     for (const section of NAV_SECTIONS) {
       expect(names, section.label).toContain(section.routeName);
     }
@@ -146,9 +140,7 @@ describe("route table", () => {
     const wall = router.getRoutes().find((record) => record.name === "wall");
 
     expect(wall?.meta.bare).toBe(true);
-    expect(NAV_SECTIONS.map((section) => section.routeName)).not.toContain(
-      "wall",
-    );
+    expect(NAV_SECTIONS.map((section) => section.routeName)).not.toContain("wall");
   });
 
   it("keeps the chart harness out of the navigation and out of the shell", async () => {
@@ -158,9 +150,7 @@ describe("route table", () => {
     await router.push("/__charts-perf");
 
     expect(router.currentRoute.value.meta.bare).toBe(true);
-    expect(NAV_SECTIONS.map((section) => section.routeName)).not.toContain(
-      "charts-perf",
-    );
+    expect(NAV_SECTIONS.map((section) => section.routeName)).not.toContain("charts-perf");
   });
 
   it("answers an unknown address with the not-found view rather than a redirect", async () => {
@@ -222,18 +212,14 @@ describe("primary navigation", () => {
     // for the same nested-record reason 设备 does.
     for (const path of ["/access", "/access/roles", "/access/groups"]) {
       const wrapper = await mountNav(path);
-      expect(link(wrapper, "用户")?.classes().join(" "), path).toContain(
-        ACTIVE,
-      );
+      expect(link(wrapper, "用户")?.classes().join(" "), path).toContain(ACTIVE);
     }
   });
 
   it("keeps 部署 lit on any of its tabs (1.6.2 IA)", async () => {
     for (const path of ["/deploy", "/deploy/scenes", "/deploy/codebook"]) {
       const wrapper = await mountNav(path);
-      expect(link(wrapper, "部署")?.classes().join(" "), path).toContain(
-        ACTIVE,
-      );
+      expect(link(wrapper, "部署")?.classes().join(" "), path).toContain(ACTIVE);
     }
   });
 
@@ -294,17 +280,13 @@ describe("部署 landing", () => {
   };
 
   it("opens 车辆 for a caller who holds vehicles:write", async () => {
-    expect(await landAt(["vehicles:write", "codebook:write"])).toBe(
-      "deploy-vehicles",
-    );
+    expect(await landAt(["vehicles:write", "codebook:write"])).toBe("deploy-vehicles");
   });
 
   it("sends a caller without vehicles:write on to the first tab they hold", async () => {
     // The demo shift operators hold only codebook:write (报码维护). 车辆 would be a page whose data
     // they may not read, and with a single tab there is no strip to find 报码字典 from.
     expect(await landAt(["codebook:write"])).toBe("deploy-codebook");
-    expect(await landAt(["codebook:write", "scenes:write"])).toBe(
-      "deploy-scenes",
-    );
+    expect(await landAt(["codebook:write", "scenes:write"])).toBe("deploy-scenes");
   });
 });

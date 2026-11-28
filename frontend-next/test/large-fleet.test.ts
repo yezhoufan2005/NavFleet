@@ -126,9 +126,7 @@ describe("large fleet rendering", () => {
     ingest(45);
     const wrapper = await mountList();
     const idsOf = () =>
-      wrapper
-        .findAll("tbody tr.device-row td:nth-child(4)")
-        .map((cell) => cell.text());
+      wrapper.findAll("tbody tr.device-row td:nth-child(4)").map((cell) => cell.text());
 
     expect(idsOf()[0]).toBe("agv-0001");
     await wrapper
@@ -148,9 +146,7 @@ describe("large fleet rendering", () => {
   it("changes page size via the per-page dropdown and records it in the URL", async () => {
     ingest(45);
     const wrapper = await mountList();
-    expect(wrapper.get("nav[aria-label='分页']").text()).toContain(
-      "第 1 / 5 页",
-    );
+    expect(wrapper.get("nav[aria-label='分页']").text()).toContain("第 1 / 5 页");
 
     const sizeSelect = wrapper
       .findAllComponents(UiSelect)
@@ -191,22 +187,15 @@ describe("large fleet rendering", () => {
     // A search that still spans two pages: on page 2 it used to stay on page 2.
     ingest(45);
     const wrapper = await mountList();
-    const nextPage = () =>
-      wrapper.findAll("button").find((b) => b.text() === "下一页")!;
+    const nextPage = () => wrapper.findAll("button").find((b) => b.text() === "下一页")!;
     await nextPage().trigger("click");
     await flushPromises();
-    expect(wrapper.get("nav[aria-label='分页']").text()).toContain(
-      "第 2 / 5 页",
-    );
+    expect(wrapper.get("nav[aria-label='分页']").text()).toContain("第 2 / 5 页");
 
     // agv-0010…0019 and agv-0020…0029: 20 matches, two pages.
-    await wrapper
-      .find("input[aria-label='搜索设备']")
-      .setValue("agv-001 | agv-002");
+    await wrapper.find("input[aria-label='搜索设备']").setValue("agv-001 | agv-002");
     await flushPromises();
-    expect(wrapper.get("nav[aria-label='分页']").text()).toContain(
-      "第 1 / 2 页",
-    );
+    expect(wrapper.get("nav[aria-label='分页']").text()).toContain("第 1 / 2 页");
   });
 
   it("keeps the per-device node count bounded", async () => {
@@ -214,8 +203,7 @@ describe("large fleet rendering", () => {
 
     const wrapper = await mountList();
     const rows = wrapper.findAll("tbody tr.device-row");
-    const nodesPerDevice =
-      wrapper.get("tbody").element.querySelectorAll("*").length / rows.length;
+    const nodesPerDevice = wrapper.get("tbody").element.querySelectorAll("*").length / rows.length;
 
     // Measured, not assumed: 10 nodes per row — the `tr`, its six `td`, the status
     // cell's wrapper span and its dot, and the device link. v1.0.0's list of buttons
@@ -255,9 +243,7 @@ describe("large fleet rendering", () => {
       wrapper.unmount();
     }
 
-    console.log(
-      `\n  large-fleet timings (jsdom, indicative only)\n  ${timings.join("\n  ")}\n`,
-    );
+    console.log(`\n  large-fleet timings (jsdom, indicative only)\n  ${timings.join("\n  ")}\n`);
     expect(timings).toHaveLength(4);
   });
 });

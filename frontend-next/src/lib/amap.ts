@@ -40,13 +40,11 @@ const LOADER_SELECTOR = 'script[data-amap-loader="true"]';
 const AMAP_PLUGIN_LIST = ["AMap.Scale"];
 
 const AMAP_KEY = import.meta.env.VITE_AMAP_KEY?.trim();
-const AMAP_SECURITY_JS_CODE =
-  import.meta.env.VITE_AMAP_SECURITY_JS_CODE?.trim();
+const AMAP_SECURITY_JS_CODE = import.meta.env.VITE_AMAP_SECURITY_JS_CODE?.trim();
 
 let amapPromise: Promise<unknown> | null = null;
 
-export const hasAmapConfig = (): boolean =>
-  Boolean(AMAP_KEY && AMAP_SECURITY_JS_CODE);
+export const hasAmapConfig = (): boolean => Boolean(AMAP_KEY && AMAP_SECURITY_JS_CODE);
 
 export const getAmapConfigError = (): string => {
   // Naming the file that actually needs editing, and `.env.example` beside it —
@@ -75,8 +73,7 @@ const settleFromWindow = (
 
 const awaitExistingScript = (script: Element): Promise<unknown> =>
   new Promise<unknown>((resolve, reject) => {
-    const state = (script as HTMLScriptElement).dataset.amapState as
-      LoaderState | undefined;
+    const state = (script as HTMLScriptElement).dataset.amapState as LoaderState | undefined;
 
     // Already finished: its events will never fire again, so answer from the state
     // it recorded. This is the branch whose absence made the loader hang.

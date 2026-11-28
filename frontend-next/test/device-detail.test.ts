@@ -3,12 +3,7 @@ import { createPinia, setActivePinia } from "pinia";
 import { createMemoryHistory, createRouter } from "vue-router";
 import type { Router } from "vue-router";
 import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
-import {
-  controlModeMap,
-  describeEnum,
-  fleetApi,
-  formatStamp,
-} from "@navfleet/fleet-core";
+import { controlModeMap, describeEnum, fleetApi, formatStamp } from "@navfleet/fleet-core";
 import type { HistorySample } from "@navfleet/fleet-core";
 import DeviceDetailView from "@/views/DeviceDetailView.vue";
 import DeviceLiveTab from "@/components/device/DeviceLiveTab.vue";
@@ -32,10 +27,7 @@ enableAutoUnmount(afterEach);
  * `e2e/specs/console-charts.spec.ts`.
  */
 vi.mock("@/components/charts/timeSeriesOption", async (importOriginal) => {
-  const actual =
-    await importOriginal<
-      typeof import("@/components/charts/timeSeriesOption")
-    >();
+  const actual = await importOriginal<typeof import("@/components/charts/timeSeriesOption")>();
   return {
     ...actual,
     echarts: {
@@ -129,9 +121,7 @@ const mountDetail = async (deviceId = "agv-01", tab?: string) => {
   // The 曲线 tab fetches history on mount; wait until that request has settled so the
   // chart (or its empty state) has rendered rather than the loading placeholder.
   if (tab === "charts") {
-    await vi.waitFor(() =>
-      expect(wrapper.text()).not.toContain("正在加载历史数据"),
-    );
+    await vi.waitFor(() => expect(wrapper.text()).not.toContain("正在加载历史数据"));
   }
   return wrapper;
 };
@@ -230,9 +220,7 @@ describe("报码解读", () => {
       info_code: code(1101),
     });
     const wrapper = await mountDetail();
-    const articles = wrapper
-      .find("section[aria-labelledby='codes-heading']")
-      .findAll("article");
+    const articles = wrapper.find("section[aria-labelledby='codes-heading']").findAll("article");
 
     expect(articles).toHaveLength(3);
     expect(articles[0]?.text()).toContain("告警");
@@ -254,9 +242,7 @@ describe("报码解读", () => {
     const codes = wrapper.get("section[aria-labelledby='codes-heading']");
     expect(codes.text()).toBe("报码解读");
     expect(wrapper.text()).not.toContain("当前没有活跃报码");
-    expect(wrapper.get(".top-cards").attributes("style")).toContain(
-      "--top-columns: 3.25rem 1fr",
-    );
+    expect(wrapper.get(".top-cards").attributes("style")).toContain("--top-columns: 3.25rem 1fr");
   });
 
   it("keeps two flat placeholders side by side when there is neither a code nor a task", async () => {
@@ -335,21 +321,15 @@ describe("遥测面板", () => {
     expect(text).toContain("任务状态");
     // Read-only: the task card offers nothing to press.
     expect(
-      block
-        .findAll("button")
-        .filter((b) => !b.attributes("aria-label")?.includes("说明")),
+      block.findAll("button").filter((b) => !b.attributes("aria-label")?.includes("说明")),
     ).toHaveLength(0);
   });
 
   it("folds 当前任务 to a placeholder when the vehicle reports no task", async () => {
     seed({ error_code: code(5102), task: null });
     const wrapper = await mountDetail();
-    expect(wrapper.get("section[aria-labelledby='task-heading']").text()).toBe(
-      "当前任务",
-    );
-    expect(wrapper.get(".top-cards").attributes("style")).toContain(
-      "--top-columns: 1fr 3.25rem",
-    );
+    expect(wrapper.get("section[aria-labelledby='task-heading']").text()).toBe("当前任务");
+    expect(wrapper.get(".top-cards").attributes("style")).toContain("--top-columns: 1fr 3.25rem");
   });
 
   it("explains an enum code on hover, not just names it", async () => {
@@ -359,21 +339,13 @@ describe("遥测面板", () => {
     seed();
     const wrapper = await mountDetail();
 
-    const described = wrapper
-      .findAll("dd")
-      .filter((cell) => cell.attributes("title"));
+    const described = wrapper.findAll("dd").filter((cell) => cell.attributes("title"));
     expect(described.length).toBeGreaterThanOrEqual(2);
 
-    const controlMode = described.find((cell) =>
-      cell.text().includes("遥控接管"),
-    );
-    expect(controlMode?.attributes("title")).toBe(
-      describeEnum(2, controlModeMap),
-    );
+    const controlMode = described.find((cell) => cell.text().includes("遥控接管"));
+    expect(controlMode?.attributes("title")).toBe(describeEnum(2, controlModeMap));
     // Announced too — `title` alone on a non-interactive element is not reliable.
-    expect(controlMode?.attributes("aria-description")).toBe(
-      describeEnum(2, controlModeMap),
-    );
+    expect(controlMode?.attributes("aria-description")).toBe(describeEnum(2, controlModeMap));
     expect(controlMode?.classes()).not.toContain("hover:underline");
 
     // A plain number has no sentence to carry.
@@ -482,9 +454,7 @@ describe("视图切换", () => {
     const wrapper = await mountDetail();
 
     expect(tabLinks(wrapper)).toEqual(["实时", "曲线", "回放", "消息史"]);
-    expect(tabStrip(wrapper).find("a[aria-current='page']").text()).toBe(
-      "实时",
-    );
+    expect(tabStrip(wrapper).find("a[aria-current='page']").text()).toBe("实时");
   });
 
   it("opens the tab named in the URL, so a playback is a link", async () => {
@@ -492,9 +462,7 @@ describe("视图切换", () => {
     seed();
     const wrapper = await mountDetail("agv-01", "charts");
 
-    expect(tabStrip(wrapper).find("a[aria-current='page']").text()).toBe(
-      "曲线",
-    );
+    expect(tabStrip(wrapper).find("a[aria-current='page']").text()).toBe("曲线");
   });
 
   it("links each tab to its own route rather than a query toggle", async () => {
@@ -571,9 +539,7 @@ describe("曲线", () => {
     // Each card shows its live chart straight away, seeded by a from/to query — never the
     // three-day even-sampled span, which is only fetched when 历史 is selected.
     expect(wrapper.findAllComponents(TimeSeriesChart)).toHaveLength(2);
-    expect(
-      getHistory.mock.calls.every(([, p]) => p?.sampling === undefined),
-    ).toBe(true);
+    expect(getHistory.mock.calls.every(([, p]) => p?.sampling === undefined)).toBe(true);
     expect(getHistory.mock.calls[0]?.[1]).toMatchObject({
       from: expect.any(String),
       to: expect.any(String),

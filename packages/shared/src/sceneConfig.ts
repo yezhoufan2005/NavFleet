@@ -27,9 +27,7 @@ const sceneId = (value: unknown, label: string): string => {
   }
   const id = value.trim();
   if (!/^[A-Za-z0-9._-]+$/.test(id) || /^\.+$/.test(id)) {
-    throw new Error(
-      `${label} may only contain letters, digits, dot, underscore, hyphen`,
-    );
+    throw new Error(`${label} may only contain letters, digits, dot, underscore, hyphen`);
   }
   return id;
 };
@@ -42,10 +40,7 @@ const optionalString = (value: unknown, label: string): string | undefined => {
 
 /** An asset URL the console will fetch: it must live under `/scene-maps/`, the one tree the
  *  backend serves and the traversal guard confines writes to. */
-const optionalAssetUrl = (
-  value: unknown,
-  label: string,
-): string | undefined => {
+const optionalAssetUrl = (value: unknown, label: string): string | undefined => {
   const url = optionalString(value, label);
   if (url === undefined) return undefined;
   if (!url.startsWith("/scene-maps/")) {
@@ -74,8 +69,7 @@ const requirePositive = (value: unknown, label: string): number => {
 /** Pixel dimensions: a whole number of pixels. */
 const requirePositiveInteger = (value: unknown, label: string): number => {
   const n = requirePositive(value, label);
-  if (!Number.isInteger(n))
-    throw new Error(`${label} must be a whole number of pixels`);
+  if (!Number.isInteger(n)) throw new Error(`${label} must be a whole number of pixels`);
   return n;
 };
 
@@ -84,10 +78,7 @@ const optionalFinite = (value: unknown, label: string): number | undefined => {
   return requireFinite(value, label);
 };
 
-const parseOrigin = (
-  value: unknown,
-  label: string,
-): SceneMapDefinition["origin"] => {
+const parseOrigin = (value: unknown, label: string): SceneMapDefinition["origin"] => {
   if (value === undefined || value === null) return { x: 0, y: 0, yaw: 0 };
   const raw = asObject(value, label);
   return {
@@ -97,10 +88,7 @@ const parseOrigin = (
   };
 };
 
-const parseBounds = (
-  value: unknown,
-  label: string,
-): SceneMapDefinition["bounds"] => {
+const parseBounds = (value: unknown, label: string): SceneMapDefinition["bounds"] => {
   if (value === undefined || value === null) return undefined;
   const raw = asObject(value, label);
   const bounds = {
@@ -110,17 +98,12 @@ const parseBounds = (
     maxY: requireFinite(raw.maxY, `${label}.maxY`),
   };
   // An inverted or empty box would collapse the viewport (zero width/height to fit).
-  if (bounds.maxX <= bounds.minX)
-    throw new Error(`${label}.maxX must be greater than minX`);
-  if (bounds.maxY <= bounds.minY)
-    throw new Error(`${label}.maxY must be greater than minY`);
+  if (bounds.maxX <= bounds.minX) throw new Error(`${label}.maxX must be greater than minX`);
+  if (bounds.maxY <= bounds.minY) throw new Error(`${label}.maxY must be greater than minY`);
   return bounds;
 };
 
-const parseDefaultView = (
-  value: unknown,
-  label: string,
-): SceneMapDefinition["defaultView"] => {
+const parseDefaultView = (value: unknown, label: string): SceneMapDefinition["defaultView"] => {
   if (value === undefined || value === null) return undefined;
   const raw = asObject(value, label);
   return {
@@ -138,10 +121,8 @@ const parseProjectionOrigin = (
   const raw = asObject(value, label);
   const lat = requireFinite(raw.lat, `${label}.lat`);
   const lng = requireFinite(raw.lng, `${label}.lng`);
-  if (lat < -90 || lat > 90)
-    throw new Error(`${label}.lat must be between -90 and 90`);
-  if (lng < -180 || lng > 180)
-    throw new Error(`${label}.lng must be between -180 and 180`);
+  if (lat < -90 || lat > 90) throw new Error(`${label}.lat must be between -90 and 90`);
+  if (lng < -180 || lng > 180) throw new Error(`${label}.lng must be between -180 and 180`);
   return { lat, lng };
 };
 
@@ -169,15 +150,9 @@ const parseScene = (value: unknown, label: string): SceneMapDefinition => {
   if (imageUrl) scene.imageUrl = imageUrl;
   const osmUrl = optionalAssetUrl(raw.osmUrl, `${label}.osmUrl`);
   if (osmUrl) scene.osmUrl = osmUrl;
-  const pointCloudUrl = optionalAssetUrl(
-    raw.pointCloudUrl,
-    `${label}.pointCloudUrl`,
-  );
+  const pointCloudUrl = optionalAssetUrl(raw.pointCloudUrl, `${label}.pointCloudUrl`);
   if (pointCloudUrl) scene.pointCloudUrl = pointCloudUrl;
-  const pointCloudMetaUrl = optionalAssetUrl(
-    raw.pointCloudMetaUrl,
-    `${label}.pointCloudMetaUrl`,
-  );
+  const pointCloudMetaUrl = optionalAssetUrl(raw.pointCloudMetaUrl, `${label}.pointCloudMetaUrl`);
   if (pointCloudMetaUrl) scene.pointCloudMetaUrl = pointCloudMetaUrl;
   const metadataUrl = optionalAssetUrl(raw.metadataUrl, `${label}.metadataUrl`);
   if (metadataUrl) scene.metadataUrl = metadataUrl;
@@ -190,9 +165,7 @@ const parseScene = (value: unknown, label: string): SceneMapDefinition => {
   // A box the backend computed (`boundsDerived`) is not configuration: written back, it would stop
   // following later geometry changes — halve the resolution and the map kept the old extent.
   const bounds =
-    raw.boundsDerived === true
-      ? undefined
-      : parseBounds(raw.bounds, `${label}.bounds`);
+    raw.boundsDerived === true ? undefined : parseBounds(raw.bounds, `${label}.bounds`);
   if (bounds) scene.bounds = bounds;
   const defaultView = parseDefaultView(raw.defaultView, `${label}.defaultView`);
   if (defaultView) scene.defaultView = defaultView;

@@ -40,22 +40,14 @@ export const toScenePose = (
 };
 
 /** Map coordinates (metres along the map's edges) → world coordinates. */
-export const mapToWorld = (
-  pose: ScenePose,
-  u: number,
-  v: number,
-): { x: number; y: number } => {
+export const mapToWorld = (pose: ScenePose, u: number, v: number): { x: number; y: number } => {
   const cos = Math.cos(pose.yaw);
   const sin = Math.sin(pose.yaw);
   return { x: pose.x + u * cos - v * sin, y: pose.y + u * sin + v * cos };
 };
 
 /** World coordinates → map coordinates; the inverse of {@link mapToWorld}. */
-export const worldToMap = (
-  pose: ScenePose,
-  x: number,
-  y: number,
-): { u: number; v: number } => {
+export const worldToMap = (pose: ScenePose, x: number, y: number): { u: number; v: number } => {
   const cos = Math.cos(pose.yaw);
   const sin = Math.sin(pose.yaw);
   const dx = x - pose.x;

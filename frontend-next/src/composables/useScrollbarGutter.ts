@@ -13,9 +13,7 @@ import { onBeforeUnmount, ref, watch, type Ref, type ShallowRef } from "vue";
  * Pass the body's template ref (from `useTemplateRef`); get back the gutter in px. A
  * `ResizeObserver` re-measures on every layout change.
  */
-export function useScrollbarGutter(
-  bodyRef: Readonly<ShallowRef<HTMLElement | null>>,
-): Ref<number> {
+export function useScrollbarGutter(bodyRef: Readonly<ShallowRef<HTMLElement | null>>): Ref<number> {
   const gutter = ref(0);
   let observer: ResizeObserver | null = null;
 

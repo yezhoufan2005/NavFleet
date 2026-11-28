@@ -6,10 +6,7 @@ import { fleetApi, type AdminUser } from "@navfleet/fleet-core";
 import { CAPABILITIES, type RbacGroup, type RbacRole } from "@navfleet/shared";
 import { useAuth, __resetAuth } from "@/composables/useAuth";
 import GroupsView from "@/views/admin/GroupsView.vue";
-import {
-  __resetNotifications,
-  useNotifications,
-} from "@/composables/useNotifications";
+import { __resetNotifications, useNotifications } from "@/composables/useNotifications";
 
 /**
  * 用户 / 用户组 管理页 (1.6.1; split out of 角色与用户组 in 1.6.2). The group editor reads the role
@@ -73,10 +70,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const clickButton = async (
-  wrapper: Awaited<ReturnType<typeof mountView>>,
-  label: string,
-) => {
+const clickButton = async (wrapper: Awaited<ReturnType<typeof mountView>>, label: string) => {
   await wrapper
     .findAll("button")
     .find((button) => button.text().trim() === label)!
@@ -84,8 +78,7 @@ const clickButton = async (
   await flushPromises();
 };
 
-const bodyNameInput = () =>
-  document.body.querySelector<HTMLInputElement>("input[type='text']");
+const bodyNameInput = () => document.body.querySelector<HTMLInputElement>("input[type='text']");
 const submitBodyForm = async () => {
   document.body.querySelector("form")?.dispatchEvent(new Event("submit"));
   await flushPromises();
@@ -109,9 +102,7 @@ describe("GroupsView — listing", () => {
 
 describe("GroupsView — create group", () => {
   it("creates a group with the selected role and member", async () => {
-    const create = vi
-      .spyOn(fleetApi, "createRbacGroup")
-      .mockResolvedValue({ group: group() });
+    const create = vi.spyOn(fleetApi, "createRbacGroup").mockResolvedValue({ group: group() });
     const wrapper = await mountView();
     await clickButton(wrapper, "新建用户组");
     bodyNameInput()!.value = "白班";
@@ -142,17 +133,12 @@ describe("GroupsView — create group", () => {
 
 describe("GroupsView — edit and delete", () => {
   it("edits and deletes a group", async () => {
-    const update = vi
-      .spyOn(fleetApi, "updateRbacGroup")
-      .mockResolvedValue({ group: group() });
+    const update = vi.spyOn(fleetApi, "updateRbacGroup").mockResolvedValue({ group: group() });
     const del = vi.spyOn(fleetApi, "deleteRbacGroup").mockResolvedValue();
     const wrapper = await mountView();
     await clickButton(wrapper, "编辑");
     await submitBodyForm();
-    expect(update).toHaveBeenCalledWith(
-      "g1",
-      expect.objectContaining({ name: "夜班" }),
-    );
+    expect(update).toHaveBeenCalledWith("g1", expect.objectContaining({ name: "夜班" }));
 
     await clickButton(wrapper, "删除");
     const confirm = [...document.body.querySelectorAll("button")].find(
@@ -163,8 +149,6 @@ describe("GroupsView — edit and delete", () => {
     expect(del).toHaveBeenCalledWith("g1");
 
     const { items } = useNotifications();
-    expect(items.some((toast) => toast.message.includes("用户组已删除"))).toBe(
-      true,
-    );
+    expect(items.some((toast) => toast.message.includes("用户组已删除"))).toBe(true);
   });
 });

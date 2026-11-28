@@ -62,15 +62,8 @@ const gridStyle = computed(() => ({
         class="overflow-hidden rounded-md border border-border bg-surface-raised"
         aria-hidden="true"
       >
-        <div
-          class="grid gap-x-6 bg-surface-sunken px-3 py-2"
-          :style="gridStyle"
-        >
-          <span
-            v-for="column in columns"
-            :key="column"
-            class="loading-head-box flex items-center"
-          >
+        <div class="grid gap-x-6 bg-surface-sunken px-3 py-2" :style="gridStyle">
+          <span v-for="column in columns" :key="column" class="loading-head-box flex items-center">
             <span class="skeleton-bar h-2" :style="{ width: '38%' }" />
           </span>
         </div>
@@ -86,10 +79,7 @@ const gridStyle = computed(() => ({
             class="flex items-center"
             :class="action ? 'h-8' : 'loading-row-box'"
           >
-            <span
-              class="skeleton-bar h-3"
-              :style="{ width: widthOf(row + column) }"
-            />
+            <span class="skeleton-bar h-3" :style="{ width: widthOf(row + column) }" />
           </span>
         </div>
       </div>
@@ -100,22 +90,13 @@ const gridStyle = computed(() => ({
         :style="gridStyle"
         aria-hidden="true"
       >
-        <div
-          v-for="field in rows * columns"
-          :key="field"
-          class="flex flex-col gap-1.5"
-        >
+        <div v-for="field in rows * columns" :key="field" class="flex flex-col gap-1.5">
           <span class="skeleton-bar h-2.5" :style="{ width: '32%' }" />
           <span class="skeleton-bar h-3.5" :style="{ width: widthOf(field) }" />
         </div>
       </dl>
 
-      <div
-        v-else-if="kind === 'cards'"
-        class="grid gap-4"
-        :style="gridStyle"
-        aria-hidden="true"
-      >
+      <div v-else-if="kind === 'cards'" class="grid gap-4" :style="gridStyle" aria-hidden="true">
         <UiSkeleton v-for="card in rows * columns" :key="card" variant="card" />
       </div>
 

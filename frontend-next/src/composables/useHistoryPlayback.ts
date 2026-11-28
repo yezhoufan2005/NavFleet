@@ -85,14 +85,10 @@ export const useHistoryPlayback = (options: UseHistoryPlaybackOptions) => {
   let lastCursor = -1;
   let playTimer: ReturnType<typeof setInterval> | null = null;
 
-  const currentSample = computed<HistorySample | null>(
-    () => samples.value[cursor.value] ?? null,
-  );
+  const currentSample = computed<HistorySample | null>(() => samples.value[cursor.value] ?? null);
 
   const progressLabel = computed(() =>
-    samples.value.length
-      ? `${cursor.value + 1} / ${samples.value.length}`
-      : "0 / 0",
+    samples.value.length ? `${cursor.value + 1} / ${samples.value.length}` : "0 / 0",
   );
 
   const stopPlayback = (): void => {
@@ -165,10 +161,7 @@ export const useHistoryPlayback = (options: UseHistoryPlaybackOptions) => {
 
   const seek = (index: number): void => {
     if (!samples.value.length) return;
-    cursor.value = Math.min(
-      Math.max(0, Math.floor(index)),
-      samples.value.length - 1,
-    );
+    cursor.value = Math.min(Math.max(0, Math.floor(index)), samples.value.length - 1);
   };
 
   watch(speed, () => {

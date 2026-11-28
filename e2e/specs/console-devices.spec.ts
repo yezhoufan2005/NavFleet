@@ -37,9 +37,7 @@ const markerOffsetFromCentre = (page: import("@playwright/test").Page) =>
     const svg = document.querySelector(".map-surface svg");
     const core = svg?.querySelector(".ros-marker.fusion .ros-marker-core");
     if (!svg || !core) {
-      throw new Error(
-        "scene map or the selected vehicle's marker is not rendered",
-      );
+      throw new Error("scene map or the selected vehicle's marker is not rendered");
     }
     const surface = svg.getBoundingClientRect();
     const marker = (core as SVGGraphicsElement).getBoundingClientRect();
@@ -64,9 +62,7 @@ test.describe("console devices", () => {
     await expect(page.getByText(AUTO_MODE_NOTE)).toBeVisible();
   });
 
-  test("the map is the body of the page, not a panel in the top third of it", async ({
-    page,
-  }) => {
+  test("the map is the body of the page, not a panel in the top third of it", async ({ page }) => {
     /*
      * Measured, because this page's whole argument is that a site map has to be big: the
      * ROADMAP criticises v1.0.0 for showing one at «roughly 40% of the viewport». The map
@@ -100,9 +96,7 @@ test.describe("console devices", () => {
     expect(framed).toBeGreaterThan(located);
   });
 
-  test("适应场景 frames the scene rather than the vehicle", async ({
-    page,
-  }) => {
+  test("适应场景 frames the scene rather than the vehicle", async ({ page }) => {
     await page.getByRole("button", { name: "ROS", exact: true }).click();
     await expect(page.getByRole("img", { name: "ROS 场景地图" })).toBeVisible();
 
@@ -115,9 +109,7 @@ test.describe("console devices", () => {
     expect(await markerOffsetFromCentre(page)).toBeGreaterThan(focused);
   });
 
-  test("the scene map names the scene and counts its road network", async ({
-    page,
-  }) => {
+  test("the scene map names the scene and counts its road network", async ({ page }) => {
     await page.getByRole("button", { name: "ROS", exact: true }).click();
     const map = page.locator(".map-surface");
 
@@ -128,9 +120,7 @@ test.describe("console devices", () => {
     await expect(map.getByText(/路网 · \d+ 段/)).toBeVisible();
   });
 
-  test("the chosen view and surface both survive a reload", async ({
-    page,
-  }) => {
+  test("the chosen view and surface both survive a reload", async ({ page }) => {
     // Two independent preferences, which an earlier note had conflated into one.
     await page.getByRole("button", { name: "ROS", exact: true }).click();
     await expect(page.getByRole("img", { name: "ROS 场景地图" })).toBeVisible();
@@ -159,21 +149,17 @@ test.describe("console devices", () => {
     expect(await markerOffsetFromCentre(page)).toBeLessThan(24);
   });
 
-  test("the list carries every seeded vehicle and its status", async ({
-    page,
-  }) => {
+  test("the list carries every seeded vehicle and its status", async ({ page }) => {
     await page.getByRole("button", { name: "列表", exact: true }).click();
 
     for (const device of SEEDED_DEVICES) {
-      await expect(
-        page.getByRole("row").filter({ hasText: device.deviceName }),
-      ).toContainText(device.statusLabel);
+      await expect(page.getByRole("row").filter({ hasText: device.deviceName })).toContainText(
+        device.statusLabel,
+      );
     }
   });
 
-  test("selecting 电量 does not move its own header label", async ({
-    page,
-  }) => {
+  test("selecting 电量 does not move its own header label", async ({ page }) => {
     /*
      * Acceptance testing reported 电量 shifting left the moment it became the sorted column.
      * It is the only right-aligned header, so an arrow rendered only when active appeared
@@ -183,16 +169,14 @@ test.describe("console devices", () => {
      */
     await page.getByRole("button", { name: "列表", exact: true }).click();
 
-    const header = page
-      .getByRole("columnheader")
-      .filter({ hasText: "电量" })
-      .getByRole("button");
+    const header = page.getByRole("columnheader").filter({ hasText: "电量" }).getByRole("button");
     const before = (await header.boundingBox())!;
 
     await header.click();
-    await expect(
-      page.getByRole("columnheader").filter({ hasText: "电量" }),
-    ).toHaveAttribute("aria-sort", "ascending");
+    await expect(page.getByRole("columnheader").filter({ hasText: "电量" })).toHaveAttribute(
+      "aria-sort",
+      "ascending",
+    );
 
     const after = (await header.boundingBox())!;
     // Right-aligned, so a button that grew would have taken its label leftwards with it.
@@ -200,9 +184,7 @@ test.describe("console devices", () => {
     expect(after.width).toBe(before.width);
   });
 
-  test("keeps the 电量 label and its numbers on one right edge", async ({
-    page,
-  }) => {
+  test("keeps the 电量 label and its numbers on one right edge", async ({ page }) => {
     /*
      * The next acceptance report: the header moved left and the values did not.
      *
@@ -214,10 +196,7 @@ test.describe("console devices", () => {
      */
     await page.getByRole("button", { name: "列表", exact: true }).click();
 
-    const label = page
-      .getByRole("columnheader")
-      .filter({ hasText: "电量" })
-      .locator(".sort-label");
+    const label = page.getByRole("columnheader").filter({ hasText: "电量" }).locator(".sort-label");
     const value = page.locator("tbody tr.device-row .soc-value").first();
 
     const rightEdgeOf = async (locator: typeof label) => {
@@ -231,21 +210,16 @@ test.describe("console devices", () => {
 
     // And it survives the column becoming the sorted one, which is when the arrow appears
     // inside that reserved slot.
-    await page
-      .getByRole("columnheader")
-      .filter({ hasText: "电量" })
-      .getByRole("button")
-      .click();
-    await expect(
-      page.getByRole("columnheader").filter({ hasText: "电量" }),
-    ).toHaveAttribute("aria-sort", "ascending");
+    await page.getByRole("columnheader").filter({ hasText: "电量" }).getByRole("button").click();
+    await expect(page.getByRole("columnheader").filter({ hasText: "电量" })).toHaveAttribute(
+      "aria-sort",
+      "ascending",
+    );
 
     expect(await rightEdgeOf(label)).toBeCloseTo(await rightEdgeOf(value), 0);
   });
 
-  test("a row in the list opens that vehicle, and the map remembers it", async ({
-    page,
-  }) => {
+  test("a row in the list opens that vehicle, and the map remembers it", async ({ page }) => {
     // The bug the manual review found: this cell used to be a button that only moved
     // the map's selection, so a *healthy* vehicle's detail page — and the four tabs on
     // it — could not be reached by clicking anything. This spec previously asserted the
@@ -253,9 +227,7 @@ test.describe("console devices", () => {
     await page.getByRole("button", { name: "列表", exact: true }).click();
     await page.getByRole("link", { name: firstDevice.deviceName }).click();
 
-    await expect(page).toHaveURL(
-      new RegExp(`/devices/${firstDevice.deviceId}$`),
-    );
+    await expect(page).toHaveURL(new RegExp(`/devices/${firstDevice.deviceId}$`));
     await expect(page.getByRole("link", { name: "实时" })).toBeVisible();
 
     // Selection still follows, so the map lands with that vehicle as its subject. The
@@ -290,9 +262,7 @@ test.describe("console devices", () => {
     await expect(codes).toContainText("处理建议");
   });
 
-  test("消息史 reads the alerts endpoint and dates each record", async ({
-    page,
-  }) => {
+  test("消息史 reads the alerts endpoint and dates each record", async ({ page }) => {
     // The fourth L3 tab, and the first consumer of `/api/v1/alerts` anywhere in the
     // console — the alert centre was built on the store's live alerts and left the
     // endpoint at zero calls, so nothing before this exercised it end to end.
@@ -317,9 +287,7 @@ test.describe("console devices", () => {
     await expect(history).toContainText("仍活跃");
   });
 
-  test("opening a device on 实时 does not load the chart engine", async ({
-    page,
-  }) => {
+  test("opening a device on 实时 does not load the chart engine", async ({ page }) => {
     // The three non-default panels are async, and the tab boundary is the split point.
     // Measured in the bundle: this view's chunk went 564 kB → 14.5 kB. Here the claim
     // is checked where it matters — what the browser actually requests.
@@ -332,8 +300,6 @@ test.describe("console devices", () => {
 
     // And it arrives when the tab that needs it is opened.
     await page.getByRole("link", { name: "曲线" }).click();
-    await expect
-      .poll(() => requested.some((url) => /TimeSeriesChart/.test(url)))
-      .toBe(true);
+    await expect.poll(() => requested.some((url) => /TimeSeriesChart/.test(url))).toBe(true);
   });
 });

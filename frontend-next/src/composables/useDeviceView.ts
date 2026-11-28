@@ -53,23 +53,13 @@ const SURFACE_STORAGE_KEY = "navfleet:map-mode";
 /** See the header: an owner decision, replacing the measured 40. */
 export const MAP_READABLE_LIMIT = 10;
 
-const LAYOUT_VALUES: readonly DeviceLayoutPreference[] = [
-  "auto",
-  "list",
-  "map",
-];
+const LAYOUT_VALUES: readonly DeviceLayoutPreference[] = ["auto", "list", "map"];
 const SURFACE_VALUES: readonly MapSurface[] = ["gps", "scene"];
 
-const readStored = <T extends string>(
-  key: string,
-  allowed: readonly T[],
-  fallback: T,
-): T => {
+const readStored = <T extends string>(key: string, allowed: readonly T[], fallback: T): T => {
   try {
     const stored = localStorage.getItem(key);
-    return (allowed as readonly string[]).includes(stored ?? "")
-      ? (stored as T)
-      : fallback;
+    return (allowed as readonly string[]).includes(stored ?? "") ? (stored as T) : fallback;
   } catch {
     // Private mode can throw on access alone.
     return fallback;
@@ -88,9 +78,7 @@ const write = (key: string, value: string): void => {
 const layoutPreference = ref<DeviceLayoutPreference>(
   readStored(LAYOUT_STORAGE_KEY, LAYOUT_VALUES, "auto"),
 );
-const surface = ref<MapSurface>(
-  readStored(SURFACE_STORAGE_KEY, SURFACE_VALUES, "gps"),
-);
+const surface = ref<MapSurface>(readStored(SURFACE_STORAGE_KEY, SURFACE_VALUES, "gps"));
 
 export const useDeviceView = (deviceCount: MaybeRefOrGetter<number>) => {
   // `toValue` so a caller can pass the store's computed directly, or a getter over
@@ -131,10 +119,6 @@ export const MAP_SURFACE_STORAGE_KEY = SURFACE_STORAGE_KEY;
 
 /** Test-only: module state would otherwise leak between files. */
 export const __resetDeviceView = (): void => {
-  layoutPreference.value = readStored(
-    LAYOUT_STORAGE_KEY,
-    LAYOUT_VALUES,
-    "auto",
-  );
+  layoutPreference.value = readStored(LAYOUT_STORAGE_KEY, LAYOUT_VALUES, "auto");
   surface.value = readStored(SURFACE_STORAGE_KEY, SURFACE_VALUES, "gps");
 };

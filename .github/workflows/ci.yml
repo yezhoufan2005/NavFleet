@@ -39,7 +39,7 @@ jobs:
   # 只有放在一起才知道对不对。
   #
   # 纯静态、不需要 Docker，所以是最快的那个 job（约 10 秒）。需要真起栈的那一层在
-  # scripts/verify-stack.sh，不进 CI —— 它要 5 个容器。
+  # scripts/verify-stack.sh，不进 CI——它要起整套容器。
   deploy-wiring:
     name: Deploy wiring (static)
     runs-on: ubuntu-latest
@@ -193,6 +193,9 @@ jobs:
         run: npm run typecheck:e2e
       - if: matrix.first
         run: npm run format:check:e2e
+      # Docs, compose files, workflows and root scripts belong to no workspace either.
+      - if: matrix.first
+        run: npm run format:check:repo
       # Playwright starts the backend and the console's vite dev server itself; the run
       # needs neither MongoDB nor an MQTT broker (see e2e/support/harness.ts). Called
       # directly (not `npm run e2e`) so the shard arguments reach `playwright test`;

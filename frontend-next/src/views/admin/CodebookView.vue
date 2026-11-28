@@ -93,8 +93,7 @@ const onFileChosen = async (event: Event): Promise<void> => {
     // validates again with the same shared parser and is the real authority.
     parsed = parseCodebook(JSON.parse(text));
   } catch (error) {
-    importError.value =
-      error instanceof Error ? error.message : "文件不是有效的码表 JSON";
+    importError.value = error instanceof Error ? error.message : "文件不是有效的码表 JSON";
     return;
   }
 
@@ -118,9 +117,7 @@ const diffCodebook = (
   return {
     added: [...after.keys()].filter((code) => !before.has(code)),
     changed: [...after.entries()]
-      .filter(
-        ([code, entry]) => before.has(code) && !same(before.get(code)!, entry),
-      )
+      .filter(([code, entry]) => before.has(code) && !same(before.get(code)!, entry))
       .map(([code]) => code),
     // Built-in codes the file omits stay in effect (the merge layers them back); only codes the
     // deployment itself defined disappear.
@@ -150,9 +147,7 @@ const importSummary = computed(() => {
     previewLine("修改", preview.changed),
     previewLine("删除自定义码", preview.removed),
   ].filter(Boolean);
-  return lines.length
-    ? lines.join("；")
-    : "与当前生效的码表相同，导入不会产生变化";
+  return lines.length ? lines.join("；") : "与当前生效的码表相同，导入不会产生变化";
 });
 
 const confirmImport = async (): Promise<void> => {
@@ -190,15 +185,18 @@ const fieldClass = (invalid: boolean): string[] => [
   invalid ? "border-critical" : "border-border-strong",
 ];
 
-const CHANNEL_OPTIONS = (["error", "warning", "info"] as CodeChannel[]).map(
-  (value) => ({ value, label: CODE_CHANNEL_LABELS[value] }),
-);
-const IMPACT_OPTIONS = (Object.keys(CODE_IMPACTS) as CodeImpact[]).map(
-  (value) => ({ value, label: CODE_IMPACTS[value].label }),
-);
-const SUBSYSTEM_OPTIONS = (Object.keys(CODE_SUBSYSTEMS) as CodeSubsystem[]).map(
-  (value) => ({ value, label: CODE_SUBSYSTEMS[value] }),
-);
+const CHANNEL_OPTIONS = (["error", "warning", "info"] as CodeChannel[]).map((value) => ({
+  value,
+  label: CODE_CHANNEL_LABELS[value],
+}));
+const IMPACT_OPTIONS = (Object.keys(CODE_IMPACTS) as CodeImpact[]).map((value) => ({
+  value,
+  label: CODE_IMPACTS[value].label,
+}));
+const SUBSYSTEM_OPTIONS = (Object.keys(CODE_SUBSYSTEMS) as CodeSubsystem[]).map((value) => ({
+  value,
+  label: CODE_SUBSYSTEMS[value],
+}));
 
 const writeError = makeMessageFor({
   invalid_codebook: "后端拒绝了这份码表，请检查内容",
@@ -255,15 +253,12 @@ const closeRowDialog = (): void => {
 };
 
 /** Build the entry from the form, or return per-field errors for the invalid fields. */
-const buildEntry = ():
-  { entry: ReportCodeEntry } | { errors: Record<string, string> } => {
+const buildEntry = (): { entry: ReportCodeEntry } | { errors: Record<string, string> } => {
   const fieldErrors: Record<string, string> = {};
   const code = Number(fCode.value);
   if (!Number.isInteger(code) || code <= 0) {
     fieldErrors.code = "报码需为正整数";
-  } else if (
-    entries.value.some((e) => e.code === code && e.code !== editingCode.value)
-  ) {
+  } else if (entries.value.some((e) => e.code === code && e.code !== editingCode.value)) {
     fieldErrors.code = `报码 ${code} 已存在`;
   }
   const label = fLabel.value.trim();
@@ -324,8 +319,7 @@ const submitRow = async (): Promise<void> => {
  * built-in code the deployment re-defined goes back to its built-in meaning; an untouched built-in
  * code cannot be removed at all (the merge always layers it back), so it offers no action.
  */
-const originOf = (entry: ReportCodeEntry) =>
-  codebookEntryOrigin(DEFAULT_REPORT_CODES, entry);
+const originOf = (entry: ReportCodeEntry) => codebookEntryOrigin(DEFAULT_REPORT_CODES, entry);
 
 const confirmDelete = ref<ReportCodeEntry | null>(null);
 const confirmIsRestore = computed(
@@ -356,9 +350,7 @@ const deleteRow = async (): Promise<void> => {
   }
 };
 
-const rowDialogTitle = computed(() =>
-  mode.value === "edit" ? "编辑报码" : "新建报码",
-);
+const rowDialogTitle = computed(() => (mode.value === "edit" ? "编辑报码" : "新建报码"));
 
 // Unsaved-changes guard for the dialog: snapshot the form once it is filled, so Esc / a backdrop
 // click asks before discarding edits (see UiModal `dirty`).
@@ -383,26 +375,13 @@ const formDirty = formSnapshot.dirty;
 <template>
   <PageHeader title="部署">
     <template #actions>
-      <UiButton
-        v-if="canWrite"
-        size="sm"
-        :disabled="status !== 'ready'"
-        @click="openCreateRow"
+      <UiButton v-if="canWrite" size="sm" :disabled="status !== 'ready'" @click="openCreateRow"
         >新建报码</UiButton
       >
-      <UiButton
-        variant="secondary"
-        size="sm"
-        :disabled="!entries.length"
-        @click="exportCodebook"
-      >
+      <UiButton variant="secondary" size="sm" :disabled="!entries.length" @click="exportCodebook">
         导出 JSON
       </UiButton>
-      <UiButton
-        size="sm"
-        :disabled="importing || status !== 'ready'"
-        @click="pickFile"
-      >
+      <UiButton size="sm" :disabled="importing || status !== 'ready'" @click="pickFile">
         {{ importing ? "导入中…" : "导入 JSON" }}
       </UiButton>
       <input
@@ -424,18 +403,9 @@ const formDirty = formSnapshot.dirty;
       {{ importError }}
     </p>
 
-    <UiLoading
-      v-if="status === 'loading'"
-      label="正在加载报码字典"
-      :columns="6"
-      :rows="8"
-    />
+    <UiLoading v-if="status === 'loading'" label="正在加载报码字典" :columns="6" :rows="8" />
 
-    <p
-      v-else-if="status === 'error'"
-      class="text-sm text-critical-ink"
-      role="alert"
-    >
+    <p v-else-if="status === 'error'" class="text-sm text-critical-ink" role="alert">
       报码字典加载失败，请稍后重试
     </p>
 
@@ -443,18 +413,9 @@ const formDirty = formSnapshot.dirty;
       <p class="m-0 text-xs text-ink-subtle">{{ overrideHint }}</p>
 
       <!-- Without write access there are no buttons inside, so the region takes focus itself. -->
-      <div
-        :class="tableClasses.wrapper"
-        tabindex="0"
-        role="region"
-        aria-label="报码字典"
-      >
+      <div :class="tableClasses.wrapper" tabindex="0" role="region" aria-label="报码字典">
         <table
-          :class="[
-            tableClasses.table,
-            'table-fixed',
-            canWrite ? 'min-w-[60rem]' : 'min-w-[50rem]',
-          ]"
+          :class="[tableClasses.table, 'table-fixed', canWrite ? 'min-w-[60rem]' : 'min-w-[50rem]']"
         >
           <!-- Shared column-width standard (`tableClasses`): bases are measured content widths,
                slack spread proportionally. 说明 has a reading-width base and wraps; the rest
@@ -479,50 +440,24 @@ const formDirty = formSnapshot.dirty;
               <th scope="col" class="px-3 py-2 whitespace-nowrap">等级</th>
               <th scope="col" class="px-3 py-2 whitespace-nowrap">子系统</th>
               <th scope="col" class="px-3 py-2">说明与处理建议</th>
-              <th v-if="canWrite" scope="col" class="py-2 pr-6 pl-3 text-right">
-                操作
-              </th>
+              <th v-if="canWrite" scope="col" class="py-2 pr-6 pl-3 text-right">操作</th>
             </tr>
           </thead>
           <tbody>
-            <tr
-              v-for="entry in entries"
-              :key="entry.code"
-              :class="[tableClasses.row, 'align-top']"
-            >
-              <td
-                v-overflow-title
-                class="px-3 py-2 font-mono text-ink"
-                :class="textClasses.cell"
-              >
+            <tr v-for="entry in entries" :key="entry.code" :class="[tableClasses.row, 'align-top']">
+              <td v-overflow-title class="px-3 py-2 font-mono text-ink" :class="textClasses.cell">
                 {{ entry.code }}
               </td>
-              <td
-                v-overflow-title
-                class="px-3 py-2 text-ink"
-                :class="textClasses.cell"
-              >
+              <td v-overflow-title class="px-3 py-2 text-ink" :class="textClasses.cell">
                 {{ entry.label }}
               </td>
-              <td
-                v-overflow-title
-                class="px-4 py-2 text-ink-muted"
-                :class="textClasses.cell"
-              >
+              <td v-overflow-title class="px-4 py-2 text-ink-muted" :class="textClasses.cell">
                 {{ CODE_CHANNEL_LABELS[entry.channel] }}
               </td>
-              <td
-                v-overflow-title
-                class="px-3 py-2 text-ink-muted"
-                :class="textClasses.cell"
-              >
+              <td v-overflow-title class="px-3 py-2 text-ink-muted" :class="textClasses.cell">
                 {{ CODE_IMPACTS[entry.impact].label }}
               </td>
-              <td
-                v-overflow-title
-                class="px-3 py-2 text-ink-muted"
-                :class="textClasses.cell"
-              >
+              <td v-overflow-title class="px-3 py-2 text-ink-muted" :class="textClasses.cell">
                 {{ CODE_SUBSYSTEMS[entry.subsystem] }}
               </td>
               <td class="px-3 py-2 text-ink-muted">
@@ -532,20 +467,13 @@ const formDirty = formSnapshot.dirty;
               </td>
               <td v-if="canWrite" class="px-3 py-2 whitespace-nowrap">
                 <span class="flex justify-end gap-2">
-                  <UiButton
-                    variant="ghost"
-                    size="sm"
-                    @click="openEditRow(entry)"
-                    >编辑</UiButton
-                  >
+                  <UiButton variant="ghost" size="sm" @click="openEditRow(entry)">编辑</UiButton>
                   <UiButton
                     v-if="originOf(entry) !== 'builtin'"
                     variant="ghost"
                     size="sm"
                     @click="confirmDelete = entry"
-                    >{{
-                      originOf(entry) === "overridden" ? "恢复内置" : "删除"
-                    }}</UiButton
+                    >{{ originOf(entry) === "overridden" ? "恢复内置" : "删除" }}</UiButton
                   >
                 </span>
               </td>
@@ -570,11 +498,7 @@ const formDirty = formSnapshot.dirty;
         }
       "
     >
-      <form
-        class="flex flex-col gap-3"
-        :aria-busy="rowSaving"
-        @submit.prevent="submitRow"
-      >
+      <form class="flex flex-col gap-3" :aria-busy="rowSaving" @submit.prevent="submitRow">
         <div class="grid grid-cols-2 gap-3">
           <label class="flex flex-col gap-1">
             <span class="flex items-center gap-1"
@@ -694,9 +618,7 @@ const formDirty = formSnapshot.dirty;
             @click="closeRowDialog"
             >取消</UiButton
           >
-          <UiButton size="sm" type="submit" :disabled="rowSaving"
-            >保存</UiButton
-          >
+          <UiButton size="sm" type="submit" :disabled="rowSaving">保存</UiButton>
         </div>
       </form>
     </UiModal>

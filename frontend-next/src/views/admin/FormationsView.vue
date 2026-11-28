@@ -50,10 +50,7 @@ const load = async (): Promise<void> => {
   if (status.value === "ready") refreshing.value = true;
   else status.value = "loading";
   try {
-    const [v, f] = await Promise.all([
-      fleetApi.getVehicleConfig(),
-      fleetApi.getFormationConfig(),
-    ]);
+    const [v, f] = await Promise.all([fleetApi.getVehicleConfig(), fleetApi.getFormationConfig()]);
     vehicles.value = v.vehicles;
     formations.value = f.formations;
     sceneOptions.value = await loadDefaultSceneOptions();
@@ -145,10 +142,7 @@ const submit = async (): Promise<void> => {
   const fieldErrors: Record<string, string> = {};
   if (!id) {
     fieldErrors.formationId = "请输入编队 ID";
-  } else if (
-    mode.value === "create" &&
-    formations.value.some((f) => f.formationId === id)
-  ) {
+  } else if (mode.value === "create" && formations.value.some((f) => f.formationId === id)) {
     fieldErrors.formationId = "编队 ID 已存在";
   }
   if (!fName.value.trim()) {
@@ -169,9 +163,7 @@ const submit = async (): Promise<void> => {
   };
   const next =
     mode.value === "edit"
-      ? formations.value.map((f) =>
-          f.formationId === editingId.value ? entry : f,
-        )
+      ? formations.value.map((f) => (f.formationId === editingId.value ? entry : f))
       : [...formations.value, entry];
   const ok = await persist(next);
   saving.value = false;
@@ -190,9 +182,7 @@ const runDelete = async (): Promise<void> => {
   const target = confirmDelete.value;
   if (!target) return;
   deleting.value = true;
-  const ok = await persist(
-    formations.value.filter((f) => f.formationId !== target.id),
-  );
+  const ok = await persist(formations.value.filter((f) => f.formationId !== target.id));
   deleting.value = false;
   if (ok) {
     notify("已删除", { type: "success" });
@@ -200,9 +190,7 @@ const runDelete = async (): Promise<void> => {
   }
 };
 
-const dialogTitle = computed(() =>
-  mode.value === "create" ? "新增编队" : "编辑编队",
-);
+const dialogTitle = computed(() => (mode.value === "create" ? "新增编队" : "编辑编队"));
 
 // Unsaved-changes guard for the dialog: snapshot the form once it is filled, so Esc / a backdrop
 // click asks before discarding edits (see UiModal `dirty`).
@@ -236,17 +224,8 @@ const formDirty = formSnapshot.dirty;
 
     <AppSectionTabs />
 
-    <UiLoading
-      v-if="status === 'loading'"
-      label="正在加载编队配置"
-      :columns="5"
-      action
-    />
-    <p
-      v-else-if="status === 'error'"
-      class="text-sm text-critical-ink"
-      role="alert"
-    >
+    <UiLoading v-if="status === 'loading'" label="正在加载编队配置" :columns="5" action />
+    <p v-else-if="status === 'error'" class="text-sm text-critical-ink" role="alert">
       无法加载编队配置
     </p>
 
@@ -274,9 +253,7 @@ const formDirty = formSnapshot.dirty;
           </thead>
           <tbody>
             <tr v-if="formations.length === 0">
-              <td colspan="5" class="px-3 py-3 text-sm text-ink-muted">
-                暂无编队配置
-              </td>
+              <td colspan="5" class="px-3 py-3 text-sm text-ink-muted">暂无编队配置</td>
             </tr>
             <tr
               v-for="formation in formations"
@@ -291,31 +268,16 @@ const formDirty = formSnapshot.dirty;
               >
                 {{ formation.formationId }}
               </th>
-              <td
-                v-overflow-title
-                class="px-3 py-2 text-ink-muted"
-                :class="textClasses.cell"
-              >
+              <td v-overflow-title class="px-3 py-2 text-ink-muted" :class="textClasses.cell">
                 {{ formation.formationName }}
               </td>
-              <td class="px-3 py-2 text-ink-muted">
-                {{ formation.deviceIds.length }} 台
-              </td>
-              <td
-                v-overflow-title
-                class="px-3 py-2 text-ink-muted"
-                :class="textClasses.cell"
-              >
+              <td class="px-3 py-2 text-ink-muted">{{ formation.deviceIds.length }} 台</td>
+              <td v-overflow-title class="px-3 py-2 text-ink-muted" :class="textClasses.cell">
                 {{ formation.sceneId || "—" }}
               </td>
               <td class="px-3 py-2">
                 <div class="flex justify-end gap-1">
-                  <UiButton
-                    variant="ghost"
-                    size="sm"
-                    @click="openEdit(formation)"
-                    >编辑</UiButton
-                  >
+                  <UiButton variant="ghost" size="sm" @click="openEdit(formation)">编辑</UiButton>
                   <UiButton
                     variant="ghost"
                     size="sm"
@@ -351,11 +313,7 @@ const formDirty = formSnapshot.dirty;
       }
     "
   >
-    <form
-      class="flex flex-col gap-3"
-      :aria-busy="saving"
-      @submit.prevent="submit"
-    >
+    <form class="flex flex-col gap-3" :aria-busy="saving" @submit.prevent="submit">
       <label class="flex flex-col gap-1">
         <span class="text-sm font-medium text-ink"
           >编队 ID <span class="text-critical-ink">*</span></span
@@ -419,20 +377,11 @@ const formDirty = formSnapshot.dirty;
           ><span class="text-sm font-medium text-ink">默认场景</span
           ><UiHelpTip :text="FIELD_HELP.formation.defaultScene"
         /></span>
-        <UiSelect
-          v-model="fSceneId"
-          :options="sceneOptions"
-          aria-label="编队默认场景"
-        />
+        <UiSelect v-model="fSceneId" :options="sceneOptions" aria-label="编队默认场景" />
       </label>
       <label class="flex flex-col gap-1">
         <span class="text-sm font-medium text-ink">描述</span>
-        <UiInput
-          v-model="fDescription"
-          type="text"
-          :disabled="saving"
-          size="sm"
-        />
+        <UiInput v-model="fDescription" type="text" :disabled="saving" size="sm" />
       </label>
       <label class="flex flex-col gap-1">
         <span class="flex items-center gap-1"
@@ -451,13 +400,7 @@ const formDirty = formSnapshot.dirty;
         {{ formError }}
       </p>
       <div class="mt-1 flex justify-end gap-2">
-        <UiButton
-          variant="secondary"
-          size="sm"
-          :disabled="saving"
-          @click="close"
-          >取消</UiButton
-        >
+        <UiButton variant="secondary" size="sm" :disabled="saving" @click="close">取消</UiButton>
         <UiButton type="submit" size="sm" :disabled="saving">
           {{ saving ? "提交中…" : "保存" }}
         </UiButton>

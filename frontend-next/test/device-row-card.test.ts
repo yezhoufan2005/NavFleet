@@ -57,10 +57,7 @@ const device = (alerts: DeviceAlert[]): DeviceSnapshot => ({
   extra: {},
 });
 
-const mountCard = async (
-  alerts: DeviceAlert[],
-  patch: Partial<DeviceSnapshot> = {},
-) => {
+const mountCard = async (alerts: DeviceAlert[], patch: Partial<DeviceSnapshot> = {}) => {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [{ path: "/:rest(.*)*", component: { template: "<i />" } }],
@@ -79,11 +76,7 @@ const mountCard = async (
 const pillTexts = (wrapper: Awaited<ReturnType<typeof mountCard>>) =>
   wrapper
     .findAll("span")
-    .filter(
-      (node) =>
-        node.classes().includes("border") &&
-        node.classes().includes("rounded-sm"),
-    )
+    .filter((node) => node.classes().includes("border") && node.classes().includes("rounded-sm"))
     .map((node) => node.text());
 
 describe("DeviceRowCard active-code pills (item 8)", () => {
@@ -158,8 +151,8 @@ describe("DeviceRowCard task", () => {
       },
     });
     expect(wrapper.text()).toContain("执行中 (1) · 第 2 / 4 步 · 装货");
-    expect(
-      wrapper.find('[title*="agv-01-20261124-0003"]').attributes("title"),
-    ).toBe("agv-01-20261124-0003 · 搬运 · 取货位 P03 → 卸货位 D07");
+    expect(wrapper.find('[title*="agv-01-20261124-0003"]').attributes("title")).toBe(
+      "agv-01-20261124-0003 · 搬运 · 取货位 P03 → 卸货位 D07",
+    );
   });
 });

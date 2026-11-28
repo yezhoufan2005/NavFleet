@@ -44,9 +44,9 @@ describe("UiModal — unsaved-changes guard", () => {
     await flushPromises();
     await pressEscape();
     expect(open.value).toBe(true);
-    (
-      document.body.querySelector(".bg-scrim\\/55") as HTMLElement
-    ).dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    (document.body.querySelector(".bg-scrim\\/55") as HTMLElement).dispatchEvent(
+      new PointerEvent("pointerdown", { bubbles: true }),
+    );
     await flushPromises();
     expect(open.value).toBe(true);
     expect(document.body.textContent).not.toContain("有未保存的修改");

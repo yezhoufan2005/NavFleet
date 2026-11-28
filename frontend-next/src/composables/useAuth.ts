@@ -151,9 +151,7 @@ const readSession = async (
   try {
     const body: unknown = await response.json();
     const user = (body as { user?: unknown } | null)?.user;
-    return isPublicUser(user)
-      ? { user, capabilities: readCapabilities(body) }
-      : null;
+    return isPublicUser(user) ? { user, capabilities: readCapabilities(body) } : null;
   } catch {
     return null;
   }
@@ -183,10 +181,7 @@ const setAnonymous = (): void => {
   // through to here, and clearing it would wipe the message the person needs.
 };
 
-const setAuthenticated = (
-  user: PublicUser,
-  capabilities: Capability[],
-): void => {
+const setAuthenticated = (user: PublicUser, capabilities: Capability[]): void => {
   state.user = user;
   state.capabilities = capabilities;
   state.status = "authenticated";
@@ -319,10 +314,7 @@ export const useAuth = () => {
     return runRefresh();
   };
 
-  const login = async (
-    username: string,
-    password: string,
-  ): Promise<boolean> => {
+  const login = async (username: string, password: string): Promise<boolean> => {
     state.pending = true;
     state.error = "";
     try {
@@ -342,8 +334,7 @@ export const useAuth = () => {
         return false;
       }
 
-      state.error =
-        response.status === 401 ? "用户名或密码错误" : "登录失败，请稍后重试";
+      state.error = response.status === 401 ? "用户名或密码错误" : "登录失败，请稍后重试";
       setAnonymous();
       return false;
     } catch {
@@ -389,10 +380,7 @@ export const useAuth = () => {
         } | null;
         return {
           ok: false,
-          message:
-            body?.error === "invalid_credentials"
-              ? "当前密码不正确"
-              : "新密码不符合要求",
+          message: body?.error === "invalid_credentials" ? "当前密码不正确" : "新密码不符合要求",
         };
       }
       if (response.status === 401) {
@@ -416,12 +404,9 @@ export const useAuth = () => {
 
   /** Revoke one of the caller's own sessions. Returns whether it was found and removed. */
   const revokeMySession = async (sessionId: string): Promise<boolean> => {
-    const response = await request(
-      `/api/auth/sessions/${encodeURIComponent(sessionId)}`,
-      {
-        method: "DELETE",
-      },
-    );
+    const response = await request(`/api/auth/sessions/${encodeURIComponent(sessionId)}`, {
+      method: "DELETE",
+    });
     return response.ok;
   };
 
@@ -494,14 +479,11 @@ export const useAuth = () => {
     if (!response.ok) {
       throw new Error(`HTTP ${response.status}`);
     }
-    return (
-      ((await response.json()) as { items?: AccountActivity[] }).items ?? []
-    );
+    return ((await response.json()) as { items?: AccountActivity[] }).items ?? [];
   };
 
   /** Whether the signed-in user holds a capability (1.6.1 RBAC). False when anonymous. */
-  const can = (capability: Capability): boolean =>
-    state.capabilities.includes(capability);
+  const can = (capability: Capability): boolean => state.capabilities.includes(capability);
 
   return {
     state,

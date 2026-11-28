@@ -68,29 +68,21 @@ const VIEWPORTS: readonly { label: string; width: number; height: number }[] = [
 
 /** Seed the theme before boot; an init script re-runs on every navigation. */
 const useTheme = async (page: Page, theme: "light" | "dark"): Promise<void> => {
-  await page.addInitScript(
-    (value) => window.localStorage.setItem("navfleet:theme", value),
-    theme,
-  );
+  await page.addInitScript((value) => window.localStorage.setItem("navfleet:theme", value), theme);
 };
 
 for (const theme of ["light", "dark"] as const) {
   const label = theme === "dark" ? "深色" : "浅色";
 
   test.describe(`console accessibility — ${label}`, () => {
-    test("the login form has no serious or critical violations", async ({
-      page,
-    }) => {
+    test("the login form has no serious or critical violations", async ({ page }) => {
       await useTheme(page, theme);
       await page.goto("/");
       await expect(page.getByText("请登录以访问车队监控台")).toBeVisible();
       // Guard the premise: without this a broken theme preference would silently
       // audit the light tokens twice and report a false pass.
       if (theme === "dark") {
-        await expect(page.locator("html")).toHaveAttribute(
-          "data-theme",
-          "dark",
-        );
+        await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
       }
 
       await expectAccessible(page, `登录页 — ${label}`);
@@ -122,20 +114,13 @@ for (const theme of ["light", "dark"] as const) {
 
         for (const route of ROUTES) {
           await page.goto(route.path);
-          await expect(
-            page.getByRole("heading", { name: route.heading }).first(),
-          ).toBeVisible();
-          await expectAccessible(
-            page,
-            `${route.path} @ ${viewport.label} — ${label}`,
-          );
+          await expect(page.getByRole("heading", { name: route.heading }).first()).toBeVisible();
+          await expectAccessible(page, `${route.path} @ ${viewport.label} — ${label}`);
         }
       });
     }
 
-    test("the open drawer and the open session menu are clean", async ({
-      page,
-    }) => {
+    test("the open drawer and the open session menu are clean", async ({ page }) => {
       await useTheme(page, theme);
       await signIn(page);
 

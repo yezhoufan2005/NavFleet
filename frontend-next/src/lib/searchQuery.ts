@@ -47,9 +47,7 @@ const tokenize = (input: string): Token[] => {
   const flush = (): void => {
     if (!word) return;
     const op = WORD_OPERATORS[word.toLowerCase()];
-    tokens.push(
-      op ? { type: op } : { type: "term", value: word.toLowerCase() },
-    );
+    tokens.push(op ? { type: op } : { type: "term", value: word.toLowerCase() });
     word = "";
   };
   for (const char of input) {
@@ -132,8 +130,7 @@ const parse = (tokens: Token[]): Node => {
 const evaluate = (node: Node, haystack: string): boolean => {
   if ("term" in node) return node.term === "" || haystack.includes(node.term);
   if (node.op === "not") return !evaluate(node.operand, haystack);
-  if (node.op === "and")
-    return evaluate(node.left, haystack) && evaluate(node.right, haystack);
+  if (node.op === "and") return evaluate(node.left, haystack) && evaluate(node.right, haystack);
   return evaluate(node.left, haystack) || evaluate(node.right, haystack);
 };
 

@@ -331,14 +331,8 @@ export const REPORT_TIMEOUT_MS = 180_000;
 export const UPLOAD_TIMEOUT_MS = 300_000;
 
 /** An abort signal that fires after `ms`, unless the caller brought its own. */
-const timeoutSignal = (
-  ms: number,
-  own?: AbortSignal | null,
-): AbortSignal | undefined =>
-  own ??
-  (typeof AbortSignal.timeout === "function"
-    ? AbortSignal.timeout(ms)
-    : undefined);
+const timeoutSignal = (ms: number, own?: AbortSignal | null): AbortSignal | undefined =>
+  own ?? (typeof AbortSignal.timeout === "function" ? AbortSignal.timeout(ms) : undefined);
 
 /**
  * Optimistic concurrency for whole-file config editors. The backend sends each config file's
@@ -376,11 +370,7 @@ const withIfMatch = (path: string, init: RequestInit): RequestInit => {
   };
 };
 
-const rememberVersion = (
-  path: string,
-  response: Response,
-  method: string,
-): void => {
+const rememberVersion = (path: string, response: Response, method: string): void => {
   const key = CONFIG_VERSION_KEYS[path];
   // The notify read view (`/notify/config`, GET) is the redacted one; only its raw twin versions.
   if (!key || (path === "/api/v1/notify/config" && method === "GET")) return;
@@ -399,8 +389,7 @@ async function requestJson<T>(
     ...withIfMatch(path, init),
     signal: timeoutSignal(timeoutMs, init.signal),
   });
-  if (response.ok)
-    rememberVersion(path, response, (init.method ?? "GET").toUpperCase());
+  if (response.ok) rememberVersion(path, response, (init.method ?? "GET").toUpperCase());
   if (!response.ok) {
     throw await failureError(response);
   }
@@ -408,10 +397,7 @@ async function requestJson<T>(
 }
 
 /** Like `requestJson`, for endpoints that answer 204 with no body (delete / reset / logout). */
-async function requestVoid(
-  path: string,
-  init: RequestInit = {},
-): Promise<void> {
+async function requestVoid(path: string, init: RequestInit = {}): Promise<void> {
   const response = await fetch(path, {
     credentials: "include",
     cache: "no-store",
@@ -478,22 +464,13 @@ export const fleetApi = {
   // ── Scene-map management (admin) ──────────────────────────────────
   // Full-array write of scenes.json (create / edit / remove entries); the backend re-validates
   // and reloads, and returns the configured scenes.
-  putScenes(
-    scenes: SceneMapDefinition[],
-  ): Promise<{ items: SceneDefinition[] }> {
-    return requestJson<{ items: SceneDefinition[] }>(
-      "/api/v1/scenes",
-      jsonBody("PUT", { scenes }),
-    );
+  putScenes(scenes: SceneMapDefinition[]): Promise<{ items: SceneDefinition[] }> {
+    return requestJson<{ items: SceneDefinition[] }>("/api/v1/scenes", jsonBody("PUT", { scenes }));
   },
 
   // Upload one backdrop file for a scene (raw bytes). Returns the /scene-maps/ URL it now lives
   // at — the caller sets that on the scene entry (a new file) or ignores it (an in-place replace).
-  uploadSceneAsset(
-    sceneId: string,
-    kind: SceneAssetKind,
-    file: Blob,
-  ): Promise<{ url: string }> {
+  uploadSceneAsset(sceneId: string, kind: SceneAssetKind, file: Blob): Promise<{ url: string }> {
     return requestUpload<{ url: string }>(
       `/api/v1/scenes/${encodeURIComponent(sceneId)}/asset/${kind}`,
       file,
@@ -508,9 +485,7 @@ export const fleetApi = {
   },
 
   // Replace the deployment codebook (admin). Returns the merged table the backend now serves.
-  importCodebook(
-    items: ReportCodeEntry[],
-  ): Promise<{ items: ReportCodeEntry[] }> {
+  importCodebook(items: ReportCodeEntry[]): Promise<{ items: ReportCodeEntry[] }> {
     return requestJson<{ items: ReportCodeEntry[] }>(
       "/api/v1/codebook",
       jsonBody("PUT", { items }),
@@ -518,34 +493,23 @@ export const fleetApi = {
   },
 
   getScene(sceneId: string): Promise<SceneDefinition> {
-    return requestJson<SceneDefinition>(
-      `/api/v1/scenes/${encodeURIComponent(sceneId)}`,
-    );
+    return requestJson<SceneDefinition>(`/api/v1/scenes/${encodeURIComponent(sceneId)}`);
   },
 
-  getHistory(
-    deviceId: string,
-    params: HistoryQueryParams = {},
-  ): Promise<HistoryResponse> {
+  getHistory(deviceId: string, params: HistoryQueryParams = {}): Promise<HistoryResponse> {
     return requestJson<HistoryResponse>(
       `/api/v1/devices/${encodeURIComponent(deviceId)}/history${buildQuery(params)}`,
     );
   },
 
-  getAlerts(
-    params: AlertsQueryParams = {},
-  ): Promise<{ items: AlertRecord[] } & ListCap> {
-    return requestJson<{ items: AlertRecord[] } & ListCap>(
-      `/api/v1/alerts${buildQuery(params)}`,
-    );
+  getAlerts(params: AlertsQueryParams = {}): Promise<{ items: AlertRecord[] } & ListCap> {
+    return requestJson<{ items: AlertRecord[] } & ListCap>(`/api/v1/alerts${buildQuery(params)}`);
   },
 
   // ── Report aggregation (viewer+) ─────────────────────────────────
   // Server-side alert statistics over the whole retention window — not bounded by the 500-row
   // cap on getAlerts. `available:false` means the deployment has no Mongo/history to aggregate.
-  getAlertStatsReport(
-    params: ReportRangeParams = {},
-  ): Promise<AlertStatsReport> {
+  getAlertStatsReport(params: ReportRangeParams = {}): Promise<AlertStatsReport> {
     return requestJson<AlertStatsReport>(
       `/api/v1/reports/alerts${buildQuery(params)}`,
       {},
@@ -554,9 +518,7 @@ export const fleetApi = {
   },
 
   // Availability + battery time-series, downsampled server-side by hour/day.
-  getAvailabilityReport(
-    params: AvailabilityQueryParams = {},
-  ): Promise<AvailabilityReport> {
+  getAvailabilityReport(params: AvailabilityQueryParams = {}): Promise<AvailabilityReport> {
     return requestJson<AvailabilityReport>(
       `/api/v1/reports/availability${buildQuery(params)}`,
       {},
@@ -637,22 +599,14 @@ export const fleetApi = {
   },
 
   getUser(username: string): Promise<{ user: AdminUser }> {
-    return requestJson<{ user: AdminUser }>(
-      `/api/v1/users/${encodeURIComponent(username)}`,
-    );
+    return requestJson<{ user: AdminUser }>(`/api/v1/users/${encodeURIComponent(username)}`);
   },
 
   createUser(payload: CreateUserPayload): Promise<{ user: AdminUser }> {
-    return requestJson<{ user: AdminUser }>(
-      "/api/v1/users",
-      jsonBody("POST", payload),
-    );
+    return requestJson<{ user: AdminUser }>("/api/v1/users", jsonBody("POST", payload));
   },
 
-  updateUser(
-    username: string,
-    payload: UpdateUserPayload,
-  ): Promise<{ user: AdminUser }> {
+  updateUser(username: string, payload: UpdateUserPayload): Promise<{ user: AdminUser }> {
     return requestJson<{ user: AdminUser }>(
       `/api/v1/users/${encodeURIComponent(username)}`,
       jsonBody("PATCH", payload),
@@ -678,9 +632,7 @@ export const fleetApi = {
     });
   },
 
-  getUserSessions(
-    username: string,
-  ): Promise<{ sessions: SessionRecordView[] }> {
+  getUserSessions(username: string): Promise<{ sessions: SessionRecordView[] }> {
     return requestJson<{ sessions: SessionRecordView[] }>(
       `/api/v1/users/${encodeURIComponent(username)}/sessions`,
     );
@@ -707,10 +659,7 @@ export const fleetApi = {
     name: string;
     capabilities: Capability[];
   }): Promise<{ role: RbacRole }> {
-    return requestJson<{ role: RbacRole }>(
-      "/api/v1/rbac/roles",
-      jsonBody("POST", payload),
-    );
+    return requestJson<{ role: RbacRole }>("/api/v1/rbac/roles", jsonBody("POST", payload));
   },
 
   updateRbacRole(
@@ -739,10 +688,7 @@ export const fleetApi = {
     roleIds: string[];
     memberUsernames: string[];
   }): Promise<{ group: RbacGroup }> {
-    return requestJson<{ group: RbacGroup }>(
-      "/api/v1/rbac/groups",
-      jsonBody("POST", payload),
-    );
+    return requestJson<{ group: RbacGroup }>("/api/v1/rbac/groups", jsonBody("POST", payload));
   },
 
   updateRbacGroup(
@@ -767,12 +713,8 @@ export const fleetApi = {
   },
 
   // ── Audit log (admin) ──────────────────────────────────────────
-  getAuditLog(
-    params: AuditQueryParams = {},
-  ): Promise<{ entries: AuditRecord[] } & ListCap> {
-    return requestJson<{ entries: AuditRecord[] } & ListCap>(
-      `/api/v1/audit${buildQuery(params)}`,
-    );
+  getAuditLog(params: AuditQueryParams = {}): Promise<{ entries: AuditRecord[] } & ListCap> {
+    return requestJson<{ entries: AuditRecord[] } & ListCap>(`/api/v1/audit${buildQuery(params)}`);
   },
 
   // ── Outbound notifications (admin) ───────────────────────────────
@@ -791,9 +733,7 @@ export const fleetApi = {
   },
 
   getNotifyConfig(): Promise<{ channels: NotifyChannelView[] }> {
-    return requestJson<{ channels: NotifyChannelView[] }>(
-      "/api/v1/notify/config",
-    );
+    return requestJson<{ channels: NotifyChannelView[] }>("/api/v1/notify/config");
   },
 
   getNotifyConfigRaw(): Promise<{ config: NotifyConfig }> {
@@ -801,10 +741,7 @@ export const fleetApi = {
   },
 
   putNotifyConfig(config: NotifyConfig): Promise<{ config: NotifyConfig }> {
-    return requestJson<{ config: NotifyConfig }>(
-      "/api/v1/notify/config",
-      jsonBody("PUT", config),
-    );
+    return requestJson<{ config: NotifyConfig }>("/api/v1/notify/config", jsonBody("PUT", config));
   },
 
   // ── Alert rules (admin, 1.6.1) ──────────────────────────────────────────────
@@ -815,9 +752,7 @@ export const fleetApi = {
     return requestJson<{ config: AlertRulesConfig }>("/api/v1/rules/config");
   },
 
-  putAlertRules(
-    config: AlertRulesConfig,
-  ): Promise<{ config: AlertRulesConfig }> {
+  putAlertRules(config: AlertRulesConfig): Promise<{ config: AlertRulesConfig }> {
     return requestJson<{ config: AlertRulesConfig }>(
       "/api/v1/rules/config",
       jsonBody("PUT", config),
@@ -849,9 +784,7 @@ export const fleetApi = {
     return requestJson<{ vehicles: DeviceConfig[] }>("/api/v1/vehicles");
   },
 
-  putVehicleConfig(
-    vehicles: DeviceConfig[],
-  ): Promise<{ vehicles: DeviceConfig[] }> {
+  putVehicleConfig(vehicles: DeviceConfig[]): Promise<{ vehicles: DeviceConfig[] }> {
     return requestJson<{ vehicles: DeviceConfig[] }>(
       "/api/v1/vehicles",
       jsonBody("PUT", { vehicles }),
@@ -859,14 +792,10 @@ export const fleetApi = {
   },
 
   getFormationConfig(): Promise<{ formations: FormationConfig[] }> {
-    return requestJson<{ formations: FormationConfig[] }>(
-      "/api/v1/formation-config",
-    );
+    return requestJson<{ formations: FormationConfig[] }>("/api/v1/formation-config");
   },
 
-  putFormationConfig(
-    formations: FormationConfig[],
-  ): Promise<{ formations: FormationConfig[] }> {
+  putFormationConfig(formations: FormationConfig[]): Promise<{ formations: FormationConfig[] }> {
     return requestJson<{ formations: FormationConfig[] }>(
       "/api/v1/formation-config",
       jsonBody("PUT", { formations }),

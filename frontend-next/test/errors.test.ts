@@ -2,14 +2,8 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { defineComponent, h, nextTick, type Component } from "vue";
 import { enableAutoUnmount, mount } from "@vue/test-utils";
 import ErrorBoundary from "@/components/ErrorBoundary.vue";
-import {
-  installGlobalErrorHandlers,
-  __resetGlobalErrorHandlers,
-} from "@/lib/globalErrorHandlers";
-import {
-  useNotifications,
-  __resetNotifications,
-} from "@/composables/useNotifications";
+import { installGlobalErrorHandlers, __resetGlobalErrorHandlers } from "@/lib/globalErrorHandlers";
+import { useNotifications, __resetNotifications } from "@/composables/useNotifications";
 
 /**
  * What happens when something breaks.
@@ -40,10 +34,7 @@ const Fine = defineComponent({
  * Every case below therefore waits one tick rather than asserting on the render
  * that just failed.
  */
-const mountBoundary = async (
-  child: Component,
-  props: { resetKey?: string } = {},
-) => {
+const mountBoundary = async (child: Component, props: { resetKey?: string } = {}) => {
   const wrapper = mount(ErrorBoundary, { props, slots: { default: h(child) } });
   await nextTick();
   return wrapper;
@@ -273,9 +264,7 @@ describe("installGlobalErrorHandlers", () => {
     const { items } = useNotifications();
     installGlobalErrorHandlers();
 
-    window.dispatchEvent(
-      Object.assign(new Event("unhandledrejection"), { reason: undefined }),
-    );
+    window.dispatchEvent(Object.assign(new Event("unhandledrejection"), { reason: undefined }));
 
     expect(items[0]?.message).toBe("后台任务失败：未知错误");
   });

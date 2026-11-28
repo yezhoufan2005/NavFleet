@@ -105,10 +105,7 @@ defineProps<{
       to 1192px against a 900px viewport: the page-level scrollbar this prop exists to
       remove, reintroduced by a 1px invisible box. Measured, not guessed.
     -->
-    <div
-      v-if="scrollContent"
-      class="relative flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto"
-    >
+    <div v-if="scrollContent" class="relative flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto">
       <slot />
     </div>
     <slot v-else />

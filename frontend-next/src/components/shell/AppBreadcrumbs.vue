@@ -36,9 +36,7 @@ interface Crumb {
 
 /** `/devices/:deviceId` → `/devices/agv-01`, so a crumb's link actually resolves. */
 const resolvePath = (recordPath: string): string =>
-  recordPath.replace(/:([^/]+)/g, (_match, name: string) =>
-    String(route.params[name] ?? ""),
-  );
+  recordPath.replace(/:([^/]+)/g, (_match, name: string) => String(route.params[name] ?? ""));
 
 const crumbs = computed<Crumb[]>(() =>
   route.matched
@@ -50,8 +48,7 @@ const crumbs = computed<Crumb[]>(() =>
       const leaf = record.path.split("/").at(-1) ?? "";
       if (leaf.startsWith(":")) {
         const value = route.params[leaf.slice(1)];
-        if (value)
-          return { title: String(value), path: resolvePath(record.path) };
+        if (value) return { title: String(value), path: resolvePath(record.path) };
       }
       return null;
     })
@@ -62,17 +59,8 @@ const crumbs = computed<Crumb[]>(() =>
 <template>
   <nav aria-label="面包屑" class="min-w-0">
     <ol class="flex min-w-0 items-center gap-1.5 text-sm">
-      <li
-        v-for="(crumb, index) in crumbs"
-        :key="index"
-        class="flex min-w-0 items-center gap-1.5"
-      >
-        <span
-          v-if="index > 0"
-          class="text-ink-subtle select-none"
-          aria-hidden="true"
-          >›</span
-        >
+      <li v-for="(crumb, index) in crumbs" :key="index" class="flex min-w-0 items-center gap-1.5">
+        <span v-if="index > 0" class="text-ink-subtle select-none" aria-hidden="true">›</span>
         <span
           v-if="index === crumbs.length - 1"
           v-overflow-title

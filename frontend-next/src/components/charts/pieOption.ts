@@ -94,8 +94,7 @@ export const buildPieOption = ({
         label: {
           color: palette.inkMuted,
           fontSize: 11,
-          formatter: (params) =>
-            `${(params as { value: number }).value}${unit ?? ""}`,
+          formatter: (params) => `${(params as { value: number }).value}${unit ?? ""}`,
         },
         labelLine: {
           lineStyle: { color: palette.axis },

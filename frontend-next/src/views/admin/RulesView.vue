@@ -19,11 +19,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
 import { onBeforeRouteLeave } from "vue-router";
 import { useDirtySnapshot } from "@/composables/useDirtySnapshot";
 import { fleetApi } from "@navfleet/fleet-core";
-import {
-  DEFAULT_ALERT_RULES,
-  type AlertRulesConfig,
-  type RuleScope,
-} from "@navfleet/shared";
+import { DEFAULT_ALERT_RULES, type AlertRulesConfig, type RuleScope } from "@navfleet/shared";
 import PageHeader from "@/components/PageHeader.vue";
 import AppSectionTabs from "@/components/shell/AppSectionTabs.vue";
 import UiButton from "@/components/ui/UiButton.vue";
@@ -89,9 +85,7 @@ const modelToScope = (model: RuleScopeModel): RuleScope | undefined => {
   if (model.deviceIds.length) scope.deviceIds = [...model.deviceIds];
   if (model.formationIds.length) scope.formationIds = [...model.formationIds];
   if (tags.length) scope.tags = tags;
-  return model.deviceIds.length || model.formationIds.length || tags.length
-    ? scope
-    : undefined;
+  return model.deviceIds.length || model.formationIds.length || tags.length ? scope : undefined;
 };
 
 /** Options from the live fleet, name-labelled; sorted lists already come from the store. */
@@ -118,9 +112,7 @@ const applyConfig = (config: AlertRulesConfig): void => {
   lbScope.value = scopeToModel(config.lowBattery.scope);
   offEnabled.value = config.offline.enabled;
   offAfter.value =
-    config.offline.afterSeconds === undefined
-      ? ""
-      : String(config.offline.afterSeconds);
+    config.offline.afterSeconds === undefined ? "" : String(config.offline.afterSeconds);
   offScope.value = scopeToModel(config.offline.scope);
 };
 
@@ -143,10 +135,7 @@ onMounted(() => void load());
 
 // ── Build + validate + save ──────────────────────────────────────────────────────
 /** A positive number from a text field, or an error string naming the field. */
-const parsePositive = (
-  text: string,
-  label: string,
-): { value: number } | { error: string } => {
+const parsePositive = (text: string, label: string): { value: number } | { error: string } => {
   const value = Number(text);
   if (!Number.isFinite(value) || value <= 0) {
     return { error: `${label}需为大于 0 的数字` };
@@ -184,16 +173,12 @@ const submit = async (): Promise<void> => {
       enabled: lbEnabled.value,
       thresholdPct: threshold.value,
       debounceSeconds: debounceRaw,
-      ...(modelToScope(lbScope.value)
-        ? { scope: modelToScope(lbScope.value) }
-        : {}),
+      ...(modelToScope(lbScope.value) ? { scope: modelToScope(lbScope.value) } : {}),
     },
     offline: {
       enabled: offEnabled.value,
       ...(offlineAfter === undefined ? {} : { afterSeconds: offlineAfter }),
-      ...(modelToScope(offScope.value)
-        ? { scope: modelToScope(offScope.value) }
-        : {}),
+      ...(modelToScope(offScope.value) ? { scope: modelToScope(offScope.value) } : {}),
     },
   };
 
@@ -208,9 +193,7 @@ const submit = async (): Promise<void> => {
       type: "success",
       // Undo restores the config the server last held — a config write is easy to misfire and
       // tedious to retype, so it gets the same undo the bulk-ack actions do.
-      ...(previous
-        ? { action: { label: "撤销", handler: () => void undoSave(previous) } }
-        : {}),
+      ...(previous ? { action: { label: "撤销", handler: () => void undoSave(previous) } } : {}),
     });
   } catch (error) {
     formError.value = messageFor(error);
@@ -249,9 +232,7 @@ const rulesSnapshot = useDirtySnapshot(() => [
   offScope.value,
 ]);
 onBeforeRouteLeave(() =>
-  rulesSnapshot.dirty.value
-    ? window.confirm("消息规则有未保存的修改，确定离开吗？")
-    : true,
+  rulesSnapshot.dirty.value ? window.confirm("消息规则有未保存的修改，确定离开吗？") : true,
 );
 const warnBeforeUnload = (event: BeforeUnloadEvent): void => {
   if (!rulesSnapshot.dirty.value) return;
@@ -259,9 +240,7 @@ const warnBeforeUnload = (event: BeforeUnloadEvent): void => {
   event.returnValue = "";
 };
 window.addEventListener("beforeunload", warnBeforeUnload);
-onBeforeUnmount(() =>
-  window.removeEventListener("beforeunload", warnBeforeUnload),
-);
+onBeforeUnmount(() => window.removeEventListener("beforeunload", warnBeforeUnload));
 </script>
 
 <template>
@@ -274,12 +253,7 @@ onBeforeUnmount(() =>
         @click="resetToDefaults"
         >恢复默认</UiButton
       >
-      <UiButton
-        size="sm"
-        :disabled="saving || status !== 'ready'"
-        @click="submit"
-        >保存</UiButton
-      >
+      <UiButton size="sm" :disabled="saving || status !== 'ready'" @click="submit">保存</UiButton>
     </template>
 
     <AppSectionTabs />
@@ -291,20 +265,12 @@ onBeforeUnmount(() =>
       :columns="1"
       label="正在加载消息规则"
     />
-    <p
-      v-else-if="status === 'error'"
-      class="text-sm text-critical-ink"
-      role="alert"
-    >
+    <p v-else-if="status === 'error'" class="text-sm text-critical-ink" role="alert">
       无法加载消息规则
     </p>
 
     <UiBusyRegion v-else :busy="refreshing">
-      <form
-        class="flex flex-col gap-5"
-        :aria-busy="saving"
-        @submit.prevent="submit"
-      >
+      <form class="flex flex-col gap-5" :aria-busy="saving" @submit.prevent="submit">
         <RuleSection
           title="低电量预警"
           scope-label="低电量"
@@ -320,8 +286,7 @@ onBeforeUnmount(() =>
             <div class="flex flex-wrap gap-3">
               <label class="flex flex-col gap-1">
                 <span class="flex items-center gap-1"
-                  ><span class="text-sm font-medium text-ink"
-                    >触发阈值（%）</span
+                  ><span class="text-sm font-medium text-ink">触发阈值（%）</span
                   ><UiHelpTip :text="FIELD_HELP.rules.thresholdPct"
                 /></span>
                 <UiInput
@@ -336,8 +301,7 @@ onBeforeUnmount(() =>
               </label>
               <label class="flex flex-col gap-1">
                 <span class="flex items-center gap-1"
-                  ><span class="text-sm font-medium text-ink"
-                    >防抖窗口（秒）</span
+                  ><span class="text-sm font-medium text-ink">防抖窗口（秒）</span
                   ><UiHelpTip :text="FIELD_HELP.rules.debounceSeconds"
                 /></span>
                 <UiInput

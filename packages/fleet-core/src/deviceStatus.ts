@@ -15,14 +15,7 @@ import type { DeviceSnapshot, VehicleInfoState } from "@navfleet/shared";
  * frontends share one definition rather than each inventing its own.
  */
 export type DeviceStatus =
-  | "offline"
-  | "estop"
-  | "fault"
-  | "teleop"
-  | "charging"
-  | "tasking"
-  | "interrupted"
-  | "standby";
+  "offline" | "estop" | "fault" | "teleop" | "charging" | "tasking" | "interrupted" | "standby";
 
 /** Chinese labels for each 实时状态. */
 export const deviceStatusLabels: Record<DeviceStatus, string> = {
@@ -75,6 +68,5 @@ export const getDeviceStatus = (
 };
 
 /** The 实时状态 label for a device in one call. */
-export const deviceStatusLabel = (
-  device: Parameters<typeof getDeviceStatus>[0],
-): string => deviceStatusLabels[getDeviceStatus(device)];
+export const deviceStatusLabel = (device: Parameters<typeof getDeviceStatus>[0]): string =>
+  deviceStatusLabels[getDeviceStatus(device)];

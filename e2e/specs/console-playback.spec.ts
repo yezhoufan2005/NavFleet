@@ -1,9 +1,5 @@
 import { expect, signIn, test } from "../support/fixtures";
-import {
-  SAMPLES_PER_DEVICE,
-  SEEDED_DEVICES,
-  SEEDED_SCENE,
-} from "../support/seed";
+import { SAMPLES_PER_DEVICE, SEEDED_DEVICES, SEEDED_SCENE } from "../support/seed";
 
 /**
  * History playback in a real browser.
@@ -29,31 +25,20 @@ test.describe("console playback", () => {
     await signIn(page);
   });
 
-  test("opens straight from a URL and has already loaded the window", async ({
-    page,
-  }) => {
+  test("opens straight from a URL and has already loaded the window", async ({ page }) => {
     // Two v1.0.0 dead ends in one assertion: the page opened empty, and getting here
     // meant picking a vehicle you had just been looking at.
     await page.goto(PLAYBACK_URL);
 
     // The tabs are route links now; the active one carries aria-current="page".
-    await expect(page.getByRole("link", { name: "回放" })).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
-    await expect(
-      page.getByText(`1 / ${SAMPLES_PER_DEVICE}`, { exact: true }),
-    ).toBeVisible();
+    await expect(page.getByRole("link", { name: "回放" })).toHaveAttribute("aria-current", "page");
+    await expect(page.getByText(`1 / ${SAMPLES_PER_DEVICE}`, { exact: true })).toBeVisible();
     // No button was pressed, and the span actually covered is stated rather than the
     // number of points requested.
-    await expect(
-      page.getByText(`已载入 ${SAMPLES_PER_DEVICE} 条采样`),
-    ).toBeVisible();
+    await expect(page.getByText(`已载入 ${SAMPLES_PER_DEVICE} 条采样`)).toBeVisible();
   });
 
-  test("draws the frame under the cursor on the scene map", async ({
-    page,
-  }) => {
+  test("draws the frame under the cursor on the scene map", async ({ page }) => {
     await page.goto(PLAYBACK_URL);
 
     await expect(page.getByRole("img", { name: "ROS 场景地图" })).toBeVisible();
@@ -75,9 +60,7 @@ test.describe("console playback", () => {
     await expect(page.getByRole("button", { name: "播放" })).toBeVisible();
   });
 
-  test("keeps the playback controls named, and the trail behind the cursor", async ({
-    page,
-  }) => {
+  test("keeps the playback controls named, and the trail behind the cursor", async ({ page }) => {
     // The slider and the speed control carry no visible label by design, so their
     // accessible names are the only ones they have — the axe critical found earlier.
     await page.goto(PLAYBACK_URL);
@@ -94,26 +77,18 @@ test.describe("console playback", () => {
         exact: true,
       }),
     ).toBeVisible();
-    await expect(
-      page.locator(".map-surface svg path.device-trail.selected"),
-    ).toBeVisible();
+    await expect(page.locator(".map-surface svg path.device-trail.selected")).toBeVisible();
   });
 
   test("switching tabs is a link, not a step", async ({ page }) => {
     await page.goto(`/devices/${device.deviceId}`);
-    await expect(page.getByRole("link", { name: "实时" })).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
+    await expect(page.getByRole("link", { name: "实时" })).toHaveAttribute("aria-current", "page");
 
     await page.getByRole("link", { name: "回放" }).click();
     await expect(page).toHaveURL(new RegExp(`/${device.deviceId}/playback$`));
 
     // And it survives a reload, because the tab is state the URL owns.
     await page.reload();
-    await expect(page.getByRole("link", { name: "回放" })).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
+    await expect(page.getByRole("link", { name: "回放" })).toHaveAttribute("aria-current", "page");
   });
 });

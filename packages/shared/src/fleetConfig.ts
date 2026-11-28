@@ -48,19 +48,11 @@ export const isTopicSafeDeviceId = (deviceId: string): boolean =>
   !FORBIDDEN_DEVICE_ID_CHARS.test(deviceId);
 
 /** An id: trimmed, non-empty, bounded, and (optionally) free of characters that break a topic. */
-const requireId = (
-  value: unknown,
-  label: string,
-  max: number,
-  topicSafe = false,
-): string => {
+const requireId = (value: unknown, label: string, max: number, topicSafe = false): string => {
   const id = nonEmptyString(value, label).trim();
-  if (id.length > max)
-    throw new Error(`${label} must be at most ${max} characters`);
+  if (id.length > max) throw new Error(`${label} must be at most ${max} characters`);
   if (topicSafe && FORBIDDEN_DEVICE_ID_CHARS.test(id)) {
-    throw new Error(
-      `${label} must not contain spaces, / + # or control characters`,
-    );
+    throw new Error(`${label} must not contain spaces, / + # or control characters`);
   }
   return id;
 };
@@ -82,20 +74,14 @@ const optionalString = (value: unknown, label: string): string | undefined => {
   return value.trim() === "" ? undefined : value;
 };
 
-const optionalBoolean = (
-  value: unknown,
-  label: string,
-): boolean | undefined => {
+const optionalBoolean = (value: unknown, label: string): boolean | undefined => {
   if (value === undefined || value === null) return undefined;
   if (typeof value !== "boolean") throw new Error(`${label} must be a boolean`);
   return value;
 };
 
 /** A non-negative finite number, or undefined when absent (e.g. a rated load in kg). */
-const optionalNonNegativeNumber = (
-  value: unknown,
-  label: string,
-): number | undefined => {
+const optionalNonNegativeNumber = (value: unknown, label: string): number | undefined => {
   if (value === undefined || value === null) return undefined;
   if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
     throw new Error(`${label} must be a number ≥ 0`);
@@ -104,8 +90,7 @@ const optionalNonNegativeNumber = (
 };
 
 const stringArray = (value: unknown, label: string): string[] => {
-  if (!Array.isArray(value))
-    throw new Error(`${label} must be an array of strings`);
+  if (!Array.isArray(value)) throw new Error(`${label} must be an array of strings`);
   return value.map((item, index) => nonEmptyString(item, `${label}[${index}]`));
 };
 
@@ -122,69 +107,42 @@ export const parseVehicles = (raw: unknown): DeviceConfig[] => {
   const seen = new Set<string>();
   return raw.map((value, index) => {
     const entry = asObject(value, `vehicles[${index}]`);
-    const deviceId = requireId(
-      entry.deviceId,
-      `vehicles[${index}].deviceId`,
-      DEVICE_ID_MAX,
-      true,
-    );
+    const deviceId = requireId(entry.deviceId, `vehicles[${index}].deviceId`, DEVICE_ID_MAX, true);
     if (seen.has(deviceId)) {
       throw new Error(`vehicles has a duplicate deviceId: ${deviceId}`);
     }
     seen.add(deviceId);
-    const deviceName =
-      boundedText(entry.deviceName, `vehicles[${index}].deviceName`) ??
-      deviceId;
+    const deviceName = boundedText(entry.deviceName, `vehicles[${index}].deviceName`) ?? deviceId;
     const commissionedAt = optionalString(
       entry.commissionedAt,
       `vehicles[${index}].commissionedAt`,
     );
     if (
       commissionedAt !== undefined &&
-      (!/^\d{4}-\d{2}-\d{2}$/.test(commissionedAt) ||
-        Number.isNaN(Date.parse(commissionedAt)))
+      (!/^\d{4}-\d{2}-\d{2}$/.test(commissionedAt) || Number.isNaN(Date.parse(commissionedAt)))
     ) {
-      throw new Error(
-        `vehicles[${index}].commissionedAt must be a date YYYY-MM-DD`,
-      );
+      throw new Error(`vehicles[${index}].commissionedAt must be a date YYYY-MM-DD`);
     }
     return {
       deviceId,
       deviceName,
-      defaultSceneId: optionalString(
-        entry.defaultSceneId,
-        `vehicles[${index}].defaultSceneId`,
-      ),
-      gpsEnabled: optionalBoolean(
-        entry.gpsEnabled,
-        `vehicles[${index}].gpsEnabled`,
-      ),
-      rosMapEnabled: optionalBoolean(
-        entry.rosMapEnabled,
-        `vehicles[${index}].rosMapEnabled`,
-      ),
+      defaultSceneId: optionalString(entry.defaultSceneId, `vehicles[${index}].defaultSceneId`),
+      gpsEnabled: optionalBoolean(entry.gpsEnabled, `vehicles[${index}].gpsEnabled`),
+      rosMapEnabled: optionalBoolean(entry.rosMapEnabled, `vehicles[${index}].rosMapEnabled`),
       tags:
         entry.tags === undefined
           ? undefined
           : [
               ...new Set(
-                stringArray(entry.tags, `vehicles[${index}].tags`).map((tag) =>
-                  tag.trim(),
-                ),
+                stringArray(entry.tags, `vehicles[${index}].tags`).map((tag) => tag.trim()),
               ),
             ],
       // Identity / spec metadata (VDA 5050 factsheet-style, all optional, display-only).
       vendor: boundedText(entry.vendor, `vehicles[${index}].vendor`),
       model: boundedText(entry.model, `vehicles[${index}].model`),
-      serialNumber: boundedText(
-        entry.serialNumber,
-        `vehicles[${index}].serialNumber`,
-      ),
+      serialNumber: boundedText(entry.serialNumber, `vehicles[${index}].serialNumber`),
       category: boundedText(entry.category, `vehicles[${index}].category`),
-      maxLoadKg: optionalNonNegativeNumber(
-        entry.maxLoadKg,
-        `vehicles[${index}].maxLoadKg`,
-      ),
+      maxLoadKg: optionalNonNegativeNumber(entry.maxLoadKg, `vehicles[${index}].maxLoadKg`),
       commissionedAt,
       notes: boundedText(entry.notes, `vehicles[${index}].notes`),
     };
@@ -204,30 +162,21 @@ export const parseFormations = (raw: unknown): FormationConfig[] => {
   const seen = new Set<string>();
   return raw.map((value, index) => {
     const entry = asObject(value, `formations[${index}]`);
-    const formationId = requireId(
-      entry.formationId,
-      `formations[${index}].formationId`,
-      100,
-    );
+    const formationId = requireId(entry.formationId, `formations[${index}].formationId`, 100);
     if (seen.has(formationId)) {
       throw new Error(`formations has a duplicate formationId: ${formationId}`);
     }
     seen.add(formationId);
     const deviceIds = [
       ...new Set(
-        stringArray(entry.deviceIds, `formations[${index}].deviceIds`).map(
-          (deviceId) => deviceId.trim(),
+        stringArray(entry.deviceIds, `formations[${index}].deviceIds`).map((deviceId) =>
+          deviceId.trim(),
         ),
       ),
     ];
     const color = optionalString(entry.color, `formations[${index}].color`);
-    if (
-      color !== undefined &&
-      !/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(color)
-    ) {
-      throw new Error(
-        `formations[${index}].color must be a hex colour like #46d7c3`,
-      );
+    if (color !== undefined && !/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(color)) {
+      throw new Error(`formations[${index}].color must be a hex colour like #46d7c3`);
     }
     if (deviceIds.length === 0) {
       throw new Error(`formations[${index}].deviceIds must not be empty`);
@@ -235,16 +184,10 @@ export const parseFormations = (raw: unknown): FormationConfig[] => {
     return {
       formationId,
       formationName:
-        boundedText(
-          entry.formationName,
-          `formations[${index}].formationName`,
-        ) ?? formationId,
+        boundedText(entry.formationName, `formations[${index}].formationName`) ?? formationId,
       deviceIds,
       sceneId: optionalString(entry.sceneId, `formations[${index}].sceneId`),
-      description: boundedText(
-        entry.description,
-        `formations[${index}].description`,
-      ),
+      description: boundedText(entry.description, `formations[${index}].description`),
       color,
     };
   });

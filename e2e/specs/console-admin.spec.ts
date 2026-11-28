@@ -30,9 +30,7 @@ test.describe("console admin", () => {
     await expect(page).toHaveURL(/\/system$/);
 
     const tabs = page.getByRole("navigation", { name: "分区导航" });
-    await expect(
-      tabs.getByRole("link", { name: "状态", exact: true }),
-    ).toBeVisible();
+    await expect(tabs.getByRole("link", { name: "状态", exact: true })).toBeVisible();
     await tabs.getByRole("link", { name: "外发", exact: true }).click();
     await expect(page).toHaveURL(/\/system\/notify$/);
     const section = page
@@ -54,9 +52,7 @@ test.describe("console admin", () => {
 
     const tabs = page.getByRole("navigation", { name: "分区导航" });
     // `exact` throughout because 用户 is a substring of 用户组 (and the primary nav also has 用户).
-    await expect(
-      tabs.getByRole("link", { name: "用户", exact: true }),
-    ).toBeVisible();
+    await expect(tabs.getByRole("link", { name: "用户", exact: true })).toBeVisible();
     await tabs.getByRole("link", { name: "用户组", exact: true }).click();
     await expect(page).toHaveURL(/\/access\/groups$/);
     const accessSection = page
@@ -77,9 +73,7 @@ test.describe("console admin", () => {
     await expect(page).toHaveURL(/\/deploy$/);
 
     const tabs = page.getByRole("navigation", { name: "分区导航" });
-    await expect(
-      tabs.getByRole("link", { name: "设备", exact: true }),
-    ).toBeVisible();
+    await expect(tabs.getByRole("link", { name: "设备", exact: true })).toBeVisible();
     await tabs.getByRole("link", { name: "场景", exact: true }).click();
     await expect(page).toHaveURL(/\/deploy\/scenes$/);
     const section = page
@@ -88,9 +82,7 @@ test.describe("console admin", () => {
     await expect(section).toHaveAttribute("href", "/deploy");
   });
 
-  test("the old /admin/users and /admin/roles deep links still land", async ({
-    page,
-  }) => {
+  test("the old /admin/users and /admin/roles deep links still land", async ({ page }) => {
     // Kept as redirects so shared bookmarks survive the move to /access.
     await page.goto("/admin/users");
     await expect(page).toHaveURL(/\/access$/);
@@ -120,9 +112,7 @@ test.describe("console admin", () => {
     await expect(page).toHaveURL(/\/system\/notify$/);
   });
 
-  test("a child keeps 系统 lit and shows up in the breadcrumb", async ({
-    page,
-  }) => {
+  test("a child keeps 系统 lit and shows up in the breadcrumb", async ({ page }) => {
     // `router-link-active` follows matched records, so nesting keeps the section lit while a tab
     // is open, and the breadcrumb reads 系统 › 审计.
     await page.goto("/system");
@@ -144,9 +134,7 @@ test.describe("console admin", () => {
     await expect(section).not.toHaveAttribute("aria-current", "page");
   });
 
-  test("system status reaches /health/ready and reports both ends", async ({
-    page,
-  }) => {
+  test("system status reaches /health/ready and reports both ends", async ({ page }) => {
     await page.goto("/system");
 
     // The backend is up in this suite, and that answer has to come from the endpoint
@@ -165,16 +153,12 @@ test.describe("console admin", () => {
     await expect(link).toContainText("已取得");
   });
 
-  test("the local-state inventory finds a key nobody declared", async ({
-    page,
-  }) => {
+  test("the local-state inventory finds a key nobody declared", async ({ page }) => {
     // The prefix scan is the point: a hand-kept list is exactly what goes stale on a
     // diagnostics page, so an undocumented key must still be listed — under its own
     // name, because that is the interesting case.
     await page.goto("/system");
-    await page.evaluate(() =>
-      localStorage.setItem("navfleet:e2e-undeclared", "42"),
-    );
+    await page.evaluate(() => localStorage.setItem("navfleet:e2e-undeclared", "42"));
     await page.reload();
 
     const row = page.locator("tbody tr", {
@@ -184,9 +168,7 @@ test.describe("console admin", () => {
     await expect(row).toContainText("长期");
   });
 
-  test("scenes report each configured resource as reachable or not", async ({
-    page,
-  }) => {
+  test("scenes report each configured resource as reachable or not", async ({ page }) => {
     await page.goto("/deploy/scenes");
 
     const scene = page.locator("section", { hasText: SEEDED_SCENE.sceneName });
@@ -199,9 +181,7 @@ test.describe("console admin", () => {
     // that would mean the page never finished asking.
     const badges = scene.locator("li span", { hasText: /可取得|取不到/ });
     await expect(badges.first()).toBeVisible();
-    await expect(scene.locator("li span", { hasText: "检查中" })).toHaveCount(
-      0,
-    );
+    await expect(scene.locator("li span", { hasText: "检查中" })).toHaveCount(0);
   });
 
   test("scenes can be managed: the create control opens a geometry + upload form", async ({

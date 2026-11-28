@@ -45,9 +45,7 @@ const drawerOpen = ref(false);
 export const useSidebar = () => {
   const wide = useMinWidth("lg");
 
-  const mode = computed<SidebarMode>(() =>
-    wide.value ? preference.value : "overlay",
-  );
+  const mode = computed<SidebarMode>(() => (wide.value ? preference.value : "overlay"));
 
   // Crossing the breakpoint with the drawer open would otherwise leave a modal
   // scrim over a sidebar that is now permanently visible.

@@ -92,10 +92,7 @@ const asKey = (value: string): string => (value === "" ? EMPTY_KEY : value);
  * **no caller at all**, which is what left the blank state unfixed.
  */
 const selectedLabel = computed(
-  () =>
-    options.find((option) => option.value === modelValue)?.label ??
-    placeholder ??
-    modelValue,
+  () => options.find((option) => option.value === modelValue)?.label ?? placeholder ?? modelValue,
 );
 
 const onUpdate = (next: unknown): void => {
@@ -105,11 +102,7 @@ const onUpdate = (next: unknown): void => {
 </script>
 
 <template>
-  <SelectRoot
-    :model-value="asKey(modelValue)"
-    :disabled="disabled"
-    @update:model-value="onUpdate"
-  >
+  <SelectRoot :model-value="asKey(modelValue)" :disabled="disabled" @update:model-value="onUpdate">
     <SelectTrigger
       :aria-label="ariaLabel"
       class="ui-field flex h-8 items-center justify-between gap-2 rounded-sm border border-border-strong bg-surface-raised px-2 text-sm text-ink transition-colors duration-150 ease-standard hover:border-brand disabled:opacity-50 data-[state=open]:border-brand"
@@ -157,9 +150,7 @@ const onUpdate = (next: unknown): void => {
             class="flex cursor-default items-center justify-between gap-2 rounded-sm px-2 py-1.5 text-xs text-ink-muted select-none data-[highlighted]:bg-surface-sunken data-[highlighted]:text-ink data-[state=checked]:text-ink"
           >
             <SelectItemText>{{ option.label }}</SelectItemText>
-            <SelectItemIndicator class="text-brand-ink" aria-hidden="true">
-              ✓
-            </SelectItemIndicator>
+            <SelectItemIndicator class="text-brand-ink" aria-hidden="true"> ✓ </SelectItemIndicator>
           </SelectItem>
         </SelectViewport>
       </SelectContent>

@@ -82,8 +82,7 @@ export const DEFAULT_ALERT_RULES: AlertRulesConfig = {
 };
 
 /** The id every offline alert carries; acknowledgement and the offline sweep key on it. */
-export const offlineAlertId = (deviceId: string): string =>
-  `${deviceId}-offline`;
+export const offlineAlertId = (deviceId: string): string => `${deviceId}-offline`;
 
 /**
  * The "device is offline" alert, in one place. Two callers raise it for the same reason at
@@ -91,10 +90,7 @@ export const offlineAlertId = (deviceId: string): string =>
  * and the store's sweep, for a device that has stopped reporting. Only the timestamp
  * differs between them — hence the parameter.
  */
-export const buildOfflineAlert = (
-  deviceId: string,
-  ts: string,
-): DeviceAlert => ({
+export const buildOfflineAlert = (deviceId: string, ts: string): DeviceAlert => ({
   id: offlineAlertId(deviceId),
   title: "设备离线",
   detail: "设备超过离线阈值未上报，系统已自动标记为离线",
@@ -160,11 +156,7 @@ export const evaluateRuleAlerts = (
   }
 
   const offline = rules.offline;
-  if (
-    offline.enabled &&
-    deviceMatchesScope(device, offline.scope) &&
-    !device.online
-  ) {
+  if (offline.enabled && deviceMatchesScope(device, offline.scope) && !device.online) {
     alerts.push(buildOfflineAlert(device.deviceId, device.stamp));
   }
 
@@ -205,10 +197,7 @@ export const applyRuleDebounce = (
     return currentAlerts;
   }
   const lastFiredMs = Date.parse(previous.ts);
-  if (
-    Number.isFinite(lastFiredMs) &&
-    nowMs - lastFiredMs < debounceSeconds * 1000
-  ) {
+  if (Number.isFinite(lastFiredMs) && nowMs - lastFiredMs < debounceSeconds * 1000) {
     return [...currentAlerts, previous];
   }
   return currentAlerts;

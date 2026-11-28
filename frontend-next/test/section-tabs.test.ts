@@ -14,10 +14,7 @@ afterEach(() => {
   __resetAuth();
 });
 
-const mountAt = async (
-  path: string,
-  capabilities: string[] = ["users:manage"],
-) => {
+const mountAt = async (path: string, capabilities: string[] = ["users:manage"]) => {
   const auth = useAuth();
   auth.state.status = "authenticated";
   auth.state.user = { username: "admin", role: "admin" };
@@ -42,9 +39,7 @@ describe("AppSectionTabs", () => {
     const wrapper = await mountAt("/access/roles");
     expect(tabAt(wrapper, "角色")?.attributes("aria-current")).toBe("page");
     expect(tabAt(wrapper, "用户")?.attributes("aria-current")).toBeUndefined();
-    expect(
-      tabAt(wrapper, "用户组")?.attributes("aria-current"),
-    ).toBeUndefined();
+    expect(tabAt(wrapper, "用户组")?.attributes("aria-current")).toBeUndefined();
   });
 
   it("moves the active mark to the first tab on that tab", async () => {
@@ -71,12 +66,7 @@ describe("AppSectionTabs", () => {
       "scenes:write",
       "codebook:write",
     ]);
-    expect(all.findAll("a").map((a) => a.text())).toEqual([
-      "设备",
-      "编队",
-      "场景",
-      "报码字典",
-    ]);
+    expect(all.findAll("a").map((a) => a.text())).toEqual(["设备", "编队", "场景", "报码字典"]);
 
     // …while a caller holding only one write capability sees a single tab — and a one-tab strip
     // is no choice, so it renders nothing.

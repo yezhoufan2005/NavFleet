@@ -68,9 +68,10 @@ test.describe("console alerts", () => {
 
     await page.reload();
     await page.getByRole("button", { name: "严重度筛选" }).click();
-    await expect(
-      page.getByRole("checkbox", { name: "告警", exact: true }),
-    ).toHaveAttribute("aria-checked", "true");
+    await expect(page.getByRole("checkbox", { name: "告警", exact: true })).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
   });
 
   test("an ignore survives a reload", async ({ page }) => {
@@ -82,42 +83,32 @@ test.describe("console alerts", () => {
     await expect(row.getByRole("button", { name: /取消忽略/ })).toBeVisible();
 
     await page.reload();
-    await expect(
-      page.locator("li").filter({ hasText: faulted.deviceName }),
-    ).toContainText("已忽略");
+    await expect(page.locator("li").filter({ hasText: faulted.deviceName })).toContainText(
+      "已忽略",
+    );
   });
 
-  test("records who handled it, not just that it is handled", async ({
-    page,
-  }) => {
+  test("records who handled it, not just that it is handled", async ({ page }) => {
     // The point of moving handling off localStorage: it carries a who.
     const row = page.locator("li").filter({ hasText: faulted.deviceName });
     await row.getByRole("button", { name: /忽略消息/ }).click();
 
-    await expect(
-      page.locator("li").filter({ hasText: faulted.deviceName }),
-    ).toContainText(`已忽略 · ${ADMIN.username}`);
+    await expect(page.locator("li").filter({ hasText: faulted.deviceName })).toContainText(
+      `已忽略 · ${ADMIN.username}`,
+    );
   });
 
-  test("no longer claims acknowledgement is browser-local", async ({
-    page,
-  }) => {
+  test("no longer claims acknowledgement is browser-local", async ({ page }) => {
     // The limitation the page used to state out loud is gone; the sentence would now be a lie.
     await expect(page.getByText("只保存在本浏览器")).toHaveCount(0);
   });
 
   test("a row reaches the vehicle it came from", async ({ page }) => {
-    await page
-      .locator("li")
-      .filter({ hasText: faulted.deviceName })
-      .getByRole("link")
-      .click();
+    await page.locator("li").filter({ hasText: faulted.deviceName }).getByRole("link").click();
     await expect(page).toHaveURL(new RegExp(`/devices/${faulted.deviceId}$`));
   });
 
-  test("the search box waits for the typing to stop before it navigates", async ({
-    page,
-  }) => {
+  test("the search box waits for the typing to stop before it navigates", async ({ page }) => {
     // The debounce is unit-tested; what only a browser answers is whether the box keeps
     // the caret and the characters while the URL stays put. Typed one key at a time
     // because `fill` sets the value in a single event and would prove nothing.
@@ -131,9 +122,7 @@ test.describe("console alerts", () => {
     await expect(page).toHaveURL(/[?&]q=/, { timeout: 2_000 });
   });
 
-  test("the navigation carries the alert count on every page", async ({
-    page,
-  }) => {
+  test("the navigation carries the alert count on every page", async ({ page }) => {
     // The capability the badge exists for: knowing whether to switch pages without
     // switching pages. Checked from 设备, i.e. not from 告警 itself.
     await page.goto("/devices");

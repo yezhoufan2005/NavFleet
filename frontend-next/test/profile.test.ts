@@ -3,10 +3,7 @@ import { flushPromises, mount, enableAutoUnmount } from "@vue/test-utils";
 import ProfileView from "@/views/ProfileView.vue";
 import UiConfirmDialog from "@/components/ui/UiConfirmDialog.vue";
 import { __resetAuth } from "@/composables/useAuth";
-import {
-  useNotifications,
-  __resetNotifications,
-} from "@/composables/useNotifications";
+import { useNotifications, __resetNotifications } from "@/composables/useNotifications";
 import { requestUrl } from "./helpers/requestUrl";
 
 /**
@@ -33,9 +30,7 @@ const jsonResponse = (body: unknown, status = 200): Response =>
 const fetchMock = vi.fn((input: RequestInfo | URL, init: RequestInit = {}) => {
   const url = requestUrl(input);
   const handler = handlers.find((h) => h.match(url, init));
-  return Promise.resolve(
-    handler ? handler.response() : new Response(null, { status: 404 }),
-  );
+  return Promise.resolve(handler ? handler.response() : new Response(null, { status: 404 }));
 });
 
 const SESSIONS = [
@@ -103,8 +98,7 @@ beforeEach(() => {
   __resetNotifications();
   handlers = [
     {
-      match: (u, i) =>
-        u === "/api/auth/profile" && (i.method ?? "GET") === "GET",
+      match: (u, i) => u === "/api/auth/profile" && (i.method ?? "GET") === "GET",
       response: () => jsonResponse({ profile: PROFILE }),
     },
     {
@@ -112,8 +106,7 @@ beforeEach(() => {
       response: () => jsonResponse({ items: ACTIVITY }),
     },
     {
-      match: (u, i) =>
-        u === "/api/auth/sessions" && (i.method ?? "GET") === "GET",
+      match: (u, i) => u === "/api/auth/sessions" && (i.method ?? "GET") === "GET",
       response: () => jsonResponse({ sessions: SESSIONS }),
     },
   ];
@@ -143,16 +136,12 @@ describe("ProfileView — account", () => {
     expect(wrapper.text()).toContain("夜班");
     expect(wrapper.text()).toContain("授予角色：值班员");
     // The base role says what it means in a sentence.
-    expect(wrapper.text()).toContain(
-      "可查看全部监控数据，不能修改配置或处置消息",
-    );
+    expect(wrapper.text()).toContain("可查看全部监控数据，不能修改配置或处置消息");
   });
 
   it("lists every capability by area, marking held ones with where they came from", async () => {
     const wrapper = await mountView();
-    const chips = wrapper
-      .find('[aria-label="能力清单"]')
-      .findAll("dd span[title]");
+    const chips = wrapper.find('[aria-label="能力清单"]').findAll("dd span[title]");
     const labels = chips.map((chip) =>
       chip
         .text()
@@ -164,9 +153,7 @@ describe("ProfileView — account", () => {
     // 调试注入 is a dev-only switch: not listed unless held.
     expect(labels).not.toContain("调试注入");
     // An anonymous-capability viewer holds none of them.
-    expect(
-      chips.every((chip) => chip.attributes("data-held") === undefined),
-    ).toBe(true);
+    expect(chips.every((chip) => chip.attributes("data-held") === undefined)).toBe(true);
     expect(wrapper.text()).toContain("0 项能力");
   });
 
@@ -181,8 +168,7 @@ describe("ProfileView — account", () => {
       .find((b) => b.text() === "编辑资料")!
       .trigger("click");
     await flushPromises();
-    const phone =
-      document.body.querySelector<HTMLInputElement>("#profile-phone")!;
+    const phone = document.body.querySelector<HTMLInputElement>("#profile-phone")!;
     phone.value = "123";
     phone.dispatchEvent(new Event("input"));
     await flushPromises();
@@ -190,8 +176,7 @@ describe("ProfileView — account", () => {
     await flushPromises();
 
     const call = fetchMock.mock.calls.find(
-      ([u, i]) =>
-        requestUrl(u) === "/api/auth/profile" && i?.method === "PATCH",
+      ([u, i]) => requestUrl(u) === "/api/auth/profile" && i?.method === "PATCH",
     );
     expect(JSON.parse(call?.[1]?.body as string)).toEqual({
       displayName: "测试员",
@@ -275,11 +260,9 @@ describe("ProfileView — change password", () => {
     await flushPromises();
 
     expect(wrapper.text()).toContain("新密码至少 8 位");
-    expect(
-      fetchMock.mock.calls.some(
-        ([u]) => requestUrl(u) === "/api/auth/change-password",
-      ),
-    ).toBe(false);
+    expect(fetchMock.mock.calls.some(([u]) => requestUrl(u) === "/api/auth/change-password")).toBe(
+      false,
+    );
   });
 
   it("flags a confirmation mismatch", async () => {
@@ -319,10 +302,8 @@ describe("ProfileView — change password", () => {
     const wrapper = await mountView();
     // The backend now holds only the session it opened for this device.
     handlers[2] = {
-      match: (u, i) =>
-        u === "/api/auth/sessions" && (i.method ?? "GET") === "GET",
-      response: () =>
-        jsonResponse({ sessions: [{ ...SESSIONS[0], sessionId: "sid-new" }] }),
+      match: (u, i) => u === "/api/auth/sessions" && (i.method ?? "GET") === "GET",
+      response: () => jsonResponse({ sessions: [{ ...SESSIONS[0], sessionId: "sid-new" }] }),
     };
     const [oldP, newP, confirmP] = wrapper.findAll("input[type=password]");
     await oldP!.setValue("current-1");
@@ -332,9 +313,7 @@ describe("ProfileView — change password", () => {
     await flushPromises();
 
     expect(wrapper.text()).not.toContain("Chrome");
-    expect(
-      wrapper.find('[aria-label="我的会话列表"]').findAll("tbody tr"),
-    ).toHaveLength(1);
+    expect(wrapper.find('[aria-label="我的会话列表"]').findAll("tbody tr")).toHaveLength(1);
   });
 
   it("surfaces a wrong current password from the backend", async () => {
@@ -370,10 +349,8 @@ describe("ProfileView — my sessions", () => {
     const raw =
       "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
     handlers[2] = {
-      match: (u, i) =>
-        u === "/api/auth/sessions" && (i.method ?? "GET") === "GET",
-      response: () =>
-        jsonResponse({ sessions: [{ ...SESSIONS[0], userAgent: raw }] }),
+      match: (u, i) => u === "/api/auth/sessions" && (i.method ?? "GET") === "GET",
+      response: () => jsonResponse({ sessions: [{ ...SESSIONS[0], userAgent: raw }] }),
     };
     const wrapper = await mountView();
     const cell = wrapper.find("tbody td span span");
@@ -397,21 +374,16 @@ describe("ProfileView — my sessions", () => {
     await flushPromises();
 
     expect(revokeAll).toHaveBeenCalled();
-    expect(useNotifications().items.at(-1)?.message).toContain(
-      "已下线其他 1 台设备",
-    );
+    expect(useNotifications().items.at(-1)?.message).toContain("已下线其他 1 台设备");
   });
 
   it("offers 下线其他设备 only when another device is signed in", async () => {
     handlers[2] = {
-      match: (u, i) =>
-        u === "/api/auth/sessions" && (i.method ?? "GET") === "GET",
+      match: (u, i) => u === "/api/auth/sessions" && (i.method ?? "GET") === "GET",
       response: () => jsonResponse({ sessions: [SESSIONS[0]] }),
     };
     const wrapper = await mountView();
-    expect(
-      wrapper.findAll("button").some((b) => b.text() === "下线其他设备"),
-    ).toBe(false);
+    expect(wrapper.findAll("button").some((b) => b.text() === "下线其他设备")).toBe(false);
   });
 
   it("shows an error state when the session list fails to load", async () => {
@@ -425,8 +397,7 @@ describe("ProfileView — my sessions", () => {
 
   it("revokes a non-current session and drops it from the list", async () => {
     handlers.push({
-      match: (u, i) =>
-        u.startsWith("/api/auth/sessions/") && i.method === "DELETE",
+      match: (u, i) => u.startsWith("/api/auth/sessions/") && i.method === "DELETE",
       response: () => new Response(null, { status: 204 }),
     });
     const wrapper = await mountView();
@@ -442,14 +413,12 @@ describe("ProfileView — my sessions", () => {
 
   it("reloads the list when a session is already gone", async () => {
     handlers.push({
-      match: (u, i) =>
-        u.startsWith("/api/auth/sessions/") && i.method === "DELETE",
+      match: (u, i) => u.startsWith("/api/auth/sessions/") && i.method === "DELETE",
       response: () => jsonResponse({ error: "not_found" }, 404),
     });
     const wrapper = await mountView();
     handlers[2] = {
-      match: (u, i) =>
-        u === "/api/auth/sessions" && (i.method ?? "GET") === "GET",
+      match: (u, i) => u === "/api/auth/sessions" && (i.method ?? "GET") === "GET",
       response: () => jsonResponse({ sessions: [SESSIONS[0]] }),
     };
     await wrapper.findAll("tbody button")[1]!.trigger("click");
@@ -463,8 +432,7 @@ describe("ProfileView — my sessions", () => {
   it("revoking the current session logs out", async () => {
     const logout = vi.fn(() => new Response(null, { status: 204 }));
     handlers.push({
-      match: (u, i) =>
-        u.startsWith("/api/auth/sessions/") && i.method === "DELETE",
+      match: (u, i) => u.startsWith("/api/auth/sessions/") && i.method === "DELETE",
       response: () => new Response(null, { status: 204 }),
     });
     handlers.push({

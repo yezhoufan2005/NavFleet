@@ -22,11 +22,7 @@
 import { computed, ref } from "vue";
 import type { DeviceSnapshot, SceneMapDefinition } from "@navfleet/shared";
 import { getDeviceTone, hasPose, round } from "@navfleet/fleet-core";
-import {
-  mapFootprintBounds,
-  toScenePose,
-  yawToDegrees,
-} from "@navfleet/shared";
+import { mapFootprintBounds, toScenePose, yawToDegrees } from "@navfleet/shared";
 import { useSceneOverlay } from "@/composables/useSceneOverlay";
 import { useSvgViewport } from "@/composables/useSvgViewport";
 import type { WorldBounds, WorldPoint } from "@/composables/useSvgViewport";
@@ -37,8 +33,7 @@ import { usePointCloudPalette } from "@/composables/usePointCloudPalette";
  * merging a backend document into it. Intersecting with `Record<string, unknown>`
  * would demand an index signature the shared type does not have, so it is a union.
  */
-type ScenePart =
-  SceneMapDefinition | (Partial<SceneMapDefinition> & Record<string, unknown>);
+type ScenePart = SceneMapDefinition | (Partial<SceneMapDefinition> & Record<string, unknown>);
 type Pose = { x?: number | null; y?: number | null; yaw?: number | null };
 
 /**
@@ -85,8 +80,10 @@ const hasBounds = (bounds: Partial<WorldBounds> | null | undefined): boolean =>
   (bounds as WorldBounds).maxY > (bounds as WorldBounds).minY;
 
 const { getPalette } = usePointCloudPalette();
-const { overlay, metadata, pointCloudBackdrop, pointCloudError } =
-  useSceneOverlay(() => sceneDefinition, getPalette);
+const { overlay, metadata, pointCloudBackdrop, pointCloudError } = useSceneOverlay(
+  () => sceneDefinition,
+  getPalette,
+);
 
 /**
  * Scene definition + the metadata document, merged, with `bounds` derived from
@@ -124,17 +121,14 @@ const resolvedScene = computed(() =>
   mergeScene(sceneDefinition ?? {}, (metadata.value ?? {}) as ScenePart),
 );
 const activeSceneId = computed(
-  () =>
-    (resolvedScene.value.sceneId as string) || sceneDefinition?.sceneId || "",
+  () => (resolvedScene.value.sceneId as string) || sceneDefinition?.sceneId || "",
 );
 const boundsOf = (candidate: unknown): WorldBounds | null =>
   hasBounds(candidate as WorldBounds) ? (candidate as WorldBounds) : null;
 
 const sceneBounds = computed(() => boundsOf(resolvedScene.value.bounds));
 const overlayBounds = computed(() => boundsOf(overlay.value?.bounds));
-const pointCloudBounds = computed(() =>
-  boundsOf(pointCloudBackdrop.value?.bounds),
-);
+const pointCloudBounds = computed(() => boundsOf(pointCloudBackdrop.value?.bounds));
 
 /**
  * A raster backdrop placed by its map frame: `(x, y)` is the world position of the
@@ -190,11 +184,7 @@ const imageLayer = computed<BackgroundLayer | null>(() => {
 
 const pointCloudLayer = computed<BackgroundLayer | null>(() => {
   const backdrop = pointCloudBackdrop.value;
-  if (
-    !resolvedScene.value.pointCloudUrl ||
-    !backdrop?.dataUrl ||
-    !pointCloudBounds.value
-  )
+  if (!resolvedScene.value.pointCloudUrl || !backdrop?.dataUrl || !pointCloudBounds.value)
     return null;
   // Placed by the grid's own frame (origin + yaw), not its axis-aligned bounds: for a
   // rotated grid those differ, and the raster is laid out along the grid's edges.
@@ -222,9 +212,7 @@ const backgroundTransform = computed(() => {
   return parts.join(" ");
 });
 
-const backgroundLayerDefinition = computed(
-  () => pointCloudLayer.value ?? imageLayer.value,
-);
+const backgroundLayerDefinition = computed(() => pointCloudLayer.value ?? imageLayer.value);
 
 /**
  * A raster backdrop is fetched by the browser, not by us, so an HTTP failure reaches
@@ -281,14 +269,10 @@ const laneletOnlyScene = computed(
   () => !!overlay.value?.lanelets?.length && !backgroundLayerDefinition.value,
 );
 const worldWidth = computed(() =>
-  sceneReady.value
-    ? effectiveWorldBounds.value!.maxX - effectiveWorldBounds.value!.minX
-    : 0,
+  sceneReady.value ? effectiveWorldBounds.value!.maxX - effectiveWorldBounds.value!.minX : 0,
 );
 const worldHeight = computed(() =>
-  sceneReady.value
-    ? effectiveWorldBounds.value!.maxY - effectiveWorldBounds.value!.minY
-    : 0,
+  sceneReady.value ? effectiveWorldBounds.value!.maxY - effectiveWorldBounds.value!.minY : 0,
 );
 
 /** Marker sizes in screen pixels — see `screenInvariantTransform`. */
@@ -325,9 +309,7 @@ const buildWorldPath = (points: Trail): string => {
       penDown = false;
       continue;
     }
-    commands.push(
-      `${penDown ? "L" : "M"} ${round(point.x, 3)} ${round(point.y, 3)}`,
-    );
+    commands.push(`${penDown ? "L" : "M"} ${round(point.x, 3)} ${round(point.y, 3)}`);
     penDown = true;
   }
 
@@ -341,29 +323,20 @@ const laneletPaths = computed(() =>
     id: lanelet.id,
     leftPath: buildWorldPath(lanelet.left as { x: number; y: number }[]),
     rightPath: buildWorldPath(lanelet.right as { x: number; y: number }[]),
-    centerPath: buildWorldPath(
-      lanelet.centerline as { x: number; y: number }[],
-    ),
+    centerPath: buildWorldPath(lanelet.centerline as { x: number; y: number }[]),
   })),
 );
 
 const selectedFusionPoint = computed<WorldPoint | null>(() =>
-  hasPose(selectedDevice?.fusionLoc)
-    ? (selectedDevice!.fusionLoc as WorldPoint)
-    : null,
+  hasPose(selectedDevice?.fusionLoc) ? (selectedDevice!.fusionLoc as WorldPoint) : null,
 );
 const selectedLidarPoint = computed<WorldPoint | null>(() =>
-  hasPose(selectedDevice?.lidarLoc)
-    ? (selectedDevice!.lidarLoc as WorldPoint)
-    : null,
+  hasPose(selectedDevice?.lidarLoc) ? (selectedDevice!.lidarLoc as WorldPoint) : null,
 );
 
 const formationPeerDevices = computed(() =>
   (Array.isArray(sceneDevices) ? sceneDevices : [])
-    .filter(
-      (device) =>
-        device?.deviceId && device.deviceId !== selectedDevice?.deviceId,
-    )
+    .filter((device) => device?.deviceId && device.deviceId !== selectedDevice?.deviceId)
     .map((device) => {
       const pose = hasPose(device.fusionLoc)
         ? device.fusionLoc
@@ -402,13 +375,9 @@ const deviceExtentBounds = computed<WorldBounds | null>(() => {
 });
 /** Screen-up heading: telemetry yaw is radians counter-clockwise from +x. */
 const headingOf = (pose: Pose | null): number =>
-  Number.isFinite(pose?.yaw)
-    ? 90 - round(((pose!.yaw as number) * 180) / Math.PI, 1)
-    : 0;
+  Number.isFinite(pose?.yaw) ? 90 - round(((pose!.yaw as number) * 180) / Math.PI, 1) : 0;
 
-const selectedFusionAngle = computed(() =>
-  headingOf(selectedDevice?.fusionLoc ?? null),
-);
+const selectedFusionAngle = computed(() => headingOf(selectedDevice?.fusionLoc ?? null));
 
 /** The selected vehicle's label, and a screen-px width estimate for its name pill. */
 const selectedDeviceName = computed(
@@ -526,28 +495,26 @@ const scaleLabel = computed(() => `${round(viewport.scale, 2)}x`);
 const SCALE_BAR_MAX_PX = 120;
 const SCALE_BAR_STEPS = [1, 2, 5] as const;
 
-const scaleBar = computed<{ metres: number; px: number; label: string } | null>(
-  () => {
-    const pxPerMetre = viewport.scale;
-    if (!Number.isFinite(pxPerMetre) || pxPerMetre <= 0) return null;
+const scaleBar = computed<{ metres: number; px: number; label: string } | null>(() => {
+  const pxPerMetre = viewport.scale;
+  if (!Number.isFinite(pxPerMetre) || pxPerMetre <= 0) return null;
 
-    let best: number | null = null;
-    // 0.1 m up to 10 km covers a warehouse aisle and a container yard alike.
-    for (let power = -1; power <= 4; power += 1) {
-      for (const step of SCALE_BAR_STEPS) {
-        const metres = step * 10 ** power;
-        if (metres * pxPerMetre <= SCALE_BAR_MAX_PX) best = metres;
-      }
+  let best: number | null = null;
+  // 0.1 m up to 10 km covers a warehouse aisle and a container yard alike.
+  for (let power = -1; power <= 4; power += 1) {
+    for (const step of SCALE_BAR_STEPS) {
+      const metres = step * 10 ** power;
+      if (metres * pxPerMetre <= SCALE_BAR_MAX_PX) best = metres;
     }
-    if (best === null) return null;
+  }
+  if (best === null) return null;
 
-    return {
-      metres: best,
-      px: round(best * pxPerMetre, 1),
-      label: best >= 1000 ? `${best / 1000} km` : `${best} m`,
-    };
-  },
-);
+  return {
+    metres: best,
+    px: round(best * pxPerMetre, 1),
+    label: best >= 1000 ? `${best / 1000} km` : `${best} m`,
+  };
+});
 
 /** ` · 128 段` when the overlay reports a count, empty when it does not. */
 const laneletCountLabel = computed(() => {
@@ -572,13 +539,9 @@ const screenInvariantTransform = computed(() => {
 const showCloud = ref(true);
 const showLanes = ref(true);
 const showTrails = ref(true);
-const hasTrails = computed(
-  () => peerTrails.value.length > 0 || Boolean(selectedTrailD.value),
-);
+const hasTrails = computed(() => peerTrails.value.length > 0 || Boolean(selectedTrailD.value));
 /** The backdrop is a point cloud when the scene declares one, otherwise a site raster. */
-const cloudLabel = computed(() =>
-  resolvedScene.value.pointCloudUrl ? "点云" : "底图",
-);
+const cloudLabel = computed(() => (resolvedScene.value.pointCloudUrl ? "点云" : "底图"));
 </script>
 
 <template>
@@ -699,12 +662,7 @@ const cloudLabel = computed(() =>
             <g :transform="`rotate(${peer.heading})`">
               <path
                 class="ros-secondary-arrow"
-                :d="
-                  buildArrowPath(
-                    MARKER.peerArrowHeight,
-                    MARKER.peerArrowHalfWidth,
-                  )
-                "
+                :d="buildArrowPath(MARKER.peerArrowHeight, MARKER.peerArrowHalfWidth)"
                 vector-effect="non-scaling-stroke"
               />
             </g>
@@ -811,9 +769,7 @@ const cloudLabel = computed(() =>
       </g>
     </svg>
 
-    <div
-      class="pointer-events-none absolute top-2 left-2 flex gap-2 font-mono text-2xs"
-    >
+    <div class="pointer-events-none absolute top-2 left-2 flex gap-2 font-mono text-2xs">
       <span class="rounded-xs bg-surface-raised/85 px-2 py-1 text-ink-muted">
         场景
         <strong class="ml-1 text-ink">{{
@@ -870,12 +826,7 @@ const cloudLabel = computed(() =>
         title="跟随选中设备"
         @click="toggleFollow"
       >
-        <svg
-          viewBox="0 0 24 24"
-          fill="currentColor"
-          aria-hidden="true"
-          focusable="false"
-        >
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
           <path d="M3 10.5 21 3l-7.5 18-2.6-7-7.9-3.5Z" />
         </svg>
       </button>
@@ -1064,9 +1015,7 @@ const cloudLabel = computed(() =>
   stroke-width: 2.4;
   stroke-dasharray: 2 5;
   opacity: 0.9;
-  filter: drop-shadow(
-    0 0 6px color-mix(in oklch, var(--color-brand) 30%, transparent)
-  );
+  filter: drop-shadow(0 0 6px color-mix(in oklch, var(--color-brand) 30%, transparent));
 }
 .device-trail.peer {
   stroke: var(--color-ink-subtle);

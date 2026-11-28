@@ -38,8 +38,7 @@ const row = (y) => HEIGHT - 1 - Math.round(y / RES);
 const fill = (x0, y0, x1, y1, value) => {
   for (let r = row(y1); r <= row(y0); r += 1) {
     for (let c = col(x0); c <= col(x1); c += 1) {
-      if (r >= 0 && r < HEIGHT && c >= 0 && c < WIDTH)
-        grid[r * WIDTH + c] = value;
+      if (r >= 0 && r < HEIGHT && c >= 0 && c < WIDTH) grid[r * WIDTH + c] = value;
     }
   }
 };

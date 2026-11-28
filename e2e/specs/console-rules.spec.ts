@@ -12,9 +12,7 @@ test.describe("console rules", () => {
     await signIn(page);
   });
 
-  test("is reachable as a tab of 消息 and renders the rule editor", async ({
-    page,
-  }) => {
+  test("is reachable as a tab of 消息 and renders the rule editor", async ({ page }) => {
     await page.goto("/alerts");
     await page
       .getByRole("navigation", { name: "分区导航" })
@@ -23,9 +21,7 @@ test.describe("console rules", () => {
 
     await expect(page).toHaveURL(/\/alerts\/rules$/);
     // The section heading is 消息; the active tab names the page.
-    await expect(
-      page.getByRole("heading", { name: "消息", level: 2 }),
-    ).toBeVisible();
+    await expect(page.getByRole("heading", { name: "消息", level: 2 })).toBeVisible();
 
     const main = page.getByRole("main");
     // Both built-in rule sections render, and the write affordance is present for an admin.

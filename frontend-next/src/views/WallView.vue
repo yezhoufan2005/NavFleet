@@ -21,24 +21,12 @@
  *   row of equipment blocks it, so the KPI band, freshness and alert stream all live
  *   up top and the map takes the slack below.
  */
-import {
-  computed,
-  nextTick,
-  onBeforeUnmount,
-  onMounted,
-  ref,
-  watch,
-} from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import GpsMap from "@/components/map/GpsMap.vue";
 import { useFleetStore } from "@/stores/fleet";
 import { useNowTicker } from "@/composables/useNowTicker";
 import { alertHeadline, formatDateTime } from "@navfleet/fleet-core";
-import {
-  buildWallTiles,
-  flattenActiveAlerts,
-  wallFreshness,
-  type WallTone,
-} from "@/lib/wallView";
+import { buildWallTiles, flattenActiveAlerts, wallFreshness, type WallTone } from "@/lib/wallView";
 import { SEVERITY_BADGE, SEVERITY_LABELS } from "@/lib/severity";
 
 const fleet = useFleetStore();
@@ -46,9 +34,7 @@ const fleet = useFleetStore();
 // 1 Hz "now" so the freshness number keeps moving (a still one reads as frozen); see useNowTicker.
 const now = useNowTicker();
 
-const freshness = computed(() =>
-  wallFreshness(fleet.state.lastUpdateAt, now.value),
-);
+const freshness = computed(() => wallFreshness(fleet.state.lastUpdateAt, now.value));
 
 /** The freshness pill carries three signals at once so it never leans on colour alone:
  * a coloured dot, a word (实时 / 数据延迟 / 画面可能已冻结) and the moving age line below it. */
@@ -69,9 +55,7 @@ const FRESHNESS_WORD: Record<WallTone, string> = {
 };
 
 const serverTimeLabel = computed(() =>
-  fleet.state.serverUpdatedAt
-    ? formatDateTime(fleet.state.serverUpdatedAt)
-    : "--",
+  fleet.state.serverUpdatedAt ? formatDateTime(fleet.state.serverUpdatedAt) : "--",
 );
 
 const tiles = computed(() =>
@@ -105,14 +89,11 @@ let observer: ResizeObserver | null = null;
 const measure = (): void => {
   const vp = viewport.value;
   const listEl = list.value;
-  scrolling.value =
-    !!vp && !!listEl && listEl.scrollHeight > vp.clientHeight + 1;
+  scrolling.value = !!vp && !!listEl && listEl.scrollHeight > vp.clientHeight + 1;
 };
 
 /** Slower with more rows, so per-row dwell stays roughly constant and readable at 2m. */
-const scrollSeconds = computed(() =>
-  Math.max(24, activeAlerts.value.length * 6),
-);
+const scrollSeconds = computed(() => Math.max(24, activeAlerts.value.length * 6));
 
 onMounted(() => {
   if (typeof ResizeObserver !== "undefined") {
@@ -142,11 +123,7 @@ watch(activeAlerts, () => {
       </div>
       <div class="wall-freshness">
         <span class="wall-pill" :class="FRESHNESS_PILL[freshness.tone]">
-          <span
-            class="wall-pill-dot"
-            :class="FRESHNESS_DOT[freshness.tone]"
-            aria-hidden="true"
-          />
+          <span class="wall-pill-dot" :class="FRESHNESS_DOT[freshness.tone]" aria-hidden="true" />
           <span>{{ FRESHNESS_WORD[freshness.tone] }}</span>
         </span>
         <div class="wall-freshness-meta">
@@ -159,12 +136,7 @@ watch(activeAlerts, () => {
     </div>
 
     <section class="wall-kpi" aria-label="车队概览">
-      <article
-        v-for="tile in tiles"
-        :key="tile.key"
-        class="wall-tile"
-        :data-tone="tile.tone"
-      >
+      <article v-for="tile in tiles" :key="tile.key" class="wall-tile" :data-tone="tile.tone">
         <span class="wall-tile-label">{{ tile.label }}</span>
         <strong class="wall-tile-value">{{ tile.value }}</strong>
         <span class="wall-tile-note">{{ tile.note }}</span>
@@ -178,13 +150,9 @@ watch(activeAlerts, () => {
 
       <aside class="wall-alerts" aria-label="活跃消息">
         <h2 class="wall-alerts-title">
-          活跃消息<span class="wall-alerts-count">{{
-            activeAlerts.length
-          }}</span>
+          活跃消息<span class="wall-alerts-count">{{ activeAlerts.length }}</span>
         </h2>
-        <p v-if="activeAlerts.length === 0" class="wall-alerts-empty">
-          全部正常，当前无活跃消息
-        </p>
+        <p v-if="activeAlerts.length === 0" class="wall-alerts-empty">全部正常，当前无活跃消息</p>
         <div v-else ref="viewport" class="wall-alerts-viewport">
           <div
             class="wall-alerts-track"
@@ -197,18 +165,13 @@ watch(activeAlerts, () => {
                 :key="alert.deviceId + ':' + alert.id"
                 class="wall-alert"
               >
-                <span
-                  class="wall-alert-badge"
-                  :class="SEVERITY_BADGE[alert.severity]"
-                  >{{ SEVERITY_LABELS[alert.severity] }}</span
-                >
+                <span class="wall-alert-badge" :class="SEVERITY_BADGE[alert.severity]">{{
+                  SEVERITY_LABELS[alert.severity]
+                }}</span>
                 <span class="wall-alert-body">
-                  <span class="wall-alert-headline">{{
-                    alertHeadline(alert)
-                  }}</span>
+                  <span class="wall-alert-headline">{{ alertHeadline(alert) }}</span>
                   <span class="wall-alert-meta"
-                    >{{ alert.deviceName }} ·
-                    {{ formatDateTime(alert.firstSeenAt) }}</span
+                    >{{ alert.deviceName }} · {{ formatDateTime(alert.firstSeenAt) }}</span
                   >
                 </span>
               </li>
@@ -219,18 +182,13 @@ watch(activeAlerts, () => {
                 :key="'clone:' + alert.deviceId + ':' + alert.id"
                 class="wall-alert"
               >
-                <span
-                  class="wall-alert-badge"
-                  :class="SEVERITY_BADGE[alert.severity]"
-                  >{{ SEVERITY_LABELS[alert.severity] }}</span
-                >
+                <span class="wall-alert-badge" :class="SEVERITY_BADGE[alert.severity]">{{
+                  SEVERITY_LABELS[alert.severity]
+                }}</span>
                 <span class="wall-alert-body">
-                  <span class="wall-alert-headline">{{
-                    alertHeadline(alert)
-                  }}</span>
+                  <span class="wall-alert-headline">{{ alertHeadline(alert) }}</span>
                   <span class="wall-alert-meta"
-                    >{{ alert.deviceName }} ·
-                    {{ formatDateTime(alert.firstSeenAt) }}</span
+                    >{{ alert.deviceName }} · {{ formatDateTime(alert.firstSeenAt) }}</span
                   >
                 </span>
               </li>
@@ -252,8 +210,7 @@ watch(activeAlerts, () => {
   min-height: 100dvh;
   /* Extra bottom room on purpose — the lower third of a wall is blocked by the front
      row of equipment, so nothing important is allowed to land there. */
-  padding: clamp(1rem, 2.4vh, 2.5rem) clamp(1rem, 2.4vw, 2.5rem)
-    clamp(2.5rem, 9vh, 6rem);
+  padding: clamp(1rem, 2.4vh, 2.5rem) clamp(1rem, 2.4vw, 2.5rem) clamp(2.5rem, 9vh, 6rem);
   background: var(--color-surface);
   color: var(--color-ink);
   pointer-events: none;

@@ -15,11 +15,7 @@
 import { computed, onMounted, ref, nextTick, watch } from "vue";
 import { useDirtySnapshot } from "@/composables/useDirtySnapshot";
 import { fleetApi, type AdminUser } from "@navfleet/fleet-core";
-import {
-  canGrantCapabilities,
-  type RbacGroup,
-  type RbacRole,
-} from "@navfleet/shared";
+import { canGrantCapabilities, type RbacGroup, type RbacRole } from "@navfleet/shared";
 import PageHeader from "@/components/PageHeader.vue";
 import UiLoading from "@/components/ui/UiLoading.vue";
 import UiBusyRegion from "@/components/ui/UiBusyRegion.vue";
@@ -73,8 +69,7 @@ const load = async (): Promise<void> => {
 };
 onMounted(() => void load());
 
-const roleName = (id: string): string =>
-  roles.value.find((role) => role.id === id)?.name ?? id;
+const roleName = (id: string): string => roles.value.find((role) => role.id === id)?.name ?? id;
 
 /**
  * The hierarchy rule (enforced by the backend): a non-admin may only hand out roles whose
@@ -92,21 +87,14 @@ const canUseRole = (id: string): boolean => {
 };
 const manageableUsernames = computed(
   () =>
-    new Set(
-      users.value
-        .filter((user) => user.manageable !== false)
-        .map((user) => user.username),
-    ),
+    new Set(users.value.filter((user) => user.manageable !== false).map((user) => user.username)),
 );
-const canUseMember = (username: string): boolean =>
-  manageableUsernames.value.has(username);
+const canUseMember = (username: string): boolean => manageableUsernames.value.has(username);
 const isGroupLocked = (group: RbacGroup): boolean =>
   !group.roleIds.every(canUseRole) ||
   !group.memberUsernames.every(
     // A name with no account is the backend's unknown-member case, not a rank one.
-    (username) =>
-      canUseMember(username) ||
-      !users.value.some((user) => user.username === username),
+    (username) => canUseMember(username) || !users.value.some((user) => user.username === username),
   );
 const LOCK_REASON = "组内有高于你的权限或成员，无法修改";
 
@@ -206,15 +194,10 @@ const deleteGroup = async (): Promise<void> => {
   }
 };
 
-const groupDialogTitle = computed(() =>
-  groupMode.value === "edit" ? "编辑用户组" : "新建用户组",
-);
+const groupDialogTitle = computed(() => (groupMode.value === "edit" ? "编辑用户组" : "新建用户组"));
 /** Kiosk accounts never gain capabilities from groups — flag them in the member picker. */
 const kioskUsernames = computed(
-  () =>
-    new Set(
-      users.value.filter((user) => user.kiosk).map((user) => user.username),
-    ),
+  () => new Set(users.value.filter((user) => user.kiosk).map((user) => user.username)),
 );
 
 // Unsaved-changes guard for the dialog: snapshot the form once it is filled, so Esc / a backdrop
@@ -242,27 +225,14 @@ const formDirty = formSnapshot.dirty;
 
     <AppSectionTabs />
 
-    <UiLoading
-      v-if="status === 'loading'"
-      label="正在加载用户组"
-      :columns="4"
-      action
-    />
-    <p
-      v-else-if="status === 'error'"
-      class="text-sm text-critical-ink"
-      role="alert"
-    >
+    <UiLoading v-if="status === 'loading'" label="正在加载用户组" :columns="4" action />
+    <p v-else-if="status === 'error'" class="text-sm text-critical-ink" role="alert">
       无法加载用户组
     </p>
 
     <UiBusyRegion v-else :busy="refreshing" content-class="flex flex-col gap-4">
-      <p v-if="!groups.length" class="text-sm text-ink-muted" role="status">
-        还没有用户组
-      </p>
-      <p v-else class="m-0 text-xs text-ink-subtle">
-        共 {{ groups.length }} 条记录
-      </p>
+      <p v-if="!groups.length" class="text-sm text-ink-muted" role="status">还没有用户组</p>
+      <p v-else class="m-0 text-xs text-ink-subtle">共 {{ groups.length }} 条记录</p>
       <div v-if="groups.length" :class="tableClasses.wrapper">
         <table :class="[tableClasses.table, 'table-fixed', 'min-w-[30rem]']">
           <!-- Shared column-width standard (`tableClasses`): bases are measured content widths,
@@ -282,23 +252,11 @@ const formDirty = formSnapshot.dirty;
             </tr>
           </thead>
           <tbody>
-            <tr
-              v-for="group in groups"
-              :key="group.id"
-              :class="tableClasses.row"
-            >
-              <td
-                v-overflow-title
-                class="px-3 py-2 text-ink"
-                :class="textClasses.cell"
-              >
+            <tr v-for="group in groups" :key="group.id" :class="tableClasses.row">
+              <td v-overflow-title class="px-3 py-2 text-ink" :class="textClasses.cell">
                 {{ group.name }}
               </td>
-              <td
-                v-overflow-title
-                class="px-3 py-2 text-ink-muted"
-                :class="textClasses.cell"
-              >
+              <td v-overflow-title class="px-3 py-2 text-ink-muted" :class="textClasses.cell">
                 {{ group.roleIds.map(roleName).join("、") || "—" }}
               </td>
               <td class="px-3 py-2 text-ink-muted tabular-nums">
@@ -346,11 +304,7 @@ const formDirty = formSnapshot.dirty;
         }
       "
     >
-      <form
-        class="flex flex-col gap-3"
-        :aria-busy="groupSaving"
-        @submit.prevent="submitGroup"
-      >
+      <form class="flex flex-col gap-3" :aria-busy="groupSaving" @submit.prevent="submitGroup">
         <label class="flex flex-col gap-1">
           <span class="text-sm font-medium text-ink"
             >名称 <span class="text-critical-ink">*</span></span
@@ -368,12 +322,7 @@ const formDirty = formSnapshot.dirty;
         </label>
         <label class="flex flex-col gap-1">
           <span class="text-sm font-medium text-ink">描述</span>
-          <UiInput
-            v-model="gDesc"
-            type="text"
-            :disabled="groupSaving"
-            size="sm"
-          />
+          <UiInput v-model="gDesc" type="text" :disabled="groupSaving" size="sm" />
         </label>
         <fieldset class="flex flex-col gap-1 border-0 p-0">
           <legend class="mb-1 text-sm font-medium text-ink">角色</legend>
@@ -389,9 +338,7 @@ const formDirty = formSnapshot.dirty;
               :key="role.id"
               class="flex items-center gap-2 text-xs text-ink-muted"
               :class="{ 'opacity-50': !canUseRole(role.id) }"
-              :title="
-                canUseRole(role.id) ? undefined : '含有你没有的权限，无法分配'
-              "
+              :title="canUseRole(role.id) ? undefined : '含有你没有的权限，无法分配'"
             >
               <input
                 type="checkbox"
@@ -428,9 +375,7 @@ const formDirty = formSnapshot.dirty;
                 @change="toggleGroupMember(user.username)"
               />
               {{ user.displayName || user.username }}
-              <span
-                v-if="kioskUsernames.has(user.username)"
-                class="text-2xs text-ink-subtle"
+              <span v-if="kioskUsernames.has(user.username)" class="text-2xs text-ink-subtle"
                 >（kiosk 只读，不受组提权）</span
               >
             </label>
@@ -448,9 +393,7 @@ const formDirty = formSnapshot.dirty;
             @click="closeGroupDialog"
             >取消</UiButton
           >
-          <UiButton size="sm" type="submit" :disabled="groupSaving"
-            >保存</UiButton
-          >
+          <UiButton size="sm" type="submit" :disabled="groupSaving">保存</UiButton>
         </div>
       </form>
     </UiModal>

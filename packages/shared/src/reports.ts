@@ -130,9 +130,7 @@ export const emptyDurationBuckets = (): ReportDurationBucket[] =>
   }));
 
 /** 空报表：无 Mongo（`available:false`）或区间内确无告警（`available:true`）时的零值形状。 */
-export const emptyAlertStatsReport = (
-  available: boolean,
-): AlertStatsReport => ({
+export const emptyAlertStatsReport = (available: boolean): AlertStatsReport => ({
   total: 0,
   bySeverity: { critical: 0, warning: 0, notice: 0 },
   topDevices: [],
@@ -212,11 +210,7 @@ export const emptyAvailabilityReport = (
 
 /** 报表回看窗口。生成时以「现在」为上界、往回取这么久。 */
 export type ReportRangePreset = "24h" | "7d" | "30d";
-export const REPORT_RANGE_PRESETS: readonly ReportRangePreset[] = [
-  "24h",
-  "7d",
-  "30d",
-];
+export const REPORT_RANGE_PRESETS: readonly ReportRangePreset[] = ["24h", "7d", "30d"];
 
 /** 各回看窗口的叫法：报表页、定时报表编辑页与报表邮件共用，同一档在三处读法一致。 */
 export const REPORT_RANGE_LABELS: Record<ReportRangePreset, string> = {
@@ -269,8 +263,7 @@ export const formatBucketStart = (iso: string, timeZone: string): string => {
     minute: "2-digit",
     hourCycle: "h23",
   }).formatToParts(at);
-  const get = (type: string): string =>
-    parts.find((part) => part.type === type)?.value ?? "";
+  const get = (type: string): string => parts.find((part) => part.type === type)?.value ?? "";
   return `${get("year")}-${get("month")}-${get("day")} ${get("hour")}:${get("minute")}`;
 };
 

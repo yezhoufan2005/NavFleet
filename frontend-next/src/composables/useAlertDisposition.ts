@@ -54,16 +54,10 @@ export const useAlertDisposition = () => {
   const canRelease = (deviceId: string, id: string): boolean => {
     const entry = fleet.getDispositionEntry(deviceId, id);
     if (!entry?.claimedBy) return false;
-    return (
-      auth.state.user?.role === "admin" ||
-      entry.claimedBy === auth.state.user?.username
-    );
+    return auth.state.user?.role === "admin" || entry.claimedBy === auth.state.user?.username;
   };
 
-  const snapshotOf = (
-    deviceId: string,
-    id: string,
-  ): DispositionSnapshot | null => {
+  const snapshotOf = (deviceId: string, id: string): DispositionSnapshot | null => {
     const entry = fleet.getDispositionEntry(deviceId, id);
     return entry
       ? {
@@ -84,11 +78,7 @@ export const useAlertDisposition = () => {
     version: 0,
   });
 
-  const applyPayload = (
-    deviceId: string,
-    id: string,
-    payload: AlertDispositionPayload,
-  ): void => {
+  const applyPayload = (deviceId: string, id: string, payload: AlertDispositionPayload): void => {
     fleet.applyDisposition(key(deviceId, id), {
       claimedBy: payload.claimedBy,
       claimedAt: payload.claimedAt,
@@ -99,25 +89,14 @@ export const useAlertDisposition = () => {
   };
 
   /** Roll the overlay back to a pre-write snapshot (or to unhandled when there was none). */
-  const rollback = (
-    deviceId: string,
-    id: string,
-    prev: DispositionSnapshot | null,
-  ): void => {
+  const rollback = (deviceId: string, id: string, prev: DispositionSnapshot | null): void => {
     fleet.applyDisposition(key(deviceId, id), prev ?? empty());
   };
 
   /** Map a write failure to a toast; a 409 reconciles the overlay to the backend's holder. */
-  const reportFailure = (
-    deviceId: string,
-    id: string,
-    error: unknown,
-    fallback: string,
-  ): void => {
+  const reportFailure = (deviceId: string, id: string, error: unknown, fallback: string): void => {
     if (error instanceof ApiError && error.status === 409) {
-      const current =
-        (error.data as { current?: AlertDispositionPayload } | null)?.current ??
-        null;
+      const current = (error.data as { current?: AlertDispositionPayload } | null)?.current ?? null;
       if (current) applyPayload(deviceId, id, current);
       const who = current?.claimedBy ?? current?.ignoredBy ?? "他人";
       const verb = current?.disposition === "ignored" ? "忽略" : "认领";
@@ -182,11 +161,7 @@ export const useAlertDisposition = () => {
     );
   };
 
-  const ignore = (
-    deviceId: string,
-    id: string,
-    reason?: string,
-  ): Promise<boolean> => {
+  const ignore = (deviceId: string, id: string, reason?: string): Promise<boolean> => {
     const prev = snapshotOf(deviceId, id);
     return run(
       deviceId,
@@ -217,8 +192,7 @@ export const useAlertDisposition = () => {
     dispositionOf,
     handledBy,
     canRelease,
-    dispositionLabel: (d: AlertDisposition): string =>
-      ALERT_DISPOSITION_LABELS[d],
+    dispositionLabel: (d: AlertDisposition): string => ALERT_DISPOSITION_LABELS[d],
     claim,
     release,
     ignore,

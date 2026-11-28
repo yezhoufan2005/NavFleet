@@ -27,7 +27,5 @@ export const formatSoc = (soc: unknown): string => {
     return "--";
   }
   const numeric = Number(soc);
-  return Number.isFinite(numeric)
-    ? `${roundTo(numeric, SOC_PRECISION)}%`
-    : "--";
+  return Number.isFinite(numeric) ? `${roundTo(numeric, SOC_PRECISION)}%` : "--";
 };

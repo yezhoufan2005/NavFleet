@@ -101,8 +101,7 @@ export const SOUND_THROTTLE_MS = 4_000;
  */
 type StorageArea = "local" | "session";
 
-const areaOf = (area: StorageArea): Storage =>
-  area === "session" ? sessionStorage : localStorage;
+const areaOf = (area: StorageArea): Storage => (area === "session" ? sessionStorage : localStorage);
 
 const readStored = <T extends string>(
   key: string,
@@ -112,19 +111,13 @@ const readStored = <T extends string>(
 ): T => {
   try {
     const stored = areaOf(area).getItem(key);
-    return (allowed as readonly string[]).includes(stored ?? "")
-      ? (stored as T)
-      : fallback;
+    return (allowed as readonly string[]).includes(stored ?? "") ? (stored as T) : fallback;
   } catch {
     return fallback;
   }
 };
 
-const write = (
-  key: string,
-  value: string,
-  area: StorageArea = "local",
-): void => {
+const write = (key: string, value: string, area: StorageArea = "local"): void => {
   try {
     areaOf(area).setItem(key, value);
   } catch {
@@ -137,16 +130,12 @@ const muted = ref(readStored(MUTED_KEY, ["0", "1"] as const, "0") === "1");
 const volume = ref<SoundVolume>(
   readStored(VOLUME_KEY, ["low", "medium", "high"] as const, "medium"),
 );
-const quietHours = ref<QuietHours>(
-  readStored(QUIET_KEY, ["off", "all", "night"] as const, "off"),
-);
+const quietHours = ref<QuietHours>(readStored(QUIET_KEY, ["off", "all", "night"] as const, "off"));
 
 /** Session-only: an unlock cannot outlive the page that performed the gesture. */
 const unlocked = ref(false);
 /** Session-scoped: whether **this login** has deliberately enabled alert sound. */
-const armed = ref(
-  readStored(ARMED_KEY, ["0", "1"] as const, "0", "session") === "1",
-);
+const armed = ref(readStored(ARMED_KEY, ["0", "1"] as const, "0", "session") === "1");
 /**
  * Set the first time a critical condition arrives that we could **not** sound because the
  * browser was still waiting for a gesture. See `silentReason` for why this exists at all.
@@ -175,9 +164,7 @@ export const isQuietAt = (setting: QuietHours, at: Date): boolean => {
   if (setting === "all") return true;
   const hour = at.getHours();
   const { fromHour, toHour } = NIGHT_WINDOW;
-  return fromHour <= toHour
-    ? hour >= fromHour && hour < toHour
-    : hour >= fromHour || hour < toHour;
+  return fromHour <= toHour ? hour >= fromHour && hour < toHour : hour >= fromHour || hour < toHour;
 };
 
 type ContextFactory = () => AudioContext;
@@ -185,8 +172,7 @@ type ContextFactory = () => AudioContext;
 let contextFactory: ContextFactory = () =>
   new (
     window.AudioContext ||
-    (window as unknown as { webkitAudioContext: typeof AudioContext })
-      .webkitAudioContext
+    (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
   )();
 
 /** Test seam. The real factory reaches for a browser global that jsdom lacks. */
@@ -331,10 +317,7 @@ export const useAlertSound = () => {
   };
 
   const canSound = computed(
-    () =>
-      unlocked.value &&
-      !muted.value &&
-      !isQuietAt(quietHours.value, new Date()),
+    () => unlocked.value && !muted.value && !isQuietAt(quietHours.value, new Date()),
   );
 
   /**
@@ -426,37 +409,35 @@ export const useAlertSound = () => {
      */
     /** True once a critical went unheard for want of a gesture; cleared on success. */
     missedForGesture: readonly(missedForGesture),
-    silentReason: computed<"" | "locked" | "pending" | "muted" | "quiet">(
-      () => {
-        if (!unlocked.value) {
-          if (!armed.value) return "locked";
-          // Armed but not yet unlocked reports **响应**, not 待就绪.
-          //
-          // This is the third pass over this readout, so the reasoning is worth stating.
-          // A reload always lands here: browsers refuse to start audio in a document that
-          // has had no gesture, and nothing stored can change that. Reporting it made the
-          // console say 待就绪 after every refresh, which acceptance read — correctly — as
-          // the setting having been forgotten, because from the outside it is
-          // indistinguishable from that.
-          //
-          // What makes 响应 honest rather than optimistic is the pair of things underneath
-          // it: any interaction anywhere resumes the context silently, and if a critical
-          // *does* arrive first, `announce` flips `missedForGesture` and this returns
-          // `pending` at that moment — with a notice, from the caller. So the console
-          // claims coverage while it has every reason to expect it, and stops claiming it
-          // the instant it is proven wrong, rather than pre-emptively warning about a
-          // window that almost never contains an alert.
-          //
-          // The exception is an unattended display, which reloads and is then touched by
-          // nobody for hours. That case is not solvable in the page — see
-          // `deploy/docs/deployment.md` for the browser flag that fixes it properly.
-          return missedForGesture.value ? "pending" : "";
-        }
-        if (muted.value) return "muted";
-        if (isQuietAt(quietHours.value, new Date())) return "quiet";
-        return "";
-      },
-    ),
+    silentReason: computed<"" | "locked" | "pending" | "muted" | "quiet">(() => {
+      if (!unlocked.value) {
+        if (!armed.value) return "locked";
+        // Armed but not yet unlocked reports **响应**, not 待就绪.
+        //
+        // This is the third pass over this readout, so the reasoning is worth stating.
+        // A reload always lands here: browsers refuse to start audio in a document that
+        // has had no gesture, and nothing stored can change that. Reporting it made the
+        // console say 待就绪 after every refresh, which acceptance read — correctly — as
+        // the setting having been forgotten, because from the outside it is
+        // indistinguishable from that.
+        //
+        // What makes 响应 honest rather than optimistic is the pair of things underneath
+        // it: any interaction anywhere resumes the context silently, and if a critical
+        // *does* arrive first, `announce` flips `missedForGesture` and this returns
+        // `pending` at that moment — with a notice, from the caller. So the console
+        // claims coverage while it has every reason to expect it, and stops claiming it
+        // the instant it is proven wrong, rather than pre-emptively warning about a
+        // window that almost never contains an alert.
+        //
+        // The exception is an unattended display, which reloads and is then touched by
+        // nobody for hours. That case is not solvable in the page — see
+        // `deploy/docs/deployment.md` for the browser flag that fixes it properly.
+        return missedForGesture.value ? "pending" : "";
+      }
+      if (muted.value) return "muted";
+      if (isQuietAt(quietHours.value, new Date())) return "quiet";
+      return "";
+    }),
     unlock,
     announce,
     setMuted,
@@ -512,18 +493,9 @@ export const disarmAlertSound = (): void => {
 /** Test-only: module state would otherwise leak between files. */
 export const __resetAlertSound = (): void => {
   muted.value = readStored(MUTED_KEY, ["0", "1"] as const, "0") === "1";
-  volume.value = readStored(
-    VOLUME_KEY,
-    ["low", "medium", "high"] as const,
-    "medium",
-  );
-  quietHours.value = readStored(
-    QUIET_KEY,
-    ["off", "all", "night"] as const,
-    "off",
-  );
-  armed.value =
-    readStored(ARMED_KEY, ["0", "1"] as const, "0", "session") === "1";
+  volume.value = readStored(VOLUME_KEY, ["low", "medium", "high"] as const, "medium");
+  quietHours.value = readStored(QUIET_KEY, ["off", "all", "night"] as const, "off");
+  armed.value = readStored(ARMED_KEY, ["0", "1"] as const, "0", "session") === "1";
   missedForGesture.value = false;
   unlocked.value = false;
   audioContext = null;

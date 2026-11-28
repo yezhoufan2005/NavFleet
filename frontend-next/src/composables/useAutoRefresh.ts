@@ -20,10 +20,7 @@ export const useAutoRefresh = (
   let last = 0;
 
   const trigger = (): void => {
-    if (
-      typeof document !== "undefined" &&
-      document.visibilityState !== "visible"
-    ) {
+    if (typeof document !== "undefined" && document.visibilityState !== "visible") {
       return;
     }
     if (options.enabled && !options.enabled()) {

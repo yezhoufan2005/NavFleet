@@ -11,10 +11,7 @@ import UiMultiSelect from "@/components/ui/UiMultiSelect.vue";
 import SceneMap from "@/components/map/SceneMap.vue";
 import GpsMap from "@/components/map/GpsMap.vue";
 import { useFleetStore } from "@/stores/fleet";
-import {
-  MAP_READABLE_LIMIT,
-  __resetDeviceView,
-} from "@/composables/useDeviceView";
+import { MAP_READABLE_LIMIT, __resetDeviceView } from "@/composables/useDeviceView";
 import { __resetTheme } from "@/composables/useTheme";
 import { usePointCloudPalette } from "@/composables/usePointCloudPalette";
 
@@ -314,9 +311,7 @@ describe("what else the scene map draws", () => {
       },
     });
 
-    expect(wrapper.find(".device-trail.selected").attributes("d")).toBe(
-      "M 2 2 L 3 3",
-    );
+    expect(wrapper.find(".device-trail.selected").attributes("d")).toBe("M 2 2 L 3 3");
   });
 
   it("responds to the two view controls", async () => {
@@ -327,9 +322,7 @@ describe("what else the scene map draws", () => {
     const focused = zoom();
 
     const buttons = wrapper.findAll("button");
-    await buttons
-      .find((button) => button.text() === "适应场景")
-      ?.trigger("click");
+    await buttons.find((button) => button.text() === "适应场景")?.trigger("click");
     expect(zoom()).not.toBe(focused);
 
     // 定位设备 is an icon button now, so it is found by its accessible name.
@@ -346,21 +339,15 @@ describe("what else the scene map draws", () => {
     const zoom = () => wrapper.text().match(/缩放\s*([\d.]+)x/)?.[1];
     const before = zoom();
 
-    svg.dispatchEvent(
-      new WheelEvent("wheel", { deltaY: -100, clientX: 400, clientY: 300 }),
-    );
+    svg.dispatchEvent(new WheelEvent("wheel", { deltaY: -100, clientX: 400, clientY: 300 }));
     await flushPromises();
     expect(zoom()).not.toBe(before);
 
-    svg.dispatchEvent(
-      new MouseEvent("pointerdown", { button: 0, clientX: 100, clientY: 100 }),
-    );
+    svg.dispatchEvent(new MouseEvent("pointerdown", { button: 0, clientX: 100, clientY: 100 }));
     await flushPromises();
     expect(wrapper.find("svg").classes()).toContain("cursor-grabbing");
 
-    svg.dispatchEvent(
-      new MouseEvent("pointerup", { clientX: 100, clientY: 100 }),
-    );
+    svg.dispatchEvent(new MouseEvent("pointerup", { clientX: 100, clientY: 100 }));
     await flushPromises();
     expect(wrapper.find("svg").classes()).toContain("cursor-grab");
   });
@@ -555,19 +542,13 @@ describe("the GPS map against a fake SDK", () => {
     // The demo fleet has a vehicle that goes offline and back, and re-fitting on every
     // device-set change pulled the map away from wherever the operator had panned it.
     const wrapper = await mountMap({
-      devices: [
-        gpsDevice("agv-01", 31.2, 121.4),
-        gpsDevice("agv-02", 31.3, 121.5),
-      ],
+      devices: [gpsDevice("agv-01", 31.2, 121.4), gpsDevice("agv-02", 31.3, 121.5)],
       selectedDeviceId: "agv-01",
     });
     expect(calls.fitView).toBe(1);
 
     await wrapper.setProps({
-      devices: [
-        gpsDevice("agv-01", 31.25, 121.45),
-        gpsDevice("agv-02", 31.3, 121.5),
-      ],
+      devices: [gpsDevice("agv-01", 31.25, 121.45), gpsDevice("agv-02", 31.3, 121.5)],
     } as never);
     await flushPromises();
 
@@ -598,18 +579,13 @@ describe("the GPS map against a fake SDK", () => {
     // on the GPS surface. The button must not silently zoom out to the whole fleet — it is
     // disabled instead. (fitDeviceIds names a device with no marker here.)
     const wrapper = await mountMap({
-      devices: [
-        gpsDevice("agv-01", 31.2, 121.4),
-        gpsDevice("agv-02", 31.3, 121.5),
-      ],
+      devices: [gpsDevice("agv-01", 31.2, 121.4), gpsDevice("agv-02", 31.3, 121.5)],
       selectedDeviceId: "",
       fitDeviceIds: ["agv-w01"],
     });
 
     expect(calls.fitView).toBe(0);
-    const fit = wrapper
-      .findAll("button")
-      .find((button) => button.text() === "适应车队");
+    const fit = wrapper.findAll("button").find((button) => button.text() === "适应车队");
     expect(fit?.attributes("disabled")).toBeDefined();
   });
 
@@ -655,8 +631,8 @@ describe("the GPS map against a fake SDK", () => {
   });
 
   it("follows the theme, because the base map has its own styles", async () => {
-    const { setPreference } = await import("@/composables/useTheme").then(
-      (module) => module.useTheme(),
+    const { setPreference } = await import("@/composables/useTheme").then((module) =>
+      module.useTheme(),
     );
     await mountMap({
       devices: [gpsDevice("agv-01", 31.2, 121.4)],
@@ -680,10 +656,7 @@ describe("the GPS map against a fake SDK", () => {
 
   it("takes a vehicle off the map when it stops reporting a fix", async () => {
     const wrapper = await mountMap({
-      devices: [
-        gpsDevice("agv-01", 31.2, 121.4),
-        gpsDevice("agv-02", 31.3, 121.5),
-      ],
+      devices: [gpsDevice("agv-01", 31.2, 121.4), gpsDevice("agv-02", 31.3, 121.5)],
       selectedDeviceId: "agv-01",
     });
     expect(markers).toHaveLength(2);
@@ -774,9 +747,7 @@ describe("the devices page", () => {
     // from under the pointer. Ordering it first is what keeps 视图 anchored.
     seed(3);
     const wrapper = await mountPage();
-    const groups = wrapper
-      .findAll("[role='group']")
-      .map((group) => group.attributes("aria-label"));
+    const groups = wrapper.findAll("[role='group']").map((group) => group.attributes("aria-label"));
 
     expect(groups).toEqual(["底图", "视图"]);
   });
@@ -788,13 +759,9 @@ describe("the devices page", () => {
     // one link.
     seed(3);
     const wrapper = await mountPage();
-    const link = wrapper
-      .findAll("aside a")
-      .find((anchor) => anchor.text().includes("打开详情"));
+    const link = wrapper.findAll("aside a").find((anchor) => anchor.text().includes("打开详情"));
 
-    expect(link?.attributes("href")).toBe(
-      `/devices/${store.state.selectedDeviceId}`,
-    );
+    expect(link?.attributes("href")).toBe(`/devices/${store.state.selectedDeviceId}`);
   });
 
   it("does not mark the first row as chosen when nobody chose it", async () => {
@@ -823,9 +790,7 @@ describe("the devices page", () => {
     const wrapper = await mountPage();
     expect(wrapper.find("[aria-label='底图']").exists()).toBe(true);
 
-    const list = wrapper
-      .findAll("button")
-      .find((button) => button.text() === "列表");
+    const list = wrapper.findAll("button").find((button) => button.text() === "列表");
     await list?.trigger("click");
     await flushPromises();
 
@@ -837,9 +802,7 @@ describe("the devices page", () => {
     const wrapper = await mountPage();
     expect(wrapper.findComponent(GpsMap).exists()).toBe(true);
 
-    const scene = wrapper
-      .findAll("button")
-      .find((button) => button.text() === "ROS");
+    const scene = wrapper.findAll("button").find((button) => button.text() === "ROS");
     await scene?.trigger("click");
     await flushPromises();
 
@@ -852,18 +815,14 @@ describe("the devices page", () => {
     // it — could not be reached by clicking anything at all.
     seed(2);
     const wrapper = await mountPage();
-    const list = wrapper
-      .findAll("button")
-      .find((button) => button.text() === "列表");
+    const list = wrapper.findAll("button").find((button) => button.text() === "列表");
     await list?.trigger("click");
     await flushPromises();
 
     expect(wrapper.text()).toContain("AGV 1");
     expect(wrapper.text()).toContain("AGV 2");
 
-    const second = wrapper
-      .findAll("tbody a")
-      .find((link) => link.text() === "AGV 2");
+    const second = wrapper.findAll("tbody a").find((link) => link.text() === "AGV 2");
     expect(second?.attributes("href")).toBe("/devices/agv-02");
 
     await second?.trigger("click");
@@ -956,9 +915,7 @@ describe("what the device list has to answer at a glance", () => {
       .find((component) => component.props("ariaLabel") === "场景筛选")!;
     scene.vm.$emit("update:modelValue", ["gone"]);
     await flushPromises();
-    const values = scene
-      .props("options")
-      .map((option: { value: string }) => option.value);
+    const values = scene.props("options").map((option: { value: string }) => option.value);
     expect(values).toContain("gone");
     expect(values).toContain("yard");
   });
@@ -1033,9 +990,7 @@ describe("what the device list has to answer at a glance", () => {
       {},
     ]);
 
-    const tones = wrapper
-      .findAll("tbody tr")
-      .map((row) => row.attributes("data-tone"));
+    const tones = wrapper.findAll("tbody tr").map((row) => row.attributes("data-tone"));
     expect(tones).toContain("critical");
     expect(tones).toContain("warning");
     expect(tones).toContain("offline");
@@ -1060,9 +1015,7 @@ describe("what the device list has to answer at a glance", () => {
     store.state.sceneDefinitions.yard = SCENE;
     await flushPromises();
 
-    expect(wrapper.findAll("tbody td").map((c) => c.text())).toContain(
-      "北区堆场",
-    );
+    expect(wrapper.findAll("tbody td").map((c) => c.text())).toContain("北区堆场");
   });
 });
 
@@ -1108,20 +1061,13 @@ describe("sorting the device list", () => {
   };
 
   /** Row order by device id, which is the column nothing else here sorts on. */
-  const orderOf = (wrapper: {
-    findAll: (s: string) => { text: () => string }[];
-  }) =>
-    wrapper
-      .findAll("tbody tr.device-row td:nth-child(4)")
-      .map((cell) => cell.text());
+  const orderOf = (wrapper: { findAll: (s: string) => { text: () => string }[] }) =>
+    wrapper.findAll("tbody tr.device-row td:nth-child(4)").map((cell) => cell.text());
 
   const headerButton = (
     wrapper: Awaited<ReturnType<typeof mountSortable>>["wrapper"],
     label: string,
-  ) =>
-    wrapper
-      .findAll("thead button")
-      .find((button) => button.text().startsWith(label))!;
+  ) => wrapper.findAll("thead button").find((button) => button.text().startsWith(label))!;
 
   const MIXED = [
     { error_code: { code: 5102, info: "" }, vehicle_info: { soc: 90 } },
@@ -1137,12 +1083,8 @@ describe("sorting the device list", () => {
 
     expect(orderOf(wrapper)).toEqual(["agv-01", "agv-02", "agv-03"]);
     // 编号 is the fourth column, after the expand cell, 状态 and 设备.
-    expect(wrapper.get("thead th:nth-child(4)").attributes("aria-sort")).toBe(
-      "ascending",
-    );
-    expect(wrapper.get("thead th:nth-child(2)").attributes("aria-sort")).toBe(
-      "none",
-    );
+    expect(wrapper.get("thead th:nth-child(4)").attributes("aria-sort")).toBe("ascending");
+    expect(wrapper.get("thead th:nth-child(2)").attributes("aria-sort")).toBe("none");
   });
 
   it("puts the vehicles in trouble first when 状态 is clicked", async () => {
@@ -1190,9 +1132,7 @@ describe("sorting the device list", () => {
     expect(router.currentRoute.value.query.sort).toBeUndefined();
     expect(router.currentRoute.value.query.dir).toBeUndefined();
     expect(orderOf(wrapper)).toEqual(["agv-01", "agv-02", "agv-03"]);
-    expect(wrapper.get("thead th:nth-child(7)").attributes("aria-sort")).toBe(
-      "none",
-    );
+    expect(wrapper.get("thead th:nth-child(7)").attributes("aria-sort")).toBe("none");
   });
 
   it("reserves the arrow's slot on every header, so 电量 does not shift when selected", async () => {
@@ -1210,8 +1150,7 @@ describe("sorting the device list", () => {
      * checkable here is that the two cells carry different padding on purpose.
      */
     const { wrapper } = await mountSortable(MIXED);
-    const slotOf = (label: string) =>
-      headerButton(wrapper, label).find("span.w-2\\.5");
+    const slotOf = (label: string) => headerButton(wrapper, label).find("span.w-2\\.5");
 
     // Present on the inactive column, and empty — the glyph says which column is in
     // effect, so putting one on all six would say nothing.
@@ -1224,12 +1163,8 @@ describe("sorting the device list", () => {
 
     // Only the value cell reserves the slot; the header's reserve is the slot itself.
     const reserve = "pr-[1.625rem]";
-    expect(
-      wrapper.get("tbody tr.device-row td:nth-child(7)").classes(),
-    ).toContain(reserve);
-    expect(wrapper.get("thead th:nth-child(7)").classes()).not.toContain(
-      reserve,
-    );
+    expect(wrapper.get("tbody tr.device-row td:nth-child(7)").classes()).toContain(reserve);
+    expect(wrapper.get("thead th:nth-child(7)").classes()).not.toContain(reserve);
     expect(wrapper.get("thead th:nth-child(7)").classes()).toContain("px-3");
   });
 
@@ -1374,9 +1309,7 @@ describe("expanding a device row", () => {
     expect(wrapper.text()).toContain("自动驾驶 (1)");
     expect(wrapper.text()).toContain("1.25 m/s");
     // And the way out, for everything the card deliberately does not carry.
-    expect(
-      wrapper.findAll("tbody a").some((a) => a.text().includes("打开详情")),
-    ).toBe(true);
+    expect(wrapper.findAll("tbody a").some((a) => a.text().includes("打开详情"))).toBe(true);
   });
 
   it("says so in aria-expanded, and points at the card it opens", async () => {
@@ -1400,9 +1333,7 @@ describe("expanding a device row", () => {
 
     await rows[0]!.trigger("click");
     await flushPromises();
-    expect(wrapper.findAll("tbody button[aria-expanded='true']")).toHaveLength(
-      1,
-    );
+    expect(wrapper.findAll("tbody button[aria-expanded='true']")).toHaveLength(1);
 
     await rows[1]!.trigger("click");
     await flushPromises();
@@ -1417,16 +1348,12 @@ describe("expanding a device row", () => {
     // A click target inside a click target: without `@click.stop` on the link, opening
     // a vehicle would also toggle the card it is leaving.
     const wrapper = await mountList([{}]);
-    const link = wrapper
-      .findAll("tbody a")
-      .find((anchor) => anchor.text() === "AGV 1")!;
+    const link = wrapper.findAll("tbody a").find((anchor) => anchor.text() === "AGV 1")!;
 
     await link.trigger("click");
     await flushPromises();
 
-    expect(
-      wrapper.get("tbody button[aria-controls]").attributes("aria-expanded"),
-    ).toBe("false");
+    expect(wrapper.get("tbody button[aria-controls]").attributes("aria-expanded")).toBe("false");
     expect(store.state.selectedDeviceId).toBe("agv-01");
   });
 
@@ -1434,9 +1361,7 @@ describe("expanding a device row", () => {
     const wrapper = await mountList([{}, {}]);
     await wrapper.findAll("tbody tr.device-row")[1]!.trigger("click");
     await flushPromises();
-    expect(wrapper.findAll("tbody button[aria-expanded='true']")).toHaveLength(
-      1,
-    );
+    expect(wrapper.findAll("tbody button[aria-expanded='true']")).toHaveLength(1);
 
     // The device is evicted from the fleet — which the backend now really does, after
     // DEVICE_RETENTION_SECONDS of silence.
@@ -1450,9 +1375,7 @@ describe("expanding a device row", () => {
     );
     await flushPromises();
 
-    expect(wrapper.findAll("tbody button[aria-expanded='true']")).toHaveLength(
-      0,
-    );
+    expect(wrapper.findAll("tbody button[aria-expanded='true']")).toHaveLength(0);
   });
 });
 
@@ -1499,19 +1422,14 @@ describe("the visual encodings the port flattened", () => {
     });
 
     // The attribute the scoped rules key on.
-    expect(wrapper.get(".ros-secondary-marker").attributes("data-tone")).toBe(
-      "normal",
-    );
+    expect(wrapper.get(".ros-secondary-marker").attributes("data-tone")).toBe("normal");
 
     /*
      * And no rule paints that tone brand. Asserted against the stylesheet text because the
      * absence of a rule is the contract — jsdom applies no scoped CSS, so a computed style
      * here would report nothing either way.
      */
-    const scoped = readFileSync(
-      resolve(__dirname, "../src/components/map/SceneMap.vue"),
-      "utf8",
-    );
+    const scoped = readFileSync(resolve(__dirname, "../src/components/map/SceneMap.vue"), "utf8");
     expect(scoped).not.toMatch(/\[data-tone="normal"\]\s*\.ros-secondary-core/);
     // Offline, by contrast, does get its own rule — it is a status, not the absence of one.
     expect(scoped).toMatch(/\[data-tone="offline"\]\s*\.ros-secondary-core/);
@@ -1548,9 +1466,7 @@ describe("the visual encodings the port flattened", () => {
     expect(wrapper.text()).toMatch(/(?:1|2|5)0*\s?(?:km|m)\b/);
     // And a real width, so the label describes something measurable.
     expect(
-      parseFloat(
-        bar.attributes("style")?.match(/width:\s*([\d.]+)px/)?.[1] ?? "0",
-      ),
+      parseFloat(bar.attributes("style")?.match(/width:\s*([\d.]+)px/)?.[1] ?? "0"),
     ).toBeGreaterThan(0);
   });
 
@@ -1674,10 +1590,7 @@ describe("the formation filter that was declared and never built", () => {
       .findAllComponents(UiSelect)
       .find((component) => component.props("ariaLabel") === "编队筛选")!;
 
-  const choose = async (
-    wrapper: ReturnType<typeof mount>,
-    value: string,
-  ): Promise<void> => {
+  const choose = async (wrapper: ReturnType<typeof mount>, value: string): Promise<void> => {
     filter(wrapper).vm.$emit("update:modelValue", value);
     await flushPromises();
   };
@@ -1696,9 +1609,7 @@ describe("the formation filter that was declared and never built", () => {
     expect(options.slice(1).join(" ")).toContain("码头编队");
     // The member count rides along, because "which formation" and "how big is it" get
     // asked together.
-    expect(options.find((text: string) => text.includes("北区编队"))).toContain(
-      "2",
-    );
+    expect(options.find((text: string) => text.includes("北区编队"))).toContain("2");
   });
 
   it("stays out of the way when no formation is configured", async () => {
@@ -1796,14 +1707,8 @@ describe("the formation filter that was declared and never built", () => {
 
 describe("the point-cloud palette", () => {
   it("reads the tokens rather than hardcoding a pair", () => {
-    document.documentElement.style.setProperty(
-      "--color-ros-cloud-obstacle",
-      "#010203",
-    );
-    document.documentElement.style.setProperty(
-      "--ros-cloud-obstacle-alpha",
-      "220",
-    );
+    document.documentElement.style.setProperty("--color-ros-cloud-obstacle", "#010203");
+    document.documentElement.style.setProperty("--ros-cloud-obstacle-alpha", "220");
 
     const { palette } = usePointCloudPalette();
     expect(palette.value.obstacle).toEqual([1, 2, 3]);

@@ -6,10 +6,7 @@ import { fleetApi } from "@navfleet/fleet-core";
 import { CAPABILITIES, type RbacRole } from "@navfleet/shared";
 import { useAuth, __resetAuth } from "@/composables/useAuth";
 import RolesView from "@/views/admin/RolesView.vue";
-import {
-  __resetNotifications,
-  useNotifications,
-} from "@/composables/useNotifications";
+import { __resetNotifications, useNotifications } from "@/composables/useNotifications";
 
 /**
  * 用户 / 角色 管理页 (1.6.1; split out of 角色与用户组 in 1.6.2). `fleetApi` is mocked; the dialogs
@@ -59,10 +56,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const clickButton = async (
-  wrapper: Awaited<ReturnType<typeof mountView>>,
-  label: string,
-) => {
+const clickButton = async (wrapper: Awaited<ReturnType<typeof mountView>>, label: string) => {
   await wrapper
     .findAll("button")
     .find((button) => button.text().trim() === label)!
@@ -70,8 +64,7 @@ const clickButton = async (
   await flushPromises();
 };
 
-const bodyNameInput = () =>
-  document.body.querySelector<HTMLInputElement>("input[type='text']");
+const bodyNameInput = () => document.body.querySelector<HTMLInputElement>("input[type='text']");
 const submitBodyForm = async () => {
   document.body.querySelector("form")?.dispatchEvent(new Event("submit"));
   await flushPromises();
@@ -120,9 +113,7 @@ describe("RolesView — create role", () => {
 
 describe("RolesView — delete role in use", () => {
   it("surfaces the role_in_use error as a toast", async () => {
-    vi.spyOn(fleetApi, "deleteRbacRole").mockRejectedValue(
-      new Error("role_in_use"),
-    );
+    vi.spyOn(fleetApi, "deleteRbacRole").mockRejectedValue(new Error("role_in_use"));
     const wrapper = await mountView();
     await clickButton(wrapper, "删除"); // opens the confirm dialog for the role row
     const confirm = [...document.body.querySelectorAll("button")].find(
@@ -132,17 +123,13 @@ describe("RolesView — delete role in use", () => {
     await flushPromises();
 
     const { items } = useNotifications();
-    expect(
-      items.some((toast) => toast.message.includes("仍被某个用户组引用")),
-    ).toBe(true);
+    expect(items.some((toast) => toast.message.includes("仍被某个用户组引用"))).toBe(true);
   });
 });
 
 describe("RolesView — edit role & error mapping", () => {
   it("prefills the dialog and PATCHes the role by id", async () => {
-    const update = vi
-      .spyOn(fleetApi, "updateRbacRole")
-      .mockResolvedValue({ role: role() });
+    const update = vi.spyOn(fleetApi, "updateRbacRole").mockResolvedValue({ role: role() });
     const wrapper = await mountView();
     await clickButton(wrapper, "编辑");
     expect(bodyNameInput()?.value).toBe("运维");
@@ -154,9 +141,7 @@ describe("RolesView — edit role & error mapping", () => {
   });
 
   it("maps a duplicate-name conflict to an inline message", async () => {
-    vi.spyOn(fleetApi, "createRbacRole").mockRejectedValue(
-      new Error("conflict"),
-    );
+    vi.spyOn(fleetApi, "createRbacRole").mockRejectedValue(new Error("conflict"));
     const wrapper = await mountView();
     await clickButton(wrapper, "新建角色");
     bodyNameInput()!.value = "运维";
@@ -195,9 +180,7 @@ describe("RolesView — hierarchy through groups", () => {
       capabilities: ["alerts:ack", "users:manage"],
     });
     vi.spyOn(fleetApi, "getRbacRoles").mockResolvedValue({
-      roles: [
-        role({ id: "m", name: "Managers", capabilities: ["users:manage"] }),
-      ],
+      roles: [role({ id: "m", name: "Managers", capabilities: ["users:manage"] })],
     });
     vi.spyOn(fleetApi, "getRbacGroups").mockResolvedValue({
       groups: [
@@ -217,11 +200,7 @@ describe("RolesView — hierarchy through groups", () => {
     });
     const wrapper = await mountView();
     const row = wrapper.get("tbody tr");
-    expect(
-      row
-        .findAll("button")
-        .every((b) => b.attributes("disabled") !== undefined),
-    ).toBe(true);
+    expect(row.findAll("button").every((b) => b.attributes("disabled") !== undefined)).toBe(true);
     expect(row.find("[title]").attributes("title")).toContain("高于你");
   });
 });

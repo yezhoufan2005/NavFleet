@@ -75,10 +75,7 @@ const dismissNotification = (id: number): void => {
 };
 
 /** Returns the new toast's id, or `-1` when suppressed by an active dedupe key. */
-export const notify = (
-  message: string,
-  options: NotifyOptions = {},
-): number => {
+export const notify = (message: string, options: NotifyOptions = {}): number => {
   const type = options.type ?? "info";
   const { dedupeKey } = options;
 

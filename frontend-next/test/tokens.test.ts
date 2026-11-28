@@ -56,9 +56,7 @@ const collectFiles = (dir: string, extensions: string[]): string[] =>
   readdirSync(dir).flatMap((entry) => {
     const full = join(dir, entry);
     if (statSync(full).isDirectory()) return collectFiles(full, extensions);
-    return extensions.some((extension) => entry.endsWith(extension))
-      ? [full]
-      : [];
+    return extensions.some((extension) => entry.endsWith(extension)) ? [full] : [];
   });
 
 describe("semantic token blocks", () => {
@@ -74,9 +72,7 @@ describe("semantic token blocks", () => {
 
   it("declares the same token set in the light baseline and both dark paths", () => {
     const light = tokensIn(blockAfter("@theme"));
-    const followsSystem = tokensIn(
-      blockAfter(':root:not([data-theme="light"])'),
-    );
+    const followsSystem = tokensIn(blockAfter(':root:not([data-theme="light"])'));
     const explicitDark = tokensIn(blockAfter(':root[data-theme="dark"]'));
 
     expect(light.length).toBeGreaterThan(20);
@@ -101,9 +97,7 @@ describe("semantic token blocks", () => {
     const declared = new Set(tokensIn(blockAfter("@theme")));
     for (const tone of ["brand", "notice", "warning", "critical", "offline"]) {
       expect(declared, `${tone} solid`).toContain(`--color-${tone}`);
-      expect(declared, `${tone}-contrast`).toContain(
-        `--color-${tone}-contrast`,
-      );
+      expect(declared, `${tone}-contrast`).toContain(`--color-${tone}-contrast`);
       expect(declared, `${tone}-ink`).toContain(`--color-${tone}-ink`);
       expect(declared, `${tone}-wash`).toContain(`--color-${tone}-wash`);
     }
@@ -126,9 +120,9 @@ describe("semantic token blocks", () => {
   it("never paints a border in the same value as a surface", () => {
     const refs = (block: string): Map<string, string> =>
       new Map(
-        [
-          ...block.matchAll(/(--color-[\w-]+)\s*:\s*var\((--color-[\w-]+)\)/g),
-        ].map((match) => [match[1]!, match[2]!] as const),
+        [...block.matchAll(/(--color-[\w-]+)\s*:\s*var\((--color-[\w-]+)\)/g)].map(
+          (match) => [match[1]!, match[2]!] as const,
+        ),
       );
 
     for (const marker of [
@@ -137,16 +131,13 @@ describe("semantic token blocks", () => {
       ':root:not([data-theme="light"])',
     ]) {
       const map = refs(blockAfter(marker));
-      const surfaces = ["surface", "surface-raised", "surface-sunken"].map(
-        (name) => map.get(`--color-${name}`),
+      const surfaces = ["surface", "surface-raised", "surface-sunken"].map((name) =>
+        map.get(`--color-${name}`),
       );
       for (const border of ["border", "border-strong"]) {
         const value = map.get(`--color-${border}`);
         expect(value, `${marker} ${border}`).toBeDefined();
-        expect(
-          surfaces,
-          `${marker}: ${border} 与某个 surface 同值`,
-        ).not.toContain(value);
+        expect(surfaces, `${marker}: ${border} 与某个 surface 同值`).not.toContain(value);
       }
     }
   });
@@ -171,10 +162,7 @@ describe("component sources", () => {
     // and fails silently — the element just has no background.
     const offenders = collectFiles(SRC, [".vue"])
       .filter((file) => {
-        const body = readFileSync(file, "utf8").replace(
-          /\/\*[\s\S]*?\*\//g,
-          "",
-        );
+        const body = readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
         return /["'`](?:bg|text|border|shadow|ring)-\$\{/.test(body);
       })
       .map((file) => file.replace(`${SRC}/`, ""));

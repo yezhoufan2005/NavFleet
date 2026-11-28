@@ -18,10 +18,7 @@
  * "pull-out / retract" motion that reads as coming from the app chrome rather than the
  * canvas.
  */
-import {
-  useNotifications,
-  type NotificationType,
-} from "@/composables/useNotifications";
+import { useNotifications, type NotificationType } from "@/composables/useNotifications";
 
 const { items, dismiss, runAction } = useNotifications();
 
@@ -65,9 +62,7 @@ const TONES: Record<NotificationType, string> = {
         :class="TONES[item.type]"
         role="status"
       >
-        <span class="font-semibold" aria-hidden="true">{{
-          ICONS[item.type]
-        }}</span>
+        <span class="font-semibold" aria-hidden="true">{{ ICONS[item.type] }}</span>
         <span class="min-w-0 flex-1 break-words">{{ item.message }}</span>
         <!-- An undo, when the action that raised this offered one. Before the close
              button so it is the first thing Tab reaches. -->

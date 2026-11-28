@@ -56,8 +56,7 @@ const asDateInput = (at: Date): string => {
   return `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`;
 };
 const from = ref(
-  readParam("from") ||
-    asDateInput(new Date(Date.now() - AUDIT_DEFAULT_DAYS * 86_400_000)),
+  readParam("from") || asDateInput(new Date(Date.now() - AUDIT_DEFAULT_DAYS * 86_400_000)),
 );
 const to = ref(readParam("to") || asDateInput(new Date()));
 
@@ -69,8 +68,9 @@ const status = ref<"loading" | "ready" | "error">("loading");
 const refreshing = ref(false);
 
 // URL-synced pagination over the returned page, shared with 设备 / 消息 / 外发 (see useListPagination).
-const { page, pageSize, pageCount, pageItems, setPage, setPageSize } =
-  useListPagination(computed(() => entries.value));
+const { page, pageSize, pageCount, pageItems, setPage, setPageSize } = useListPagination(
+  computed(() => entries.value),
+);
 const pageRows = pageItems;
 
 /**
@@ -92,18 +92,12 @@ const load = async (): Promise<void> => {
       action: action.value.length ? action.value.join(",") : undefined,
       // The date inputs give local calendar days; sent bare, the backend read them as UTC midnight,
       // so in UTC+8 the 止 day was cut off at 08:00. Same local bounds as 消息史 and 报表.
-      from: from.value
-        ? new Date(`${from.value}T00:00:00`).toISOString()
-        : undefined,
-      to: to.value
-        ? new Date(`${to.value}T23:59:59.999`).toISOString()
-        : undefined,
+      from: from.value ? new Date(`${from.value}T00:00:00`).toISOString() : undefined,
+      to: to.value ? new Date(`${to.value}T23:59:59.999`).toISOString() : undefined,
     });
     if (!isCurrent()) return;
     entries.value = result.entries;
-    cappedAt.value = result.truncated
-      ? (result.limit ?? result.entries.length)
-      : null;
+    cappedAt.value = result.truncated ? (result.limit ?? result.entries.length) : null;
     refreshing.value = false;
     status.value = "ready";
   } catch {
@@ -158,11 +152,7 @@ const formatTime = (iso: string): string =>
 
     <UiFilterBar>
       <UiFilterField label="操作者">
-        <UiSearchInput
-          v-model="actor"
-          placeholder="用户名"
-          aria-label="按用户名搜索"
-        />
+        <UiSearchInput v-model="actor" placeholder="用户名" aria-label="按用户名搜索" />
       </UiFilterField>
       <UiFilterField label="动作">
         <UiMultiSelect
@@ -181,22 +171,12 @@ const formatTime = (iso: string): string =>
       </UiFilterField>
     </UiFilterBar>
 
-    <UiLoading
-      v-if="status === 'loading'"
-      label="正在加载审计日志"
-      :columns="5"
-    />
-    <p
-      v-else-if="status === 'error'"
-      class="text-sm text-critical-ink"
-      role="alert"
-    >
+    <UiLoading v-if="status === 'loading'" label="正在加载审计日志" :columns="5" />
+    <p v-else-if="status === 'error'" class="text-sm text-critical-ink" role="alert">
       无法加载审计日志
     </p>
     <UiBusyRegion v-else :busy="refreshing" content-class="flex flex-col gap-4">
-      <UiEmptyState v-if="entries.length === 0">
-        没有符合当前筛选条件的审计记录
-      </UiEmptyState>
+      <UiEmptyState v-if="entries.length === 0"> 没有符合当前筛选条件的审计记录 </UiEmptyState>
       <template v-else>
         <p v-if="cappedAt !== null" class="m-0 text-2xs text-ink-subtle">
           仅显示最近
@@ -206,15 +186,8 @@ const formatTime = (iso: string): string =>
           <!-- Column widths follow the shared standard (`tableClasses`): every column sized by its
            field so leftover space spreads proportionally; below `min-w` the table scrolls sideways.
            No buttons inside, so the region itself takes focus for keyboard scrolling. -->
-          <div
-            :class="tableClasses.wrapper"
-            tabindex="0"
-            role="region"
-            aria-label="审计记录"
-          >
-            <table
-              :class="[tableClasses.table, 'table-fixed', 'min-w-[36rem]']"
-            >
+          <div :class="tableClasses.wrapper" tabindex="0" role="region" aria-label="审计记录">
+            <table :class="[tableClasses.table, 'table-fixed', 'min-w-[36rem]']">
               <colgroup>
                 <col class="w-40" />
                 <col class="w-24" />
@@ -243,34 +216,18 @@ const formatTime = (iso: string): string =>
                   <td class="px-3 py-2 whitespace-nowrap text-ink-muted">
                     {{ formatTime(entry.ts) }}
                   </td>
-                  <td
-                    v-overflow-title
-                    class="px-3 py-2 text-ink"
-                    :class="textClasses.cell"
-                  >
+                  <td v-overflow-title class="px-3 py-2 text-ink" :class="textClasses.cell">
                     {{ entry.actor }}
                   </td>
-                  <td
-                    v-overflow-title
-                    class="px-3 py-2 text-ink"
-                    :class="textClasses.cell"
-                  >
+                  <td v-overflow-title class="px-3 py-2 text-ink" :class="textClasses.cell">
                     {{ actionLabel(entry.action) }}
                   </td>
-                  <td
-                    v-overflow-title
-                    class="px-3 py-2 text-ink-muted"
-                    :class="textClasses.cell"
-                  >
+                  <td v-overflow-title class="px-3 py-2 text-ink-muted" :class="textClasses.cell">
                     {{ auditObject(entry) }}
                   </td>
                   <td class="px-3 py-2">
                     <span
-                      :class="
-                        entry.outcome === 'failure'
-                          ? 'text-critical-ink'
-                          : 'text-ink-muted'
-                      "
+                      :class="entry.outcome === 'failure' ? 'text-critical-ink' : 'text-ink-muted'"
                       >{{ entry.outcome === "failure" ? "失败" : "成功" }}</span
                     >
                   </td>

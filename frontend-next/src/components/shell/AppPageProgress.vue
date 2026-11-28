@@ -15,9 +15,7 @@ import UiProgressLine from "@/components/ui/UiProgressLine.vue";
 
 const router = useRouter();
 const navigating = ref(false);
-const shown = useDelayedFlag(
-  computed(() => navigating.value || pageProgressActive.value),
-);
+const shown = useDelayedFlag(computed(() => navigating.value || pageProgressActive.value));
 
 const stops = [
   router.beforeEach(() => {

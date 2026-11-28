@@ -73,9 +73,7 @@ watch(
       // and re-runs the route guard either way: the page on screen was decided for the
       // previous account, or for nobody, and the new account may not hold what it requires.
       if (previous === "anonymous") {
-        const target = router.resolve(
-          safeRedirectPath(route.query.redirect) ?? route.fullPath,
-        );
+        const target = router.resolve(safeRedirectPath(route.query.redirect) ?? route.fullPath);
         void router.replace({
           path: target.path,
           query: target.query,
@@ -91,10 +89,7 @@ watch(
   },
 );
 
-const handleLogin = async (credentials: {
-  username: string;
-  password: string;
-}): Promise<void> => {
+const handleLogin = async (credentials: { username: string; password: string }): Promise<void> => {
   await auth.login(credentials.username, credentials.password);
 };
 
@@ -117,12 +112,9 @@ watch(
     // *visible* is this caller's job, because an alert that cannot be heard must not also
     // be invisible. Once per transition, not once per alert.
     if (!before && sound.missedForGesture.value) {
-      notify(
-        "有新的告警级消息，但浏览器尚未允许播放提示音，请点击页面任意处启用",
-        {
-          type: "warning",
-        },
-      );
+      notify("有新的告警级消息，但浏览器尚未允许播放提示音，请点击页面任意处启用", {
+        type: "warning",
+      });
     }
   },
 );
@@ -145,10 +137,7 @@ watchEffect(() => {
 <template>
   <!-- Boot: the session check has not answered yet. The product mark and a progress line, the
        same line a slow page or re-query shows, rather than a bare sentence in an empty screen. -->
-  <div
-    v-if="authState.status === 'unknown'"
-    class="grid min-h-dvh place-items-center bg-surface"
-  >
+  <div v-if="authState.status === 'unknown'" class="grid min-h-dvh place-items-center bg-surface">
     <div class="flex w-48 flex-col items-center gap-4">
       <img
         src="/image.png"

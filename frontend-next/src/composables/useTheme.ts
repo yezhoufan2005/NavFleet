@@ -71,13 +71,9 @@ const start = (): void => {
   // Nothing unmounts this singleton in the app, but a test that imports the
   // module twice would otherwise stack listeners.
   if (typeof window !== "undefined") {
-    window.addEventListener(
-      "beforeunload",
-      () => query?.removeEventListener("change", onChange),
-      {
-        once: true,
-      },
-    );
+    window.addEventListener("beforeunload", () => query?.removeEventListener("change", onChange), {
+      once: true,
+    });
   }
 
   scope.run(() => {
@@ -130,8 +126,7 @@ export const useTheme = () => {
 export const __resetTheme = (): void => {
   preference.value = "system";
   systemPrefersDark.value = false;
-  if (typeof document !== "undefined")
-    delete document.documentElement.dataset.theme;
+  if (typeof document !== "undefined") delete document.documentElement.dataset.theme;
 };
 
 export const THEME_STORAGE_KEY = STORAGE_KEY;

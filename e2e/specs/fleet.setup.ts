@@ -10,11 +10,7 @@
 
 import { expect, test as setup } from "@playwright/test";
 import { ADMIN } from "../support/harness";
-import {
-  SAMPLES_PER_DEVICE,
-  SEEDED_DEVICES,
-  buildSeedFrames,
-} from "../support/seed";
+import { SAMPLES_PER_DEVICE, SEEDED_DEVICES, buildSeedFrames } from "../support/seed";
 
 setup("seed the demo fleet over debug ingest", async ({ request }) => {
   const login = await request.post("/api/auth/login", { data: ADMIN });
@@ -39,9 +35,7 @@ setup("seed the demo fleet over debug ingest", async ({ request }) => {
   );
 
   // Each frame is retained, so history playback has something to replay.
-  const history = await request.get(
-    `/api/devices/${SEEDED_DEVICES[0].deviceId}/history?limit=100`,
-  );
+  const history = await request.get(`/api/devices/${SEEDED_DEVICES[0].deviceId}/history?limit=100`);
   expect(history.status()).toBe(200);
   const historyBody = (await history.json()) as { items: unknown[] };
   expect(historyBody.items.length).toBe(SAMPLES_PER_DEVICE);

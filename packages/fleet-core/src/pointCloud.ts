@@ -86,10 +86,7 @@ type ScenePart = Partial<SceneMapDefinition>;
 const HEADER_SCAN_BYTES = 64 * 1024;
 const ASCII_DECODER = new TextDecoder("ascii");
 
-const toFiniteNumber = (
-  value: unknown,
-  fallback: number | null = null,
-): number | null => {
+const toFiniteNumber = (value: unknown, fallback: number | null = null): number | null => {
   const numeric = Number(value);
   return Number.isFinite(numeric) ? numeric : fallback;
 };
@@ -110,9 +107,7 @@ export const parsePcdHeader = (arrayBuffer: ArrayBuffer): PcdHeader => {
   }
   const dataType = (match[1] ?? "").toLowerCase();
   if (dataType !== "binary") {
-    throw new Error(
-      `暂不支持 DATA ${dataType} 格式的 PCD，请导出为 DATA binary`,
-    );
+    throw new Error(`暂不支持 DATA ${dataType} 格式的 PCD，请导出为 DATA binary`);
   }
 
   const headerLength = match.index + match[0].length;
@@ -168,20 +163,14 @@ export const readScalar = (
 
   const littleEndian = true;
   const { type, size } = descriptor;
-  if (type === "F" && size === 4)
-    return dataView.getFloat32(offset, littleEndian);
-  if (type === "F" && size === 8)
-    return dataView.getFloat64(offset, littleEndian);
+  if (type === "F" && size === 4) return dataView.getFloat32(offset, littleEndian);
+  if (type === "F" && size === 8) return dataView.getFloat64(offset, littleEndian);
   if (type === "I" && size === 1) return dataView.getInt8(offset);
-  if (type === "I" && size === 2)
-    return dataView.getInt16(offset, littleEndian);
-  if (type === "I" && size === 4)
-    return dataView.getInt32(offset, littleEndian);
+  if (type === "I" && size === 2) return dataView.getInt16(offset, littleEndian);
+  if (type === "I" && size === 4) return dataView.getInt32(offset, littleEndian);
   if (type === "U" && size === 1) return dataView.getUint8(offset);
-  if (type === "U" && size === 2)
-    return dataView.getUint16(offset, littleEndian);
-  if (type === "U" && size === 4)
-    return dataView.getUint32(offset, littleEndian);
+  if (type === "U" && size === 2) return dataView.getUint16(offset, littleEndian);
+  if (type === "U" && size === 4) return dataView.getUint32(offset, littleEndian);
 
   return Number.NaN;
 };
@@ -196,42 +185,17 @@ export const derivePointCloudGeometry = (
   meta: PointCloudMeta = {},
 ): PointCloudGeometry => {
   const gridSize =
-    toFiniteNumber(
-      meta.grid_size,
-      toFiniteNumber(sceneDefinition.resolution, 0.2),
-    ) || 0.2;
-  const originX =
-    toFiniteNumber(
-      meta.origin?.x,
-      toFiniteNumber(sceneDefinition.origin?.x, 0),
-    ) || 0;
-  const originY =
-    toFiniteNumber(
-      meta.origin?.y,
-      toFiniteNumber(sceneDefinition.origin?.y, 0),
-    ) || 0;
-  const yaw =
-    toFiniteNumber(
-      meta.origin?.yaw,
-      toFiniteNumber(sceneDefinition.origin?.yaw, 0),
-    ) || 0;
+    toFiniteNumber(meta.grid_size, toFiniteNumber(sceneDefinition.resolution, 0.2)) || 0.2;
+  const originX = toFiniteNumber(meta.origin?.x, toFiniteNumber(sceneDefinition.origin?.x, 0)) || 0;
+  const originY = toFiniteNumber(meta.origin?.y, toFiniteNumber(sceneDefinition.origin?.y, 0)) || 0;
+  const yaw = toFiniteNumber(meta.origin?.yaw, toFiniteNumber(sceneDefinition.origin?.yaw, 0)) || 0;
   const width = Math.max(
     1,
-    Math.round(
-      toFiniteNumber(
-        meta.shape?.width,
-        toFiniteNumber(sceneDefinition.width, 1),
-      ) || 1,
-    ),
+    Math.round(toFiniteNumber(meta.shape?.width, toFiniteNumber(sceneDefinition.width, 1)) || 1),
   );
   const height = Math.max(
     1,
-    Math.round(
-      toFiniteNumber(
-        meta.shape?.height,
-        toFiniteNumber(sceneDefinition.height, 1),
-      ) || 1,
-    ),
+    Math.round(toFiniteNumber(meta.shape?.height, toFiniteNumber(sceneDefinition.height, 1)) || 1),
   );
 
   return {
@@ -309,21 +273,9 @@ export const buildOccupancyGrid = (
     const baseOffset = header.headerLength + index * header.pointStride;
     if (baseOffset + header.pointStride > arrayBuffer.byteLength) break;
 
-    const x = readScalar(
-      dataView,
-      baseOffset + (fieldMap.x?.offset || 0),
-      fieldMap.x,
-    );
-    const y = readScalar(
-      dataView,
-      baseOffset + (fieldMap.y?.offset || 0),
-      fieldMap.y,
-    );
-    const z = readScalar(
-      dataView,
-      baseOffset + (fieldMap.z?.offset || 0),
-      fieldMap.z,
-    );
+    const x = readScalar(dataView, baseOffset + (fieldMap.x?.offset || 0), fieldMap.x);
+    const y = readScalar(dataView, baseOffset + (fieldMap.y?.offset || 0), fieldMap.y);
+    const z = readScalar(dataView, baseOffset + (fieldMap.z?.offset || 0), fieldMap.z);
     const pointIntensity = readScalar(
       dataView,
       baseOffset + (fieldMap.intensity?.offset || 0),
@@ -440,10 +392,7 @@ export const paintOccupancy = (
         pixels[pixelIndex + 2] = palette.floor[2];
         pixels[pixelIndex + 3] = Math.max(
           alpha.floorMin,
-          Math.min(
-            alpha.floorMax,
-            Math.round(intensity * 0.75) || alpha.floorDefault,
-          ),
+          Math.min(alpha.floorMax, Math.round(intensity * 0.75) || alpha.floorDefault),
         );
       }
     }

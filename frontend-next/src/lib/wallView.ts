@@ -48,13 +48,8 @@ export interface WallFreshness {
  * case, not a neutral one — a wall showing nothing since boot is a broken wall, so it is
  * `critical`, not `ok`.
  */
-export function wallFreshness(
-  lastUpdateAt: string | null,
-  nowMs: number,
-): WallFreshness {
-  const ingestedMs = lastUpdateAt
-    ? new Date(lastUpdateAt).getTime()
-    : Number.NaN;
+export function wallFreshness(lastUpdateAt: string | null, nowMs: number): WallFreshness {
+  const ingestedMs = lastUpdateAt ? new Date(lastUpdateAt).getTime() : Number.NaN;
   if (!Number.isFinite(ingestedMs)) {
     return { tone: "critical", ageMs: null, ageLabel: "尚无数据" };
   }
@@ -135,11 +130,7 @@ export function buildWallTiles(
   const { totalCount, onlineCount, alertTotal, gpsCount } = summary;
   const offline = totalCount - onlineCount;
   const offlineTone: WallTone =
-    totalCount > 0 && onlineCount === 0
-      ? "critical"
-      : offline > 0
-        ? "warning"
-        : "ok";
+    totalCount > 0 && onlineCount === 0 ? "critical" : offline > 0 ? "warning" : "ok";
 
   return [
     {
@@ -167,10 +158,7 @@ export function buildWallTiles(
       key: "gps",
       label: "GPS 覆盖",
       value: `${gpsCount} / ${totalCount}`,
-      note:
-        gpsCount < totalCount
-          ? `${totalCount - gpsCount} 台无定位`
-          : "全部已定位",
+      note: gpsCount < totalCount ? `${totalCount - gpsCount} 台无定位` : "全部已定位",
       tone: "muted",
     },
     {

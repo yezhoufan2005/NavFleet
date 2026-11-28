@@ -85,9 +85,7 @@ describe("AuditView", () => {
   });
 
   it("auto-refreshes when the tab regains focus (no manual 刷新)", async () => {
-    const spy = vi
-      .spyOn(fleetApi, "getAuditLog")
-      .mockResolvedValue({ entries: [entry()] });
+    const spy = vi.spyOn(fleetApi, "getAuditLog").mockResolvedValue({ entries: [entry()] });
     const router = routerFor();
     await router.push("/admin/audit");
     await router.isReady();
@@ -115,28 +113,20 @@ describe("AuditView", () => {
 
   it("re-queries the backend as the actor filter changes (debounced, no 查询 button)", async () => {
     const wrapper = await mountView([entry()]);
-    const spy = vi
-      .spyOn(fleetApi, "getAuditLog")
-      .mockResolvedValue({ entries: [entry()] });
+    const spy = vi.spyOn(fleetApi, "getAuditLog").mockResolvedValue({ entries: [entry()] });
 
-    expect(wrapper.findAll("button").some((b) => b.text() === "查询")).toBe(
-      false,
-    );
+    expect(wrapper.findAll("button").some((b) => b.text() === "查询")).toBe(false);
     await wrapper.find("input[type=search]").setValue("root");
     // The free-text filter is debounced (~300ms); wait past it, then let the fetch resolve.
     await new Promise((resolve) => setTimeout(resolve, 320));
     await flushPromises();
 
-    expect(spy).toHaveBeenCalledWith(
-      expect.objectContaining({ actor: "root" }),
-    );
+    expect(spy).toHaveBeenCalledWith(expect.objectContaining({ actor: "root" }));
   });
 
   it("sends the picked actions as one comma-joined key, and mirrors it to the URL", async () => {
     const wrapper = await mountView([entry()]);
-    const spy = vi
-      .spyOn(fleetApi, "getAuditLog")
-      .mockResolvedValue({ entries: [entry()] });
+    const spy = vi.spyOn(fleetApi, "getAuditLog").mockResolvedValue({ entries: [entry()] });
 
     // The 动作 filter is a multi-select now; emitting its set should query with the actions
     // comma-joined — the single `action` key the backend parses back into a list.
@@ -164,9 +154,7 @@ describe("AuditView", () => {
 
   it("sends the picked days as local day bounds, so the 止 day is included whole", async () => {
     const wrapper = await mountView([entry()]);
-    const spy = vi
-      .spyOn(fleetApi, "getAuditLog")
-      .mockResolvedValue({ entries: [entry()] });
+    const spy = vi.spyOn(fleetApi, "getAuditLog").mockResolvedValue({ entries: [entry()] });
     const dates = wrapper.findAll("input[type=date]");
     await dates[0]!.setValue("2026-10-30");
     await dates[1]!.setValue("2026-10-30");
@@ -187,9 +175,7 @@ describe("AuditView", () => {
       const pad = (n: number): string => String(n).padStart(2, "0");
       return `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`;
     };
-    const spy = vi
-      .spyOn(fleetApi, "getAuditLog")
-      .mockResolvedValue({ entries: [entry()] });
+    const spy = vi.spyOn(fleetApi, "getAuditLog").mockResolvedValue({ entries: [entry()] });
     const router = routerFor();
     await router.push("/admin/audit");
     await router.isReady();
@@ -210,14 +196,10 @@ describe("AuditView", () => {
   });
 
   it("labels every action the backend can record, and offers each in the 动作 filter", async () => {
-    const wrapper = await mountView([
-      entry({ action: "group_update", target: "uuid-1" }),
-    ]);
+    const wrapper = await mountView([entry({ action: "group_update", target: "uuid-1" })]);
     expect(wrapper.text()).toContain("更新用户组");
     const options = wrapper.findComponent(UiMultiSelect).props("options");
-    expect(options.map((option) => option.value).sort()).toEqual(
-      [...AUDIT_ACTIONS].sort(),
-    );
+    expect(options.map((option) => option.value).sort()).toEqual([...AUDIT_ACTIONS].sort());
   });
 
   it("names the changed group and what was granted, rather than its id", async () => {
@@ -246,9 +228,7 @@ describe("AuditView", () => {
   });
 
   it("paginates client-side past the page size", async () => {
-    const many = Array.from({ length: 25 }, (_, i) =>
-      entry({ actor: `u${i}` }),
-    );
+    const many = Array.from({ length: 25 }, (_, i) => entry({ actor: `u${i}` }));
     const wrapper = await mountView(many);
     expect(wrapper.text()).toContain("第 1 / 3 页");
 
@@ -261,9 +241,7 @@ describe("AuditView", () => {
   });
 
   it("re-paginates when the per-page dropdown changes and returns to page 1", async () => {
-    const many = Array.from({ length: 25 }, (_, i) =>
-      entry({ actor: `u${i}` }),
-    );
+    const many = Array.from({ length: 25 }, (_, i) => entry({ actor: `u${i}` }));
     const wrapper = await mountView(many);
     expect(wrapper.text()).toContain("第 1 / 3 页"); // default 10/page
 

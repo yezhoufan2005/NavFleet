@@ -1,10 +1,6 @@
 import { computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import {
-  deviceToneRank,
-  getDeviceTone,
-  parseTimestampMs,
-} from "@navfleet/fleet-core";
+import { deviceToneRank, getDeviceTone, parseTimestampMs } from "@navfleet/fleet-core";
 import type { DeviceSnapshot } from "@navfleet/shared";
 
 /**
@@ -96,17 +92,9 @@ const DEFAULT_SORT_DIRECTION: SortDirection = "asc";
  */
 const STAMP_SORT_BUCKET_MS = 60_000;
 
-const SORT_KEYS: readonly DeviceSortKey[] = [
-  "tone",
-  "name",
-  "id",
-  "scene",
-  "stamp",
-  "soc",
-];
+const SORT_KEYS: readonly DeviceSortKey[] = ["tone", "name", "id", "scene", "stamp", "soc"];
 
-const collate = (left: string, right: string): number =>
-  left.localeCompare(right, "zh-Hans-CN");
+const collate = (left: string, right: string): number => left.localeCompare(right, "zh-Hans-CN");
 
 /**
  * Comparators return a number for a present value and `null` for an absent one, so the
@@ -128,9 +116,7 @@ const NUMERIC_READS: Partial<Record<DeviceSortKey, NumericRead>> = {
   },
 };
 
-const TEXT_READS: Partial<
-  Record<DeviceSortKey, (row: SortableDeviceRow) => string>
-> = {
+const TEXT_READS: Partial<Record<DeviceSortKey, (row: SortableDeviceRow) => string>> = {
   name: (row) => row.device.deviceName || row.device.deviceId,
   id: (row) => row.device.deviceId,
   scene: (row) => row.sceneLabel,
@@ -162,9 +148,7 @@ const compareDeviceRows = (
       // Absent last, direction-independent — see the header.
       if (leftValue === rightValue) primary = 0;
       else primary = leftValue === null ? 1 : -1;
-      return primary !== 0
-        ? primary
-        : collate(left.device.deviceId, right.device.deviceId);
+      return primary !== 0 ? primary : collate(left.device.deviceId, right.device.deviceId);
     }
     primary = sign * (leftValue - rightValue);
   } else {
@@ -172,15 +156,11 @@ const compareDeviceRows = (
     primary = read ? sign * collate(read(left), read(right)) : 0;
   }
 
-  return primary !== 0
-    ? primary
-    : collate(left.device.deviceId, right.device.deviceId);
+  return primary !== 0 ? primary : collate(left.device.deviceId, right.device.deviceId);
 };
 
 const asKey = (raw: unknown): DeviceSortKey =>
-  SORT_KEYS.includes(raw as DeviceSortKey)
-    ? (raw as DeviceSortKey)
-    : DEFAULT_SORT_KEY;
+  SORT_KEYS.includes(raw as DeviceSortKey) ? (raw as DeviceSortKey) : DEFAULT_SORT_KEY;
 
 const asDirection = (raw: unknown): SortDirection =>
   raw === "desc" ? "desc" : DEFAULT_SORT_DIRECTION;
@@ -190,9 +170,7 @@ export const useDeviceSort = () => {
   const router = useRouter();
 
   const sortKey = computed<DeviceSortKey>(() => asKey(route.query.sort));
-  const sortDirection = computed<SortDirection>(() =>
-    asDirection(route.query.dir),
-  );
+  const sortDirection = computed<SortDirection>(() => asDirection(route.query.dir));
 
   /**
    * Click a header: ascending, then descending, then off.
@@ -204,33 +182,21 @@ export const useDeviceSort = () => {
    */
   const toggleSort = (key: DeviceSortKey): void => {
     const cycled: SortDirection | null =
-      sortKey.value !== key
-        ? "asc"
-        : sortDirection.value === "asc"
-          ? "desc"
-          : null;
+      sortKey.value !== key ? "asc" : sortDirection.value === "asc" ? "desc" : null;
     const isDefault =
-      cycled === null ||
-      (key === DEFAULT_SORT_KEY && cycled === DEFAULT_SORT_DIRECTION);
+      cycled === null || (key === DEFAULT_SORT_KEY && cycled === DEFAULT_SORT_DIRECTION);
     void router.replace({
       query: {
         ...route.query,
         sort: isDefault ? undefined : key,
-        dir:
-          isDefault || cycled === DEFAULT_SORT_DIRECTION ? undefined : cycled,
+        dir: isDefault || cycled === DEFAULT_SORT_DIRECTION ? undefined : cycled,
       },
     });
   };
 
   /** `aria-sort` for a header cell: only the active column gets a direction. */
-  const ariaSortFor = (
-    key: DeviceSortKey,
-  ): "ascending" | "descending" | "none" =>
-    sortKey.value !== key
-      ? "none"
-      : sortDirection.value === "asc"
-        ? "ascending"
-        : "descending";
+  const ariaSortFor = (key: DeviceSortKey): "ascending" | "descending" | "none" =>
+    sortKey.value !== key ? "none" : sortDirection.value === "asc" ? "ascending" : "descending";
 
   const sortRows = <T extends SortableDeviceRow>(rows: T[]): T[] =>
     [...rows].sort((left, right) =>

@@ -2,10 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
 import { fleetApi } from "@navfleet/fleet-core";
 import { useFleetStore } from "@/stores/fleet";
-import {
-  useNotifications,
-  __resetNotifications,
-} from "@/composables/useNotifications";
+import { useNotifications, __resetNotifications } from "@/composables/useNotifications";
 import { acceptLastSocket, openedSockets } from "./setup";
 
 /**
@@ -29,8 +26,7 @@ const snapshot = (devices: unknown[], extra: Record<string, unknown> = {}) => ({
   ...extra,
 });
 
-const toastMessages = (): string[] =>
-  useNotifications().items.map((item) => item.message);
+const toastMessages = (): string[] => useNotifications().items.map((item) => item.message);
 
 let store: ReturnType<typeof useFleetStore>;
 
@@ -52,24 +48,15 @@ afterEach(() => {
 
 describe("ingest", () => {
   it("replaces the fleet from a full snapshot and takes its name", () => {
-    store.ingestPayload(
-      snapshot([device(), device({ deviceId: "agv-02" })]),
-      "api",
-    );
+    store.ingestPayload(snapshot([device(), device({ deviceId: "agv-02" })]), "api");
 
-    expect(store.sortedDevices.map((item) => item.deviceId)).toEqual([
-      "agv-01",
-      "agv-02",
-    ]);
+    expect(store.sortedDevices.map((item) => item.deviceId)).toEqual(["agv-01", "agv-02"]);
     expect(store.state.fleetName).toBe("北区仓储车队");
     expect(store.state.lastSource).toBe("api");
   });
 
   it("merges a single-device update instead of replacing the fleet", () => {
-    store.ingestPayload(
-      snapshot([device(), device({ deviceId: "agv-02" })]),
-      "api",
-    );
+    store.ingestPayload(snapshot([device(), device({ deviceId: "agv-02" })]), "api");
     store.ingestPayload(device({ deviceName: "AGV 01 改名" }), "mqtt");
 
     expect(store.sortedDevices).toHaveLength(2);
@@ -90,9 +77,7 @@ describe("ingest", () => {
       "mqtt",
     );
 
-    expect(store.sortedDevices.map((item) => item.deviceId)).toEqual([
-      "agv-77",
-    ]);
+    expect(store.sortedDevices.map((item) => item.deviceId)).toEqual(["agv-77"]);
   });
 
   it("refuses a payload that is not an object", () => {
@@ -101,25 +86,16 @@ describe("ingest", () => {
 
   it("orders devices by id so rows do not jump as telemetry lands", () => {
     store.ingestPayload(
-      snapshot([
-        device({ deviceId: "agv-10" }),
-        device({ deviceId: "agv-02" }),
-      ]),
+      snapshot([device({ deviceId: "agv-10" }), device({ deviceId: "agv-02" })]),
       "api",
     );
-    expect(store.sortedDevices.map((item) => item.deviceId)).toEqual([
-      "agv-02",
-      "agv-10",
-    ]);
+    expect(store.sortedDevices.map((item) => item.deviceId)).toEqual(["agv-02", "agv-10"]);
   });
 });
 
 describe("trails", () => {
   it("records a point per move and drops samples that did not move", () => {
-    store.ingestPayload(
-      snapshot([device({ fusion_loc: { x: 0, y: 0 } })]),
-      "api",
-    );
+    store.ingestPayload(snapshot([device({ fusion_loc: { x: 0, y: 0 } })]), "api");
     store.ingestPayload(device({ fusion_loc: { x: 0, y: 0.01 } }), "mqtt");
     store.ingestPayload(device({ fusion_loc: { x: 0, y: 5 } }), "mqtt");
 
@@ -132,20 +108,14 @@ describe("trails", () => {
   });
 
   it("forgets the trail of a device a full snapshot no longer lists", () => {
-    store.ingestPayload(
-      snapshot([device(), device({ deviceId: "agv-02" })]),
-      "api",
-    );
+    store.ingestPayload(snapshot([device(), device({ deviceId: "agv-02" })]), "api");
     store.ingestPayload(snapshot([device()]), "api");
 
     expect(Object.keys(store.trailsByDeviceId)).toEqual(["agv-01"]);
   });
 
   it("forgets the trail of a device that goes offline, even on a delta", () => {
-    store.ingestPayload(
-      snapshot([device({ fusion_loc: { x: 0, y: 0 } })]),
-      "api",
-    );
+    store.ingestPayload(snapshot([device({ fusion_loc: { x: 0, y: 0 } })]), "api");
     store.ingestPayload(device({ fusion_loc: { x: 0, y: 5 } }), "mqtt");
     expect(store.trailsByDeviceId["agv-01"]).toHaveLength(2);
 
@@ -153,10 +123,7 @@ describe("trails", () => {
     // a straggler, or a stale duplicate publisher's ghost, is dropped the moment it is
     // marked offline (deltas never remove it from the fleet, so the trail alone would
     // otherwise persist until a full snapshot).
-    store.ingestPayload(
-      device({ online: false, fusion_loc: { x: 0, y: 6 } }),
-      "mqtt",
-    );
+    store.ingestPayload(device({ online: false, fusion_loc: { x: 0, y: 6 } }), "mqtt");
     expect(store.trailsByDeviceId["agv-01"]).toBeUndefined();
   });
 
@@ -166,14 +133,8 @@ describe("trails", () => {
       snapshot([device({ scene_id: "yard", fusion_loc: { x: 0, y: 0 } })]),
       "api",
     );
-    store.ingestPayload(
-      device({ scene_id: "yard", fusion_loc: { x: 0, y: 5 } }),
-      "mqtt",
-    );
-    store.ingestPayload(
-      device({ scene_id: "dock", fusion_loc: { x: 40, y: 40 } }),
-      "mqtt",
-    );
+    store.ingestPayload(device({ scene_id: "yard", fusion_loc: { x: 0, y: 5 } }), "mqtt");
+    store.ingestPayload(device({ scene_id: "dock", fusion_loc: { x: 40, y: 40 } }), "mqtt");
     expect(store.trailsByDeviceId["agv-01"]).toEqual([{ x: 40, y: 40 }]);
   });
 
@@ -216,10 +177,7 @@ describe("derived views", () => {
     withFormation();
     store.selectFormation("f-1");
 
-    expect(store.filteredDevices.map((item) => item.deviceId)).toEqual([
-      "agv-01",
-      "agv-02",
-    ]);
+    expect(store.filteredDevices.map((item) => item.deviceId)).toEqual(["agv-01", "agv-02"]);
     expect(store.summary.focusName).toBe("北区编队");
   });
 
@@ -238,10 +196,7 @@ describe("derived views", () => {
     withFormation();
     store.selectDevice("agv-01");
 
-    expect(store.sceneDevices.map((item) => item.deviceId)).toEqual([
-      "agv-01",
-      "agv-02",
-    ]);
+    expect(store.sceneDevices.map((item) => item.deviceId)).toEqual(["agv-01", "agv-02"]);
   });
 
   it("groups alerts by severity, newest first", () => {
@@ -298,9 +253,7 @@ describe("告警的排序基准", () => {
       "2026-08-30T02:00:03.000Z",
     ]) {
       cycle(stamp);
-      expect(store.groupedAlerts.critical.map((alert) => alert.id)).toEqual(
-        first,
-      );
+      expect(store.groupedAlerts.critical.map((alert) => alert.id)).toEqual(first);
     }
   });
 
@@ -379,10 +332,7 @@ describe("告警的排序基准", () => {
 
     // Cleared: the codes go away.
     store.ingestPayload(
-      snapshot([
-        device({ deviceId: "agv-01" }),
-        device({ deviceId: "agv-02" }),
-      ]),
+      snapshot([device({ deviceId: "agv-01" }), device({ deviceId: "agv-02" })]),
       "api",
     );
     expect(store.groupedAlerts.critical).toHaveLength(0);
@@ -397,18 +347,13 @@ describe("告警的排序基准", () => {
     cycle("2026-08-30T02:00:00.000Z");
     const ids = store.groupedAlerts.critical.map((alert) => alert.id);
 
-    expect(ids).toEqual(
-      [...ids].sort((left, right) => left.localeCompare(right)),
-    );
+    expect(ids).toEqual([...ids].sort((left, right) => left.localeCompare(right)));
   });
 });
 
 describe("selection", () => {
   it("selects the first device when a snapshot arrives with none chosen", () => {
-    store.ingestPayload(
-      snapshot([device({ deviceId: "agv-05" }), device()]),
-      "api",
-    );
+    store.ingestPayload(snapshot([device({ deviceId: "agv-05" }), device()]), "api");
     expect(store.state.selectedDeviceId).toBe("agv-01");
   });
 
@@ -467,9 +412,7 @@ describe("bootstrap", () => {
   });
 
   it("falls back to an empty fleet and says so when the backend is unreachable", async () => {
-    vi.spyOn(fleetApi, "getSnapshot").mockRejectedValue(
-      new Error("ECONNREFUSED"),
-    );
+    vi.spyOn(fleetApi, "getSnapshot").mockRejectedValue(new Error("ECONNREFUSED"));
 
     await expect(store.bootstrap()).resolves.toBe(false);
     expect(store.state.realtime.apiReady).toBe(false);
@@ -524,9 +467,7 @@ describe("bootstrap", () => {
 
     await expect(store.bootstrap()).resolves.toBe(false);
     expect(toastMessages()).toContain("后端返回的车队快照无法解析");
-    expect(toastMessages()).not.toContain(
-      "无法连接后端服务，请检查服务状态后重试",
-    );
+    expect(toastMessages()).not.toContain("无法连接后端服务，请检查服务状态后重试");
   });
 
   it("marks the bootstrap as pending only while it is in flight", async () => {
@@ -671,10 +612,7 @@ describe("what arrives over the socket", () => {
       payload: device({ deviceId: "agv-42" }),
     });
 
-    expect(store.sortedDevices.map((item) => item.deviceId)).toEqual([
-      "agv-01",
-      "agv-42",
-    ]);
+    expect(store.sortedDevices.map((item) => item.deviceId)).toEqual(["agv-01", "agv-42"]);
   });
 
   it("replaces the fleet from a snapshot frame", async () => {
@@ -684,9 +622,7 @@ describe("what arrives over the socket", () => {
       payload: snapshot([device({ deviceId: "agv-99" })]),
     });
 
-    expect(store.sortedDevices.map((item) => item.deviceId)).toEqual([
-      "agv-99",
-    ]);
+    expect(store.sortedDevices.map((item) => item.deviceId)).toEqual(["agv-99"]);
     expect(store.state.lastSource).toBe("ws");
   });
 
@@ -726,9 +662,7 @@ describe("what arrives over the socket", () => {
 
   it("re-reads the acknowledgements once the link is back", async () => {
     const socket = await live();
-    const getAlerts = vi
-      .spyOn(fleetApi, "getAlerts")
-      .mockResolvedValue({ items: [] });
+    const getAlerts = vi.spyOn(fleetApi, "getAlerts").mockResolvedValue({ items: [] });
     vi.useFakeTimers();
     try {
       socket.drop();
@@ -799,16 +733,11 @@ describe("what the top bar says", () => {
 describe("scene definitions", () => {
   it("does not ask again for a scene the backend could not find, frame after frame", async () => {
     // One undefined scene used to cost a request per frame and burn the API rate limit.
-    const getScene = vi
-      .spyOn(fleetApi, "getScene")
-      .mockRejectedValue(new Error("scene_not_found"));
+    const getScene = vi.spyOn(fleetApi, "getScene").mockRejectedValue(new Error("scene_not_found"));
     store.ingestPayload(snapshot([device({ scene_id: "ghost" })]), "api");
     await flushMicrotasks();
     for (let frame = 0; frame < 20; frame += 1) {
-      store.ingestPayload(
-        device({ scene_id: "ghost", fusion_loc: { x: frame, y: 0 } }),
-        "mqtt",
-      );
+      store.ingestPayload(device({ scene_id: "ghost", fusion_loc: { x: frame, y: 0 } }), "mqtt");
       await flushMicrotasks();
     }
     expect(getScene).toHaveBeenCalledTimes(1);
@@ -832,9 +761,7 @@ describe("scene definitions", () => {
         items: [{ sceneId: "yard", resolution: 0.05, width: 10, height: 10 }],
       });
     await store.loadSceneCatalog();
-    expect(store.getSceneDefinition("yard")?.imageUrl).toBe(
-      "/scene-maps/yard/old.svg",
-    );
+    expect(store.getSceneDefinition("yard")?.imageUrl).toBe("/scene-maps/yard/old.svg");
 
     await store.loadSceneCatalog();
     expect(store.getSceneDefinition("yard")?.imageUrl).toBeUndefined();

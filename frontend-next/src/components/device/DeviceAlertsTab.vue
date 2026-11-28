@@ -80,9 +80,7 @@ const load = async (id: string): Promise<void> => {
   try {
     // The last 30 days, up to 1000 rows within it (the server clamps to its own ceiling). The
     // onset window is what reaches a period older than the server's default page.
-    const from = new Date(
-      Date.now() - HISTORY_DAYS * 24 * 60 * 60 * 1000,
-    ).toISOString();
+    const from = new Date(Date.now() - HISTORY_DAYS * 24 * 60 * 60 * 1000).toISOString();
     const payload = await fleetApi.getAlerts({
       deviceId: id,
       from,
@@ -91,9 +89,7 @@ const load = async (id: string): Promise<void> => {
     // A slow response for a device you have navigated away from must not land.
     if (!isCurrent()) return;
 
-    cappedAt.value = payload.truncated
-      ? (payload.limit ?? (payload.items ?? []).length)
-      : null;
+    cappedAt.value = payload.truncated ? (payload.limit ?? (payload.items ?? []).length) : null;
     // Newest first: a chronology is read backwards from now. Sorted here rather than trusted from
     // the endpoint, whose Mongo and in-memory paths order independently.
     records.value = [...(payload.items ?? [])].sort(
@@ -105,10 +101,7 @@ const load = async (id: string): Promise<void> => {
     records.value = [];
     cappedAt.value = null;
     status.value = "error";
-    errorMessage.value = loadErrorMessage(
-      error,
-      "消息历史加载失败，请稍后重试",
-    );
+    errorMessage.value = loadErrorMessage(error, "消息历史加载失败，请稍后重试");
   }
 };
 
@@ -137,9 +130,7 @@ interface Row {
 const rows = computed<Row[]>(() =>
   records.value.map((record, index) => {
     const started = stampOf(record);
-    const cleared = record.clearedAt
-      ? Date.parse(String(record.clearedAt))
-      : NaN;
+    const cleared = record.clearedAt ? Date.parse(String(record.clearedAt)) : NaN;
     // `active` is what the backend says; a record with no `clearedAt` is also still running.
     const active = record.active !== false && !Number.isFinite(cleared);
     return {
@@ -151,21 +142,15 @@ const rows = computed<Row[]>(() =>
       severity: (record.severity ?? "notice") as Severity,
       title: String(record.title || record.info || "未命名消息"),
       detail: String(record.detail || record.info || ""),
-      code:
-        Number.isFinite(record.code) && record.code ? String(record.code) : "",
+      code: Number.isFinite(record.code) && record.code ? String(record.code) : "",
       started,
       startedLabel: Number.isFinite(started) ? formatDateTime(started) : "--",
-      endedLabel: active
-        ? "仍活跃"
-        : Number.isFinite(cleared)
-          ? formatDateTime(cleared)
-          : "已清除",
+      endedLabel: active ? "仍活跃" : Number.isFinite(cleared) ? formatDateTime(cleared) : "已清除",
       // 仍活跃 → 在途处置（待处理/处理中/已忽略）；已清除 → 结案处置（处理后消除/自动恢复/已忽略后消除）。
       dispositionLabel: active
         ? ALERT_DISPOSITION_LABELS[alertDisposition(record)]
         : ALERT_CLOSE_DISPOSITION_LABELS[
-            alertCloseDisposition({ ...record, active: false }) ??
-              "auto_recovered"
+            alertCloseDisposition({ ...record, active: false }) ?? "auto_recovered"
           ],
       handledBy: String(record.claimedBy || record.ignoredBy || ""),
     };
@@ -223,9 +208,7 @@ const groups = computed<DayGroup[]>(() => {
 });
 
 /** A day's severity tally for its summary — only the non-zero bands, worst first. */
-const severityTally = (
-  group: DayGroup,
-): Array<{ severity: Severity; count: number }> =>
+const severityTally = (group: DayGroup): Array<{ severity: Severity; count: number }> =>
   (["critical", "warning", "notice"] as const)
     .map((severity) => ({ severity, count: group.severity[severity] }))
     .filter((entry) => entry.count > 0);
@@ -244,19 +227,12 @@ const toggleDay = (dayKey: string): void => {
     aria-labelledby="alert-history-heading"
   >
     <header class="flex flex-wrap items-baseline gap-2">
-      <h3 id="alert-history-heading" class="text-md font-semibold text-ink">
-        消息史
-      </h3>
-      <span
-        v-if="status === 'ready' && rows.length"
-        class="font-mono text-2xs text-ink-muted"
+      <h3 id="alert-history-heading" class="text-md font-semibold text-ink">消息史</h3>
+      <span v-if="status === 'ready' && rows.length" class="font-mono text-2xs text-ink-muted"
         >最近 {{ HISTORY_DAYS }} 天 · {{ rows.length }} 条</span
       >
-      <span
-        v-if="status === 'ready' && cappedAt !== null"
-        class="text-2xs text-ink-subtle"
-        >只显示最近 {{ cappedAt }} 条，更早的记录可在「消息 /
-        消息史」按时间范围查看</span
+      <span v-if="status === 'ready' && cappedAt !== null" class="text-2xs text-ink-subtle"
+        >只显示最近 {{ cappedAt }} 条，更早的记录可在「消息 / 消息史」按时间范围查看</span
       >
     </header>
 
@@ -268,11 +244,7 @@ const toggleDay = (dayKey: string): void => {
       label="正在加载消息历史"
     />
 
-    <p
-      v-else-if="status === 'error'"
-      class="m-0 text-sm text-critical-ink"
-      role="alert"
-    >
+    <p v-else-if="status === 'error'" class="m-0 text-sm text-critical-ink" role="alert">
       {{ errorMessage }}
     </p>
 
@@ -283,9 +255,7 @@ const toggleDay = (dayKey: string): void => {
     -->
     <p v-else-if="!rows.length" class="m-0 max-w-prose text-sm text-ink-muted">
       这台设备没有可显示的消息；已清除的消息需要后端连接 MongoDB 才会留存 ——
-      <RouterLink
-        to="/system"
-        class="text-brand-ink underline-offset-2 hover:underline"
+      <RouterLink to="/system" class="text-brand-ink underline-offset-2 hover:underline"
         >系统 / 状态</RouterLink
       >
       会说明它此刻连上了没有
@@ -305,14 +275,9 @@ const toggleDay = (dayKey: string): void => {
           :aria-expanded="isOpen(group.dayKey)"
           @click="toggleDay(group.dayKey)"
         >
-          <UiDisclosureArrow
-            :open="isOpen(group.dayKey)"
-            class="text-ink-subtle"
-          />
+          <UiDisclosureArrow :open="isOpen(group.dayKey)" class="text-ink-subtle" />
           <span class="font-mono text-sm text-ink">{{ group.label }}</span>
-          <span class="font-mono text-2xs text-ink-muted"
-            >{{ group.count }} 条</span
-          >
+          <span class="font-mono text-2xs text-ink-muted">{{ group.count }} 条</span>
           <span class="ml-auto flex flex-wrap items-center gap-1">
             <span
               v-for="entry in severityTally(group)"
@@ -343,15 +308,11 @@ const toggleDay = (dayKey: string): void => {
                 :class="SEVERITY_BADGE[row.severity]"
                 >{{ SEVERITY_LABELS[row.severity] }}</span
               >
-              <span
-                v-if="row.code"
-                class="font-mono text-sm tabular-nums text-ink"
-                >{{ row.code }}</span
-              >
-              <strong class="text-sm text-ink">{{ row.title }}</strong>
-              <span v-if="row.detail" class="text-xs text-ink-muted">{{
-                row.detail
+              <span v-if="row.code" class="font-mono text-sm tabular-nums text-ink">{{
+                row.code
               }}</span>
+              <strong class="text-sm text-ink">{{ row.title }}</strong>
+              <span v-if="row.detail" class="text-xs text-ink-muted">{{ row.detail }}</span>
             </div>
 
             <dl class="m-0 flex flex-wrap gap-x-4 gap-y-0.5">
@@ -367,16 +328,11 @@ const toggleDay = (dayKey: string): void => {
                   {{ row.endedLabel }}
                 </dd>
               </div>
-              <div
-                v-if="row.dispositionLabel"
-                class="flex items-baseline gap-1.5"
-              >
+              <div v-if="row.dispositionLabel" class="flex items-baseline gap-1.5">
                 <dt class="text-2xs text-ink-subtle">处置</dt>
                 <dd class="m-0 text-xs text-ink">
                   {{ row.dispositionLabel
-                  }}<template v-if="row.handledBy">
-                    · {{ row.handledBy }}</template
-                  >
+                  }}<template v-if="row.handledBy"> · {{ row.handledBy }}</template>
                 </dd>
               </div>
             </dl>

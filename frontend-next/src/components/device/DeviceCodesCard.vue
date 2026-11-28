@@ -49,19 +49,14 @@ const CHANNEL_BADGE: Record<CodeChannel, string> = {
 const lasted = (since: string | null): string => {
   const start = since ? parseTimestampMs(since) : null;
   const end = parseTimestampMs(stamp);
-  return start === null || end === null
-    ? "--"
-    : formatDurationMs(Math.max(0, end - start));
+  return start === null || end === null ? "--" : formatDurationMs(Math.max(0, end - start));
 };
 
 const rows = computed(() =>
   codes.map(({ channel, described }) => ({
     channel,
     described,
-    meta: [
-      String(described.code),
-      described.subsystem ? CODE_SUBSYSTEMS[described.subsystem] : "",
-    ]
+    meta: [String(described.code), described.subsystem ? CODE_SUBSYSTEMS[described.subsystem] : ""]
       .filter(Boolean)
       .join(" · "),
     fields: [
@@ -113,9 +108,7 @@ const rows = computed(() =>
              takes the rest and wraps — up to two lines, then … with the full name on hover. A
              long name never pushes the tag onto its own line. -->
         <div class="flex flex-col gap-1">
-          <div
-            class="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-2"
-          >
+          <div class="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-2">
             <span
               class="rounded-xs px-1.5 py-0.5 text-2xs font-medium whitespace-nowrap"
               :class="CHANNEL_BADGE[row.channel]"
@@ -150,8 +143,7 @@ const rows = computed(() =>
             {{ row.described.description }}
           </p>
           <p class="m-0 text-xs text-ink-muted" :class="textClasses.body">
-            <span class="text-ink-subtle">处理建议：</span
-            >{{ row.described.hint }}
+            <span class="text-ink-subtle">处理建议：</span>{{ row.described.hint }}
           </p>
           <p
             v-if="row.described.unknown"
@@ -173,11 +165,7 @@ const rows = computed(() =>
             <dt class="w-14 shrink-0 text-2xs text-ink-subtle">
               {{ field.label }}
             </dt>
-            <dd
-              v-overflow-title
-              class="m-0 text-ink tabular-nums"
-              :class="textClasses.field"
-            >
+            <dd v-overflow-title class="m-0 text-ink tabular-nums" :class="textClasses.field">
               {{ field.value }}
             </dd>
           </div>

@@ -56,8 +56,7 @@ interface Field {
 /** A missing reading is shown as this, never dropped — the card always has all nine rows. */
 const MISSING = "缺失";
 /** `formatEnum`/`formatNumber` return "--" for absent data; show the explicit word instead. */
-const orMissing = (value: string): string =>
-  value === "--" || value === "" ? MISSING : value;
+const orMissing = (value: string): string => (value === "--" || value === "" ? MISSING : value);
 
 /**
  * All nine fields, always, in a fixed order. Earlier the two position rows were pushed
@@ -167,16 +166,13 @@ const sortedAlerts = computed(() =>
       // Severity first (worst → least), then onset time (newest → oldest), then id so
       // the order is fully determined — without the last key two codes from the same
       // frame would swap places on every recompute.
-      (SEVERITY_RANK[left.severity] ?? 9) -
-        (SEVERITY_RANK[right.severity] ?? 9) ||
+      (SEVERITY_RANK[left.severity] ?? 9) - (SEVERITY_RANK[right.severity] ?? 9) ||
       onsetMs(right) - onsetMs(left) ||
       left.id.localeCompare(right.id),
   ),
 );
 
-const previewAlerts = computed(() =>
-  sortedAlerts.value.slice(0, ALERT_PREVIEW_LIMIT),
-);
+const previewAlerts = computed(() => sortedAlerts.value.slice(0, ALERT_PREVIEW_LIMIT));
 const hiddenAlertCount = computed(() =>
   Math.max(sortedAlerts.value.length - ALERT_PREVIEW_LIMIT, 0),
 );
@@ -184,14 +180,8 @@ const hiddenAlertCount = computed(() =>
 
 <template>
   <div class="flex flex-col gap-3 bg-surface-sunken px-3 py-3">
-    <dl
-      class="m-0 grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-flow-col sm:grid-cols-3 sm:grid-rows-3"
-    >
-      <div
-        v-for="field in fields"
-        :key="field.label"
-        class="flex flex-col gap-0.5"
-      >
+    <dl class="m-0 grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-flow-col sm:grid-cols-3 sm:grid-rows-3">
+      <div v-for="field in fields" :key="field.label" class="flex flex-col gap-0.5">
         <dt class="text-2xs text-ink-muted">{{ field.label }}</dt>
         <dd class="m-0 font-mono text-xs text-ink" :title="field.title">
           {{ field.value }}
@@ -233,11 +223,7 @@ const hiddenAlertCount = computed(() =>
           then switches to the map to watch it move. The trailing crosshair mirrors
           「打开详情 →」's trailing glyph so the two actions read as a matched pair.
         -->
-        <UiButton
-          variant="secondary"
-          size="sm"
-          @click="$emit('focus-on-map', device.deviceId)"
-        >
+        <UiButton variant="secondary" size="sm" @click="$emit('focus-on-map', device.deviceId)">
           地图选中
           <svg
             class="size-3.5"

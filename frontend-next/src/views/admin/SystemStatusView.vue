@@ -35,11 +35,7 @@ import UiButton from "@/components/ui/UiButton.vue";
 import { tableClasses, textClasses } from "@/lib/uiClasses";
 import { useAutoRefresh } from "@/composables/useAutoRefresh";
 import { useFleetStore } from "@/stores/fleet";
-import {
-  fleetApi,
-  formatDateTime,
-  type ConfigStatus,
-} from "@navfleet/fleet-core";
+import { fleetApi, formatDateTime, type ConfigStatus } from "@navfleet/fleet-core";
 import {
   clearStoredState,
   readStoredState,
@@ -196,10 +192,7 @@ const configIssueDetail = computed(() => {
     return "有配置文件校验未通过，后端正在使用回退配置；详情暂时取不到";
   }
   return issues
-    .map(
-      (issue) =>
-        `${issue.file ?? "配置"}：${issue.message}（${USING_LABEL[issue.using]}）`,
-    )
+    .map((issue) => `${issue.file ?? "配置"}：${issue.message}（${USING_LABEL[issue.using]}）`)
     .join("；");
 });
 
@@ -210,18 +203,14 @@ const linkChecks = computed<Check[]>(() => {
     {
       label: "WebSocket",
       value: fleet.connection.label,
-      tone:
-        fleet.connection.tone === "pending" ? "offline" : fleet.connection.tone,
+      tone: fleet.connection.tone === "pending" ? "offline" : fleet.connection.tone,
       detail: fleet.connection.detail,
     },
     {
       label: "重连次数",
       value: String(realtime.reconnectAttempts),
       tone: realtime.reconnectAttempts > 0 ? "warning" : "ok",
-      detail:
-        realtime.reconnectAttempts > 0
-          ? "本次会话链路曾断过"
-          : "本次会话未发生重连",
+      detail: realtime.reconnectAttempts > 0 ? "本次会话链路曾断过" : "本次会话未发生重连",
     },
     {
       label: "首次快照",
@@ -242,15 +231,11 @@ const linkChecks = computed<Check[]>(() => {
 const clockRows = computed(() => [
   {
     label: "后端标记的更新时间",
-    value: fleet.state.serverUpdatedAt
-      ? formatDateTime(fleet.state.serverUpdatedAt)
-      : "--",
+    value: fleet.state.serverUpdatedAt ? formatDateTime(fleet.state.serverUpdatedAt) : "--",
   },
   {
     label: "本浏览器收到的时间",
-    value: fleet.state.lastUpdateAt
-      ? formatDateTime(fleet.state.lastUpdateAt)
-      : "--",
+    value: fleet.state.lastUpdateAt ? formatDateTime(fleet.state.lastUpdateAt) : "--",
   },
   {
     label: "本页探测时间",
@@ -325,9 +310,7 @@ const AREA_LABELS: Record<StoredEntry["area"], string> = {
       aria-labelledby="backend-heading"
     >
       <div class="flex flex-col gap-1">
-        <h3 id="backend-heading" class="text-md font-semibold text-ink">
-          后端与依赖
-        </h3>
+        <h3 id="backend-heading" class="text-md font-semibold text-ink">后端与依赖</h3>
       </div>
 
       <!--
@@ -365,9 +348,7 @@ const AREA_LABELS: Record<StoredEntry["area"], string> = {
       aria-labelledby="link-heading"
     >
       <div class="flex flex-col gap-1">
-        <h3 id="link-heading" class="text-md font-semibold text-ink">
-          标签页链路
-        </h3>
+        <h3 id="link-heading" class="text-md font-semibold text-ink">标签页链路</h3>
       </div>
 
       <ul class="m-0 flex list-none flex-col gap-2 p-0">
@@ -397,10 +378,7 @@ const AREA_LABELS: Record<StoredEntry["area"], string> = {
         class="flex flex-col gap-2 rounded-md border border-border bg-surface-raised p-4"
         aria-labelledby="fleet-heading"
       >
-        <h3
-          id="fleet-heading"
-          class="font-mono text-2xs tracking-wider text-ink-subtle uppercase"
-        >
+        <h3 id="fleet-heading" class="font-mono text-2xs tracking-wider text-ink-subtle uppercase">
           车队快照
         </h3>
         <dl class="m-0 flex flex-col gap-1">
@@ -410,11 +388,7 @@ const AREA_LABELS: Record<StoredEntry["area"], string> = {
             class="flex items-baseline justify-between gap-3"
           >
             <dt class="shrink-0 text-xs text-ink-muted">{{ row.label }}</dt>
-            <dd
-              v-overflow-title
-              class="m-0 font-mono text-sm text-ink"
-              :class="textClasses.field"
-            >
+            <dd v-overflow-title class="m-0 font-mono text-sm text-ink" :class="textClasses.field">
               {{ row.value }}
             </dd>
           </div>
@@ -425,10 +399,7 @@ const AREA_LABELS: Record<StoredEntry["area"], string> = {
         class="flex flex-col gap-2 rounded-md border border-border bg-surface-raised p-4"
         aria-labelledby="clock-heading"
       >
-        <h3
-          id="clock-heading"
-          class="font-mono text-2xs tracking-wider text-ink-subtle uppercase"
-        >
+        <h3 id="clock-heading" class="font-mono text-2xs tracking-wider text-ink-subtle uppercase">
           时钟时间
         </h3>
         <dl class="m-0 flex flex-col gap-1">
@@ -438,11 +409,7 @@ const AREA_LABELS: Record<StoredEntry["area"], string> = {
             class="flex items-baseline justify-between gap-3"
           >
             <dt class="shrink-0 text-xs text-ink-muted">{{ row.label }}</dt>
-            <dd
-              v-overflow-title
-              class="m-0 font-mono text-sm text-ink"
-              :class="textClasses.field"
-            >
+            <dd v-overflow-title class="m-0 font-mono text-sm text-ink" :class="textClasses.field">
               {{ row.value }}
             </dd>
           </div>
@@ -456,9 +423,7 @@ const AREA_LABELS: Record<StoredEntry["area"], string> = {
     >
       <div class="flex flex-wrap items-start justify-between gap-3">
         <div class="flex flex-col gap-1">
-          <h3 id="local-heading" class="text-md font-semibold text-ink">
-            浏览器留存数据
-          </h3>
+          <h3 id="local-heading" class="text-md font-semibold text-ink">浏览器留存数据</h3>
         </div>
         <UiButton
           variant="secondary"
@@ -510,25 +475,17 @@ const AREA_LABELS: Record<StoredEntry["area"], string> = {
             </tr>
           </thead>
           <tbody>
-            <tr
-              v-for="entry in stored"
-              :key="entry.key"
-              :class="tableClasses.row"
-            >
+            <tr v-for="entry in stored" :key="entry.key" :class="tableClasses.row">
               <th scope="row" class="px-3 py-1.5 font-normal">
                 <span class="block text-sm text-ink">{{ entry.label }}</span>
-                <span class="block font-mono text-2xs text-ink-subtle">{{
-                  entry.key
-                }}</span>
+                <span class="block font-mono text-2xs text-ink-subtle">{{ entry.key }}</span>
               </th>
               <td class="px-3 py-1.5 text-xs whitespace-nowrap text-ink-muted">
                 {{ AREA_LABELS[entry.area] }}
               </td>
               <td class="px-3 py-1.5 font-mono text-xs break-all text-ink">
                 {{ entry.value
-                }}<span v-if="entry.truncated" class="text-ink-subtle"
-                  >…（已截断）</span
-                >
+                }}<span v-if="entry.truncated" class="text-ink-subtle">…（已截断）</span>
               </td>
               <td class="px-3 py-1.5 text-right whitespace-nowrap">
                 <UiButton

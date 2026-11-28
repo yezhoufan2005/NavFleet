@@ -125,8 +125,7 @@ const openEdit = (vehicle: DeviceConfig): void => {
   fModel.value = vehicle.model ?? "";
   fSerialNumber.value = vehicle.serialNumber ?? "";
   fCategory.value = vehicle.category ?? "";
-  fMaxLoadKg.value =
-    vehicle.maxLoadKg === undefined ? "" : String(vehicle.maxLoadKg);
+  fMaxLoadKg.value = vehicle.maxLoadKg === undefined ? "" : String(vehicle.maxLoadKg);
   fCommissionedAt.value = vehicle.commissionedAt ?? "";
   fNotes.value = vehicle.notes ?? "";
 };
@@ -135,8 +134,7 @@ const close = (): void => {
 };
 
 const buildVehicle = (): DeviceConfig => {
-  const trimmed = (value: string): string | undefined =>
-    value.trim() ? value.trim() : undefined;
+  const trimmed = (value: string): string | undefined => (value.trim() ? value.trim() : undefined);
   return {
     deviceId: fDeviceId.value.trim(),
     deviceName: fDeviceName.value.trim() || fDeviceId.value.trim(),
@@ -175,10 +173,7 @@ const submit = async (): Promise<void> => {
   const fieldErrors: Record<string, string> = {};
   if (!id) {
     fieldErrors.deviceId = "请输入设备 ID";
-  } else if (
-    mode.value === "create" &&
-    vehicles.value.some((v) => v.deviceId === id)
-  ) {
+  } else if (mode.value === "create" && vehicles.value.some((v) => v.deviceId === id)) {
     fieldErrors.deviceId = "设备 ID 已存在";
   }
   if (!fDeviceName.value.trim()) {
@@ -212,9 +207,7 @@ const runDelete = async (): Promise<void> => {
   const target = confirmDelete.value;
   if (!target) return;
   deleting.value = true;
-  const ok = await persist(
-    vehicles.value.filter((v) => v.deviceId !== target.id),
-  );
+  const ok = await persist(vehicles.value.filter((v) => v.deviceId !== target.id));
   deleting.value = false;
   if (ok) {
     notify("已删除", { type: "success" });
@@ -222,9 +215,7 @@ const runDelete = async (): Promise<void> => {
   }
 };
 
-const dialogTitle = computed(() =>
-  mode.value === "create" ? "新增设备" : "编辑设备",
-);
+const dialogTitle = computed(() => (mode.value === "create" ? "新增设备" : "编辑设备"));
 
 // Unsaved-changes guard for the dialog: snapshot the form once it is filled, so Esc / a backdrop
 // click asks before discarding edits (see UiModal `dirty`).
@@ -255,24 +246,13 @@ const formDirty = formSnapshot.dirty;
 <template>
   <PageHeader title="部署">
     <template #actions>
-      <UiButton size="sm" :disabled="status !== 'ready'" @click="openCreate"
-        >新增设备</UiButton
-      >
+      <UiButton size="sm" :disabled="status !== 'ready'" @click="openCreate">新增设备</UiButton>
     </template>
 
     <AppSectionTabs />
 
-    <UiLoading
-      v-if="status === 'loading'"
-      label="正在加载设备配置"
-      :columns="6"
-      action
-    />
-    <p
-      v-else-if="status === 'error'"
-      class="text-sm text-critical-ink"
-      role="alert"
-    >
+    <UiLoading v-if="status === 'loading'" label="正在加载设备配置" :columns="6" action />
+    <p v-else-if="status === 'error'" class="text-sm text-critical-ink" role="alert">
       无法加载设备配置
     </p>
 
@@ -306,11 +286,7 @@ const formDirty = formSnapshot.dirty;
                 暂无设备配置；新增后，对应设备上报时即套用这些覆盖项
               </td>
             </tr>
-            <tr
-              v-for="vehicle in vehicles"
-              :key="vehicle.deviceId"
-              :class="tableClasses.row"
-            >
+            <tr v-for="vehicle in vehicles" :key="vehicle.deviceId" :class="tableClasses.row">
               <th
                 v-overflow-title
                 scope="row"
@@ -319,25 +295,13 @@ const formDirty = formSnapshot.dirty;
               >
                 {{ vehicle.deviceId }}
               </th>
-              <td
-                v-overflow-title
-                class="px-3 py-2 text-ink-muted"
-                :class="textClasses.cell"
-              >
+              <td v-overflow-title class="px-3 py-2 text-ink-muted" :class="textClasses.cell">
                 {{ vehicle.deviceName }}
               </td>
-              <td
-                v-overflow-title
-                class="px-3 py-2 text-ink-muted"
-                :class="textClasses.cell"
-              >
+              <td v-overflow-title class="px-3 py-2 text-ink-muted" :class="textClasses.cell">
                 {{ vehicle.defaultSceneId || "—" }}
               </td>
-              <td
-                v-overflow-title
-                class="px-3 py-2 text-ink-muted"
-                :class="textClasses.cell"
-              >
+              <td v-overflow-title class="px-3 py-2 text-ink-muted" :class="textClasses.cell">
                 {{ (vehicle.tags ?? []).join("、") || "—" }}
               </td>
               <td class="px-3 py-2 text-ink-muted">
@@ -346,9 +310,7 @@ const formDirty = formSnapshot.dirty;
               </td>
               <td class="px-3 py-2">
                 <div class="flex justify-end gap-1">
-                  <UiButton variant="ghost" size="sm" @click="openEdit(vehicle)"
-                    >编辑</UiButton
-                  >
+                  <UiButton variant="ghost" size="sm" @click="openEdit(vehicle)">编辑</UiButton>
                   <UiButton
                     variant="ghost"
                     size="sm"
@@ -384,11 +346,7 @@ const formDirty = formSnapshot.dirty;
       }
     "
   >
-    <form
-      class="flex flex-col gap-3"
-      :aria-busy="saving"
-      @submit.prevent="submit"
-    >
+    <form class="flex flex-col gap-3" :aria-busy="saving" @submit.prevent="submit">
       <label class="flex flex-col gap-1">
         <span class="flex items-center gap-1"
           ><span class="text-sm font-medium text-ink"
@@ -426,24 +384,14 @@ const formDirty = formSnapshot.dirty;
           ><span class="text-sm font-medium text-ink">默认场景</span
           ><UiHelpTip :text="FIELD_HELP.vehicle.defaultScene"
         /></span>
-        <UiSelect
-          v-model="fSceneId"
-          :options="sceneOptions"
-          aria-label="默认场景"
-        />
+        <UiSelect v-model="fSceneId" :options="sceneOptions" aria-label="默认场景" />
       </label>
       <label class="flex flex-col gap-1">
         <span class="flex items-center gap-1"
           ><span class="text-sm font-medium text-ink">标签</span
           ><UiHelpTip :text="FIELD_HELP.vehicle.tags"
         /></span>
-        <UiInput
-          v-model="fTags"
-          type="text"
-          placeholder="逗号分隔"
-          :disabled="saving"
-          size="sm"
-        />
+        <UiInput v-model="fTags" type="text" placeholder="逗号分隔" :disabled="saving" size="sm" />
       </label>
       <div class="grid grid-cols-2 gap-3">
         <label class="flex flex-col gap-1">
@@ -456,12 +404,7 @@ const formDirty = formSnapshot.dirty;
         </label>
         <label class="flex flex-col gap-1">
           <span class="text-sm font-medium text-ink">序列号</span>
-          <UiInput
-            v-model="fSerialNumber"
-            type="text"
-            :disabled="saving"
-            size="sm"
-          />
+          <UiInput v-model="fSerialNumber" type="text" :disabled="saving" size="sm" />
         </label>
         <label class="flex flex-col gap-1">
           <span class="text-sm font-medium text-ink">类型</span>
@@ -492,12 +435,7 @@ const formDirty = formSnapshot.dirty;
         </label>
         <label class="flex flex-col gap-1">
           <span class="text-sm font-medium text-ink">投产日期</span>
-          <UiInput
-            v-model="fCommissionedAt"
-            type="date"
-            :disabled="saving"
-            size="sm"
-          />
+          <UiInput v-model="fCommissionedAt" type="date" :disabled="saving" size="sm" />
         </label>
       </div>
       <label class="flex flex-col gap-1">
@@ -516,13 +454,7 @@ const formDirty = formSnapshot.dirty;
         {{ formError }}
       </p>
       <div class="mt-1 flex justify-end gap-2">
-        <UiButton
-          variant="secondary"
-          size="sm"
-          :disabled="saving"
-          @click="close"
-          >取消</UiButton
-        >
+        <UiButton variant="secondary" size="sm" :disabled="saving" @click="close">取消</UiButton>
         <UiButton type="submit" size="sm" :disabled="saving">
           {{ saving ? "提交中…" : "保存" }}
         </UiButton>

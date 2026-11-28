@@ -104,9 +104,7 @@ describe("FormationsView — create", () => {
     expect(put).toHaveBeenCalledTimes(1);
     const arg = put.mock.calls[0]![0];
     expect(arg.map((f) => f.formationId)).toContain("f-b");
-    expect(
-      arg.find((f) => f.formationId === "f-b")!.deviceIds.length,
-    ).toBeGreaterThan(0);
+    expect(arg.find((f) => f.formationId === "f-b")!.deviceIds.length).toBeGreaterThan(0);
   });
 
   it("未选车辆时被前端拦下", async () => {
@@ -114,8 +112,7 @@ describe("FormationsView — create", () => {
     const wrapper = await mountView();
 
     await wrapper.get("button").trigger("click");
-    const idInput =
-      document.body.querySelector<HTMLInputElement>("input[type='text']")!;
+    const idInput = document.body.querySelector<HTMLInputElement>("input[type='text']")!;
     idInput.value = "f-b";
     idInput.dispatchEvent(new Event("input"));
     await flushPromises();
@@ -152,9 +149,7 @@ describe("FormationsView — edit & delete", () => {
   });
 
   it("确认后写回过滤掉该编队的数组", async () => {
-    const put = vi
-      .spyOn(fleetApi, "putFormationConfig")
-      .mockResolvedValue({ formations: [] });
+    const put = vi.spyOn(fleetApi, "putFormationConfig").mockResolvedValue({ formations: [] });
     const wrapper = await mountView();
 
     await wrapper

@@ -39,10 +39,7 @@ import UiButton from "@/components/ui/UiButton.vue";
 import { useFleetStore } from "@/stores/fleet";
 import { useLatestRequest } from "@/composables/useLatestRequest";
 import { useChartTheme } from "@/composables/useChartTheme";
-import {
-  PLAYBACK_SPEEDS,
-  useHistoryPlayback,
-} from "@/composables/useHistoryPlayback";
+import { PLAYBACK_SPEEDS, useHistoryPlayback } from "@/composables/useHistoryPlayback";
 import type { TrailPoint } from "@/composables/useHistoryPlayback";
 import {
   fleetApi,
@@ -70,15 +67,11 @@ const { deviceId } = defineProps<{ deviceId: string }>();
 
 const fleet = useFleetStore();
 const { palette } = useChartTheme();
-const liveDevice = computed<DeviceSnapshot | null>(
-  () => fleet.state.devicesById[deviceId] ?? null,
-);
+const liveDevice = computed<DeviceSnapshot | null>(() => fleet.state.devicesById[deviceId] ?? null);
 
 const PRESET_HOURS = [1, 6, 24] as const;
 
-const measurementsOf = (
-  sample: Record<string, unknown> | null,
-): Record<string, unknown> =>
+const measurementsOf = (sample: Record<string, unknown> | null): Record<string, unknown> =>
   (sample?.measurements as Record<string, unknown> | undefined) ?? {};
 
 /**
@@ -120,9 +113,7 @@ const sampledFrom = ref<number | null>(null);
 
 /** `datetime-local` wants local wall-clock, and `toISOString` is UTC. */
 const toLocalInput = (at: Date): string =>
-  new Date(at.getTime() - at.getTimezoneOffset() * 60_000)
-    .toISOString()
-    .slice(0, 16);
+  new Date(at.getTime() - at.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 
 /**
  * A `datetime-local` value is a *minute*, not an instant, and the end of the window is
@@ -150,8 +141,7 @@ const load = async (): Promise<void> => {
   // A window needs both ends: a cleared 起始/结束 must not load (it would silently become
   // an open-ended, server-capped query that is not the window the operator sees). The
   // button is disabled in the same case; this guard is the belt to that braces.
-  if (!deviceId || !fromInput.value || !toInput.value || rangeError.value)
-    return;
+  if (!deviceId || !fromInput.value || !toInput.value || rangeError.value) return;
   const isCurrent = latestRequest.begin();
   status.value = "loading";
   errorMessage.value = "";
@@ -164,9 +154,7 @@ const load = async (): Promise<void> => {
     };
     if (fromInput.value) params.from = new Date(fromInput.value).toISOString();
     if (toInput.value) {
-      params.to = new Date(
-        new Date(toInput.value).getTime() + END_OF_MINUTE_MS,
-      ).toISOString();
+      params.to = new Date(new Date(toInput.value).getTime() + END_OF_MINUTE_MS).toISOString();
     }
 
     const payload = await fleetApi.getHistory(deviceId, params);
@@ -177,8 +165,7 @@ const load = async (): Promise<void> => {
     // the in-memory fallback is its own path, and playback needs oldest-first either
     // way. Sorting is the assertion; reversing is a bet on the backend.
     const ordered = [...(payload.items ?? [])].sort(
-      (left, right) =>
-        new Date(left.ts).getTime() - new Date(right.ts).getTime(),
+      (left, right) => new Date(left.ts).getTime() - new Date(right.ts).getTime(),
     );
     setSamples(ordered as Record<string, unknown>[]);
     sampledFrom.value = payload.sampled ? (payload.total ?? null) : null;
@@ -188,10 +175,7 @@ const load = async (): Promise<void> => {
     setSamples([]);
     sampledFrom.value = null;
     status.value = "error";
-    errorMessage.value = loadErrorMessage(
-      error,
-      "加载历史数据失败，请稍后重试",
-    );
+    errorMessage.value = loadErrorMessage(error, "加载历史数据失败，请稍后重试");
   }
 };
 
@@ -232,16 +216,11 @@ const coveredLabel = computed(() => {
 const activeSceneId = computed(() => {
   const measurements = measurementsOf(currentSample.value);
   return String(
-    measurements.sceneId ||
-      measurements.runtimeSceneId ||
-      liveDevice.value?.sceneId ||
-      "",
+    measurements.sceneId || measurements.runtimeSceneId || liveDevice.value?.sceneId || "",
   );
 });
 
-const sceneDefinition = computed(() =>
-  fleet.getSceneDefinition(activeSceneId.value),
-);
+const sceneDefinition = computed(() => fleet.getSceneDefinition(activeSceneId.value));
 
 /**
  * The sample, rendered as the device shape the map and the formatters expect.
@@ -271,8 +250,7 @@ const hasPlaybackPose = computed(() => {
   const device = playbackDevice.value;
   return !!(
     device &&
-    (Number.isFinite(device.fusionLoc?.x) ||
-      Number.isFinite(device.lidarLoc?.x))
+    (Number.isFinite(device.fusionLoc?.x) || Number.isFinite(device.lidarLoc?.x))
   );
 });
 
@@ -295,16 +273,12 @@ const cursorAt = computed(() => stampOf(currentSample.value));
 const metricPoints = (key: "speed" | "soc"): [number, number][] =>
   samples.value
     .map((sample) => {
-      const info = measurementsOf(sample).vehicleInfo as
-        Record<string, unknown> | undefined;
+      const info = measurementsOf(sample).vehicleInfo as Record<string, unknown> | undefined;
       // `toNumeric`, not `Number`: a frame with no reading is stored as null, which `Number`
       // turns into 0 (0 m/s, 0%) — a drawn-in value the vehicle never reported.
       return [stampOf(sample), toNumeric(info?.[key])] as const;
     })
-    .filter(
-      (point): point is readonly [number, number] =>
-        point[0] !== null && point[1] !== null,
-    )
+    .filter((point): point is readonly [number, number] => point[0] !== null && point[1] !== null)
     .map(([ts, value]): [number, number] => [ts, value]);
 
 const windowSeries = computed<TimeSeries[]>(() => [
@@ -315,9 +289,7 @@ const windowSeries = computed<TimeSeries[]>(() => [
 /** 速度蓝、电量绿 (palette slots 0 and 2), overriding the slot-order 蓝橙 the two lines would take. */
 const curveColors = computed(() => {
   const slots = palette.value.series;
-  return [slots[0], slots[2]].filter((color): color is string =>
-    Boolean(color),
-  );
+  return [slots[0], slots[2]].filter((color): color is string => Boolean(color));
 });
 
 interface Row {
@@ -353,10 +325,7 @@ const sampleRows = computed<Row[]>(() => {
     },
     {
       label: "当前场景",
-      value:
-        (sceneDefinition.value?.sceneName as string) ||
-        activeSceneId.value ||
-        "--",
+      value: (sceneDefinition.value?.sceneName as string) || activeSceneId.value || "--",
     },
   ];
 });
@@ -394,9 +363,7 @@ const onScrub = (event: Event): void => {
         <UiButton
           type="submit"
           size="sm"
-          :disabled="
-            status === 'loading' || !fromInput || !toInput || !!rangeError
-          "
+          :disabled="status === 'loading' || !fromInput || !toInput || !!rangeError"
         >
           {{ status === "loading" ? "加载中…" : "加载轨迹" }}
         </UiButton>
@@ -421,18 +388,12 @@ const onScrub = (event: Event): void => {
       <!-- The covered span beside the requested one, because they differ whenever the
            server's cap cut the window — and the frontend cannot tell that apart from a
            vehicle that simply was not reporting. -->
-      <p
-        v-else-if="status === 'ready' && samples.length"
-        class="m-0 text-xs text-ink-muted"
-      >
+      <p v-else-if="status === 'ready' && samples.length" class="m-0 text-xs text-ink-muted">
         <template v-if="sampledFrom !== null">
-          窗口内共 {{ sampledFrom }} 条采样，按时间均匀抽取
-          {{ samples.length }} 条，覆盖
+          窗口内共 {{ sampledFrom }} 条采样，按时间均匀抽取 {{ samples.length }} 条，覆盖
           {{ coveredLabel }}
         </template>
-        <template v-else>
-          已载入 {{ samples.length }} 条采样，覆盖 {{ coveredLabel }}
-        </template>
+        <template v-else> 已载入 {{ samples.length }} 条采样，覆盖 {{ coveredLabel }} </template>
       </p>
     </form>
 
@@ -468,12 +429,7 @@ const onScrub = (event: Event): void => {
         class="map-surface relative flex h-[34rem] flex-col overflow-hidden rounded-sm border border-border bg-surface"
       >
         <SceneMap
-          v-if="
-            status === 'ready' &&
-            playbackDevice &&
-            sceneDefinition &&
-            hasPlaybackPose
-          "
+          v-if="status === 'ready' && playbackDevice && sceneDefinition && hasPlaybackPose"
           :selected-device="playbackDevice"
           :scene-definition="sceneDefinition"
           :scene-devices="[]"
@@ -518,10 +474,7 @@ const onScrub = (event: Event): void => {
           </span>
         </div>
 
-        <div
-          v-else
-          class="grid flex-1 place-content-center gap-1 px-6 text-center"
-        >
+        <div v-else class="grid flex-1 place-content-center gap-1 px-6 text-center">
           <strong class="text-md text-ink">缺少场景地图定义</strong>
           <span class="max-w-prose text-sm text-ink-muted">
             这段历史属于场景
@@ -545,12 +498,7 @@ const onScrub = (event: Event): void => {
         <UiButton size="sm" :disabled="!samples.length" @click="togglePlay">
           {{ playing ? "暂停" : "播放" }}
         </UiButton>
-        <UiButton
-          variant="secondary"
-          size="sm"
-          :disabled="!samples.length"
-          @click="restart"
-        >
+        <UiButton variant="secondary" size="sm" :disabled="!samples.length" @click="restart">
           重播
         </UiButton>
 
@@ -595,17 +543,9 @@ const onScrub = (event: Event): void => {
       <dl
         class="m-0 grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-flow-col sm:grid-cols-3 sm:grid-rows-3"
       >
-        <div
-          v-for="row in sampleRows"
-          :key="row.label"
-          class="flex flex-col gap-0.5"
-        >
+        <div v-for="row in sampleRows" :key="row.label" class="flex flex-col gap-0.5">
           <dt class="text-xs text-ink-muted">{{ row.label }}</dt>
-          <dd
-            v-overflow-title
-            class="m-0 font-mono text-sm text-ink"
-            :class="textClasses.field"
-          >
+          <dd v-overflow-title class="m-0 font-mono text-sm text-ink" :class="textClasses.field">
             {{ row.value }}
           </dd>
         </div>

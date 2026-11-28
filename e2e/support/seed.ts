@@ -59,11 +59,7 @@ export const SAMPLES_PER_DEVICE = 6;
  * **Adding a fourth vehicle therefore fails to compile at this literal.** That is the point:
  * whoever adds one has to look at who reads position 2 before widening the tuple.
  */
-export const SEEDED_DEVICES: readonly [
-  SeededDevice,
-  SeededDevice,
-  SeededDevice,
-] = [
+export const SEEDED_DEVICES: readonly [SeededDevice, SeededDevice, SeededDevice] = [
   {
     deviceId: "agv-a01",
     deviceName: "A01 巡检车",
@@ -114,9 +110,7 @@ const findFaulted = (): SeededDevice => {
 };
 
 const findAlerting = (): SeededDevice => {
-  const alerting = SEEDED_DEVICES.find(
-    (device) => device.statusLabel !== "正常",
-  );
+  const alerting = SEEDED_DEVICES.find((device) => device.statusLabel !== "正常");
   if (!alerting) {
     throw new Error(
       "SEEDED_DEVICES must contain a device whose statusLabel is not 正常: the alert-centre specs assert against it",
@@ -160,16 +154,12 @@ export const CONFIGURED_FORMATION_COUNT: number = (
 
 const GPS_ORIGIN = { lat: 31.2304, lng: 121.4737 };
 
-const round = (value: number, digits = 3): number =>
-  Number(value.toFixed(digits));
+const round = (value: number, digits = 3): number => Number(value.toFixed(digits));
 
 /** Scene metres → WGS84, mirroring the demo publisher's flat projection. */
 const sceneToGps = (x: number, y: number, yaw: number) => ({
   lat: round(GPS_ORIGIN.lat + y / 111320, 6),
-  lng: round(
-    GPS_ORIGIN.lng + x / (111320 * Math.cos((GPS_ORIGIN.lat * Math.PI) / 180)),
-    6,
-  ),
+  lng: round(GPS_ORIGIN.lng + x / (111320 * Math.cos((GPS_ORIGIN.lat * Math.PI) / 180)), 6),
   heading: round(((((yaw * 180) / Math.PI) % 360) + 360) % 360, 1),
 });
 
@@ -180,11 +170,7 @@ const emptyCode = { code: 0, info: "" } as const;
  * device's current alerts do not depend on which frame landed last, while pose
  * and timestamp advance to give history playback a real track.
  */
-const buildFrame = (
-  device: SeededDevice,
-  index: number,
-  endStampMs: number,
-) => {
+const buildFrame = (device: SeededDevice, index: number, endStampMs: number) => {
   const stamp = endStampMs - (SAMPLES_PER_DEVICE - 1 - index) * 2000;
   const x = round(device.start.x + index * 1.5);
   const y = round(device.start.y + index * 0.75);
@@ -219,9 +205,7 @@ const buildFrame = (
 };
 
 /** Every frame to ingest, oldest first, ending "now". */
-export const buildSeedFrames = (
-  endStampMs = Date.now(),
-): ReturnType<typeof buildFrame>[] =>
+export const buildSeedFrames = (endStampMs = Date.now()): ReturnType<typeof buildFrame>[] =>
   SEEDED_DEVICES.flatMap((device) =>
     Array.from({ length: SAMPLES_PER_DEVICE }, (_unused, index) =>
       buildFrame(device, index, endStampMs),

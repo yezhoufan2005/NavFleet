@@ -1,0 +1,8 @@
+# Normalise line endings and keep every source file diffable as text.
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.pcd binary
+*.gz binary

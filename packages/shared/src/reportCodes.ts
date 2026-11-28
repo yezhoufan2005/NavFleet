@@ -46,8 +46,7 @@ export type CodeChannel = "info" | "warning" | "error";
  * purely informational. A separate axis from `channel`: the channel is what the firmware
  * chose, the impact is what it means for the shift.
  */
-export type CodeImpact =
-  "none" | "watch" | "urgent" | "blocked" | "intervention";
+export type CodeImpact = "none" | "watch" | "urgent" | "blocked" | "intervention";
 
 export interface CodeImpactMeta {
   label: string;
@@ -76,14 +75,7 @@ export const CODE_IMPACTS: Record<CodeImpact, CodeImpactMeta> = {
 };
 
 export type CodeSubsystem =
-  | "navigation"
-  | "motion"
-  | "power"
-  | "perception"
-  | "task"
-  | "network"
-  | "safety"
-  | "payload";
+  "navigation" | "motion" | "power" | "perception" | "task" | "network" | "safety" | "payload";
 
 export const CODE_SUBSYSTEMS: Record<CodeSubsystem, string> = {
   navigation: "导航与定位",
@@ -131,8 +123,7 @@ export const DEFAULT_REPORT_CODES: readonly ReportCodeEntry[] = Object.freeze([
     channel: "info",
     subsystem: "navigation",
     label: "已完成重定位",
-    description:
-      "车辆在当前场景内重新建立了位姿，通常发生在开机或短暂丢失定位之后",
+    description: "车辆在当前场景内重新建立了位姿，通常发生在开机或短暂丢失定位之后",
     hint: "无需处理；若频繁出现，检查场景反光板或点云地图是否与现场一致",
     impact: "none",
   },
@@ -206,8 +197,7 @@ export const DEFAULT_REPORT_CODES: readonly ReportCodeEntry[] = Object.freeze([
     channel: "warning",
     subsystem: "motion",
     label: "轨迹跟踪偏差偏大",
-    description:
-      "实际轨迹与规划路径的横向偏差超过告警阈值，常见于地面湿滑、载荷偏心或轮径标定漂移",
+    description: "实际轨迹与规划路径的横向偏差超过告警阈值，常见于地面湿滑、载荷偏心或轮径标定漂移",
     hint: "尽快安排检查：轮径标定、载荷摆放、路面状况；偏差继续增大会升级为任务受阻",
     impact: "urgent",
   },
@@ -314,8 +304,7 @@ export const DEFAULT_REPORT_CODES: readonly ReportCodeEntry[] = Object.freeze([
     channel: "error",
     subsystem: "task",
     label: "任务执行失败",
-    description:
-      "动作未能完成（例如取货位没有货物、放货位已被占用），任务无法继续",
+    description: "动作未能完成（例如取货位没有货物、放货位已被占用），任务无法继续",
     hint: "确认现场后重新派发任务；车辆本身可用，仍可接受新任务",
     impact: "blocked",
   },
@@ -324,8 +313,7 @@ export const DEFAULT_REPORT_CODES: readonly ReportCodeEntry[] = Object.freeze([
     channel: "error",
     subsystem: "safety",
     label: "急停触发",
-    description:
-      "安全回路被触发：可能是急停按钮被按下、安全触边受压，或安全雷达检测到近距离障碍",
+    description: "安全回路被触发：可能是急停按钮被按下、安全触边受压，或安全雷达检测到近距离障碍",
     hint: "必须人工介入：排除触发原因后在车上手动复位安全回路",
     impact: "intervention",
   },
@@ -367,8 +355,7 @@ export interface DescribedCode {
 /** Build a `code → entry` lookup once, so `describeCodeWith` is O(1) per call. */
 export const buildCodebookIndex = (
   entries: readonly ReportCodeEntry[],
-): Map<number, ReportCodeEntry> =>
-  new Map(entries.map((entry) => [entry.code, entry]));
+): Map<number, ReportCodeEntry> => new Map(entries.map((entry) => [entry.code, entry]));
 
 /**
  * The built-in table as a lookup, for resolving with no deployment codebook in play. No app code
@@ -453,10 +440,7 @@ export const describeDeviceCodesWith = (
       const described = describeCodeWith(index, state);
       return described ? { channel, described } : null;
     })
-    .filter(
-      (row): row is { channel: CodeChannel; described: DescribedCode } =>
-        row !== null,
-    );
+    .filter((row): row is { channel: CodeChannel; described: DescribedCode } => row !== null);
 
 /**
  * Validate a deployment's (untrusted) `codebook.json` into well-formed entries. A JSON array
@@ -483,41 +467,19 @@ export const parseCodebook = (raw: unknown): ReportCodeEntry[] => {
       throw new Error(`codebook has a duplicate code: ${code}`);
     }
     seen.add(code);
-    if (
-      entry.channel !== "info" &&
-      entry.channel !== "warning" &&
-      entry.channel !== "error"
-    ) {
-      throw new Error(
-        `codebook[${index}].channel must be info/warning/error (code ${code})`,
-      );
+    if (entry.channel !== "info" && entry.channel !== "warning" && entry.channel !== "error") {
+      throw new Error(`codebook[${index}].channel must be info/warning/error (code ${code})`);
     }
-    if (
-      !Object.prototype.hasOwnProperty.call(
-        CODE_SUBSYSTEMS,
-        entry.subsystem as string,
-      )
-    ) {
-      throw new Error(
-        `codebook[${index}].subsystem is not a known subsystem (code ${code})`,
-      );
+    if (!Object.prototype.hasOwnProperty.call(CODE_SUBSYSTEMS, entry.subsystem as string)) {
+      throw new Error(`codebook[${index}].subsystem is not a known subsystem (code ${code})`);
     }
-    if (
-      !Object.prototype.hasOwnProperty.call(
-        CODE_IMPACTS,
-        entry.impact as string,
-      )
-    ) {
-      throw new Error(
-        `codebook[${index}].impact is not a known impact (code ${code})`,
-      );
+    if (!Object.prototype.hasOwnProperty.call(CODE_IMPACTS, entry.impact as string)) {
+      throw new Error(`codebook[${index}].impact is not a known impact (code ${code})`);
     }
     const text = (field: string): string => {
       const found = entry[field];
       if (typeof found !== "string" || found.trim() === "") {
-        throw new Error(
-          `codebook[${index}].${field} must be a non-empty string (code ${code})`,
-        );
+        throw new Error(`codebook[${index}].${field} must be a non-empty string (code ${code})`);
       }
       return found;
     };
@@ -542,9 +504,7 @@ export const mergeCodebook = (
   base: readonly ReportCodeEntry[],
   overrides: readonly ReportCodeEntry[],
 ): ReportCodeEntry[] => {
-  const byCode = new Map<number, ReportCodeEntry>(
-    base.map((entry) => [entry.code, entry]),
-  );
+  const byCode = new Map<number, ReportCodeEntry>(base.map((entry) => [entry.code, entry]));
   for (const entry of overrides) {
     byCode.set(entry.code, entry);
   }
@@ -570,9 +530,7 @@ export const codebookOverrides = (
   base: readonly ReportCodeEntry[],
   entries: readonly ReportCodeEntry[],
 ): ReportCodeEntry[] => {
-  const builtIn = new Map<number, ReportCodeEntry>(
-    base.map((entry) => [entry.code, entry]),
-  );
+  const builtIn = new Map<number, ReportCodeEntry>(base.map((entry) => [entry.code, entry]));
   return entries.filter((entry) => {
     const shipped = builtIn.get(entry.code);
     return !shipped || !sameEntry(shipped, entry);

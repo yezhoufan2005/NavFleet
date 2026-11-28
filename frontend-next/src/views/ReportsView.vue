@@ -99,9 +99,7 @@ const readParam = (key: string): string => {
 };
 const range = computed<RangePreset>(() => {
   const value = readParam("range");
-  return RANGE_VALUES.includes(value as RangePreset)
-    ? (value as RangePreset)
-    : "12h";
+  return RANGE_VALUES.includes(value as RangePreset) ? (value as RangePreset) : "12h";
 });
 /**
  * 粒度 (bucket) is **not a user control** — it is derived from the selected window. A separate
@@ -113,9 +111,7 @@ const bucket = computed<ReportBucketUnit>(() => {
     const span =
       new Date(`${customTo.value}T23:59:59.999`).getTime() -
       new Date(`${customFrom.value}T00:00:00`).getTime();
-    return defaultBucketForSpanMs(
-      Number.isFinite(span) && span > 0 ? span : 86_400_000,
-    );
+    return defaultBucketForSpanMs(Number.isFinite(span) && span > 0 ? span : 86_400_000);
   }
   return defaultBucketForPreset(range.value);
 });
@@ -138,10 +134,7 @@ const deviceFilter = computed(() => {
 const customFrom = computed(() => readParam("from"));
 const customTo = computed(() => readParam("to"));
 const isCustom = computed(
-  () =>
-    Boolean(customFrom.value) &&
-    Boolean(customTo.value) &&
-    customFrom.value <= customTo.value,
+  () => Boolean(customFrom.value) && Boolean(customTo.value) && customFrom.value <= customTo.value,
 );
 
 /** A window end/start as the `YYYY-MM-DD` a `type="date"` input shows, in local time. */
@@ -183,8 +176,7 @@ const setFilter = (patch: Record<string, string | null>): void => {
 
 /** deviceId → 名称，取自实时车队；没有则回退到 id。 */
 const nameOf = (deviceId: string): string =>
-  fleet.devices.find((device) => device.deviceId === deviceId)?.deviceName ||
-  deviceId;
+  fleet.devices.find((device) => device.deviceId === deviceId)?.deviceName || deviceId;
 
 const load = (): void => {
   const isCurrent = latestRequest.begin();
@@ -216,9 +208,7 @@ const load = (): void => {
       from: window.from,
       to: window.to,
       bucket: bucket.value,
-      deviceId: deviceFilter.value.length
-        ? deviceFilter.value.join(",")
-        : undefined,
+      deviceId: deviceFilter.value.length ? deviceFilter.value.join(",") : undefined,
     })
     .then((report) => {
       if (!isCurrent()) return;
@@ -239,10 +229,7 @@ const load = (): void => {
       onlineSeries.value = [];
       batterySeries.value = [];
       availStatus.value = "error";
-      availError.value = loadErrorMessage(
-        error,
-        "在线率报表加载失败，请稍后重试",
-      );
+      availError.value = loadErrorMessage(error, "在线率报表加载失败，请稍后重试");
     });
 
   alertStatus.value = "loading";
@@ -253,9 +240,7 @@ const load = (): void => {
       to: window.to,
       // Same device filter as the availability report, so a selected vehicle narrows the message
       // stats (总数 / 严重度分布) too — not just the online-rate charts.
-      deviceId: deviceFilter.value.length
-        ? deviceFilter.value.join(",")
-        : undefined,
+      deviceId: deviceFilter.value.length ? deviceFilter.value.join(",") : undefined,
     })
     .then((report) => {
       if (!isCurrent()) return;
@@ -266,10 +251,7 @@ const load = (): void => {
       if (!isCurrent()) return;
       alertStats.value = null;
       alertStatus.value = "error";
-      alertError.value = loadErrorMessage(
-        error,
-        "消息报表加载失败，请稍后重试",
-      );
+      alertError.value = loadErrorMessage(error, "消息报表加载失败，请稍后重试");
     });
 };
 
@@ -291,9 +273,7 @@ const scheduleLoad = (): void => {
 };
 
 onMounted(() => scheduleLoad());
-watch([range, bucket, deviceFilter, customFrom, customTo], () =>
-  scheduleLoad(),
-);
+watch([range, bucket, deviceFilter, customFrom, customTo], () => scheduleLoad());
 
 // ── Derived: page-level states ───────────────────────────────────────────────────────────
 /** First paint, before either report has returned anything — show the full skeleton once. */
@@ -307,14 +287,11 @@ const initialLoading = computed(
 /** A filter change re-querying a page that already shows a report (see `UiBusyRegion`). */
 const refreshing = computed(
   () =>
-    !initialLoading.value &&
-    (availStatus.value === "loading" || alertStatus.value === "loading"),
+    !initialLoading.value && (availStatus.value === "loading" || alertStatus.value === "loading"),
 );
 /** Both backends answered "no history" (no Mongo) ⇒ the honest-empty page. */
 const noHistory = computed(
-  () =>
-    availability.value?.available === false &&
-    alertStats.value?.available === false,
+  () => availability.value?.available === false && alertStats.value?.available === false,
 );
 
 // ── Derived: availability / KPI band ────────────────────────────────────────────────────
@@ -340,14 +317,10 @@ const hasAvailabilityData = computed(() =>
 );
 
 const onlineRatioLabel = computed(() =>
-  summary.value?.onlineRatio == null
-    ? "--"
-    : `${(summary.value.onlineRatio * 100).toFixed(1)}%`,
+  summary.value?.onlineRatio == null ? "--" : `${(summary.value.onlineRatio * 100).toFixed(1)}%`,
 );
 const socLabel = computed(() =>
-  summary.value?.socMean == null
-    ? "--"
-    : `${summary.value.socMean.toFixed(1)}%`,
+  summary.value?.socMean == null ? "--" : `${summary.value.socMean.toFixed(1)}%`,
 );
 const alertTotal = computed(() => alertStats.value?.total ?? 0);
 /** Percent label for a disposition rate, at most 3 decimals (trailing zeros trimmed), or `--`
@@ -356,9 +329,7 @@ const rateLabel = (value: number | null | undefined): string =>
   value == null ? "--" : `${Number((value * 100).toFixed(3))}%`;
 const claimRateLabel = computed(() => rateLabel(alertStats.value?.claimRate));
 const ignoreRateLabel = computed(() => rateLabel(alertStats.value?.ignoreRate));
-const autoRecoverRateLabel = computed(() =>
-  rateLabel(alertStats.value?.autoRecoverRate),
-);
+const autoRecoverRateLabel = computed(() => rateLabel(alertStats.value?.autoRecoverRate));
 
 // ── Derived: KPI sparklines + per-device detail ───────────────────
 /** Mini trend under 平均在线率/平均电量 — always the fleet-average line (perDevice off) so the
@@ -368,11 +339,7 @@ const SPARK_W = 72;
 const SPARK_H = 22;
 const onlineSpark = computed(() =>
   availability.value
-    ? sparklinePoints(
-        onlineRatioSeries(availability.value, nameOf),
-        SPARK_W,
-        SPARK_H,
-      )
+    ? sparklinePoints(onlineRatioSeries(availability.value, nameOf), SPARK_W, SPARK_H)
     : "",
 );
 const batterySpark = computed(() =>
@@ -386,9 +353,7 @@ const rateCount = (value: number | null | undefined): number | null =>
   value == null ? null : Math.round(value * alertTotal.value);
 const claimedCount = computed(() => rateCount(alertStats.value?.claimRate));
 const ignoredCount = computed(() => rateCount(alertStats.value?.ignoreRate));
-const autoRecoveredCount = computed(() =>
-  rateCount(alertStats.value?.autoRecoverRate),
-);
+const autoRecoveredCount = computed(() => rateCount(alertStats.value?.autoRecoverRate));
 
 /** 严重度占比条（顶部「消息总数」卡）：已取到的分布，按 critical→warning→notice 堆叠。 */
 const severityBar = computed(() => {
@@ -415,49 +380,38 @@ const availabilityRows = computed(() =>
 );
 const fmtPct = (value: number | null, digits = 1): string =>
   value == null ? "--" : `${(value * 100).toFixed(digits)}%`;
-const fmtSoc = (value: number | null): string =>
-  value == null ? "--" : `${value.toFixed(1)}%`;
+const fmtSoc = (value: number | null): string => (value == null ? "--" : `${value.toFixed(1)}%`);
 
 // ── Derived: alert charts ───────────────────────────────────────────────────────────────
 // The 报表 answers how messages were *handled* over the period; the per-severity / per-device /
 // date×hour cuts belong to 消息史, which is where an operator digs into individual records.
 const EMPTY_STACK = { categories: [], series: [] };
 const dispositionData = computed(() =>
-  alertStats.value
-    ? dispositionTrend(alertStats.value, palette.value)
-    : EMPTY_STACK,
+  alertStats.value ? dispositionTrend(alertStats.value, palette.value) : EMPTY_STACK,
 );
 const typeTopN = ref(10);
 const typeData = computed(() =>
-  alertStats.value
-    ? topMessageTypes(alertStats.value, typeTopN.value, palette.value)
-    : [],
+  alertStats.value ? topMessageTypes(alertStats.value, typeTopN.value, palette.value) : [],
 );
 const durationData = computed(() =>
-  alertStats.value
-    ? durationHistogram(alertStats.value, palette.value)
-    : EMPTY_STACK,
+  alertStats.value ? durationHistogram(alertStats.value, palette.value) : EMPTY_STACK,
 );
 const durationPie = computed(() =>
   alertStats.value ? durationSlices(alertStats.value, palette.value) : [],
 );
 /** 处置时长分布 opens on the rose pie (占比 at a glance); the bar is a toggle away (by severity). */
 const durationView = ref<"pie" | "bar">("pie");
-const hasDurationData = computed(
-  () => (alertStats.value?.duration.count ?? 0) > 0,
-);
+const hasDurationData = computed(() => (alertStats.value?.duration.count ?? 0) > 0);
 const hasAlertData = computed(() => alertTotal.value > 0);
 
 // ── Device filter options (union of live fleet + whatever the report carries) ────────────
 const deviceOptions = computed(() => {
   const seen = new Map<string, string>();
   for (const device of fleet.devices) {
-    if (device.deviceId)
-      seen.set(device.deviceId, device.deviceName || device.deviceId);
+    if (device.deviceId) seen.set(device.deviceId, device.deviceName || device.deviceId);
   }
   for (const device of availability.value?.devices ?? []) {
-    if (!seen.has(device.deviceId))
-      seen.set(device.deviceId, nameOf(device.deviceId));
+    if (!seen.has(device.deviceId)) seen.set(device.deviceId, nameOf(device.deviceId));
   }
   return [...seen]
     .map(([value, label]) => ({ value, label }))
@@ -569,9 +523,7 @@ const exportAlertsCsv = (): void => {
           :model-value="customFrom || customTo ? '' : range"
           :options="RANGES"
           aria-label="时间范围"
-          @update:model-value="
-            (value) => setFilter({ range: value, from: null, to: null })
-          "
+          @update:model-value="(value) => setFilter({ range: value, from: null, to: null })"
         />
       </UiFilterField>
 
@@ -604,8 +556,7 @@ const exportAlertsCsv = (): void => {
           placeholder="全部设备"
           aria-label="设备筛选"
           @update:model-value="
-            (value) =>
-              setFilter({ device: value.length ? value.join(',') : null })
+            (value) => setFilter({ device: value.length ? value.join(',') : null })
           "
         />
       </UiFilterField>
@@ -629,9 +580,7 @@ const exportAlertsCsv = (): void => {
       role="status"
     >
       暂无历史可聚合：报表依赖后端连接MongoDB——
-      <RouterLink
-        to="/system"
-        class="text-brand-ink underline underline-offset-2"
+      <RouterLink to="/system" class="text-brand-ink underline underline-offset-2"
         >系统 / 状态</RouterLink
       >
       说明连接情况
@@ -642,9 +591,7 @@ const exportAlertsCsv = (): void => {
            (a sparkline / a distribution bar / a count) so the strip reads as analysis, not four
            lone digits. All from the data already fetched — no extra request. -->
       <dl class="m-0 grid grid-cols-2 gap-4 sm:grid-cols-3">
-        <div
-          class="flex flex-col gap-2 rounded-md border border-border bg-surface-raised p-3"
-        >
+        <div class="flex flex-col gap-2 rounded-md border border-border bg-surface-raised p-3">
           <dt class="flex items-center gap-1 text-2xs text-ink-subtle">
             平均在线率<UiHelpTip :text="FIELD_HELP.report.onlineRatio" />
           </dt>
@@ -669,9 +616,7 @@ const exportAlertsCsv = (): void => {
             />
           </svg>
         </div>
-        <div
-          class="flex flex-col gap-2 rounded-md border border-border bg-surface-raised p-3"
-        >
+        <div class="flex flex-col gap-2 rounded-md border border-border bg-surface-raised p-3">
           <dt class="flex items-center gap-1 text-2xs text-ink-subtle">
             平均电量<UiHelpTip :text="FIELD_HELP.report.socMean" />
           </dt>
@@ -696,9 +641,7 @@ const exportAlertsCsv = (): void => {
             />
           </svg>
         </div>
-        <div
-          class="flex flex-col gap-2 rounded-md border border-border bg-surface-raised p-3"
-        >
+        <div class="flex flex-col gap-2 rounded-md border border-border bg-surface-raised p-3">
           <dt class="flex items-center gap-1 text-2xs text-ink-subtle">
             消息总数<UiHelpTip :text="FIELD_HELP.report.alertTotal" />
           </dt>
@@ -720,9 +663,7 @@ const exportAlertsCsv = (): void => {
             />
           </div>
         </div>
-        <div
-          class="flex flex-col gap-2 rounded-md border border-border bg-surface-raised p-3"
-        >
+        <div class="flex flex-col gap-2 rounded-md border border-border bg-surface-raised p-3">
           <dt class="flex items-center gap-1 text-2xs text-ink-subtle">
             认领率<UiHelpTip :text="FIELD_HELP.report.claimRate" />
           </dt>
@@ -730,17 +671,12 @@ const exportAlertsCsv = (): void => {
             <dd class="m-0 font-mono text-lg tabular-nums text-ink">
               {{ claimRateLabel }}
             </dd>
-            <span
-              v-if="claimedCount !== null"
-              class="font-mono text-lg tabular-nums text-ink"
-            >
+            <span v-if="claimedCount !== null" class="font-mono text-lg tabular-nums text-ink">
               {{ claimedCount }} / {{ alertTotal }}
             </span>
           </div>
         </div>
-        <div
-          class="flex flex-col gap-2 rounded-md border border-border bg-surface-raised p-3"
-        >
+        <div class="flex flex-col gap-2 rounded-md border border-border bg-surface-raised p-3">
           <dt class="flex items-center gap-1 text-2xs text-ink-subtle">
             忽略率<UiHelpTip :text="FIELD_HELP.report.ignoreRate" />
           </dt>
@@ -748,17 +684,12 @@ const exportAlertsCsv = (): void => {
             <dd class="m-0 font-mono text-lg tabular-nums text-ink">
               {{ ignoreRateLabel }}
             </dd>
-            <span
-              v-if="ignoredCount !== null"
-              class="font-mono text-lg tabular-nums text-ink"
-            >
+            <span v-if="ignoredCount !== null" class="font-mono text-lg tabular-nums text-ink">
               {{ ignoredCount }} / {{ alertTotal }}
             </span>
           </div>
         </div>
-        <div
-          class="flex flex-col gap-2 rounded-md border border-border bg-surface-raised p-3"
-        >
+        <div class="flex flex-col gap-2 rounded-md border border-border bg-surface-raised p-3">
           <dt class="flex items-center gap-1 text-2xs text-ink-subtle">
             自动恢复率<UiHelpTip :text="FIELD_HELP.report.autoRecoverRate" />
           </dt>
@@ -780,12 +711,8 @@ const exportAlertsCsv = (): void => {
            on demand — the comparison surface that turns the page into an analysis workstation
            without crowding the charts with N lines. -->
       <section class="flex flex-col gap-3" aria-labelledby="avail-heading">
-        <div
-          class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1"
-        >
-          <h2 id="avail-heading" class="m-0 text-sm font-semibold text-ink">
-            在线率与电量
-          </h2>
+        <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+          <h2 id="avail-heading" class="m-0 text-sm font-semibold text-ink">在线率与电量</h2>
           <span class="text-2xs text-ink-subtle">
             {{
               comparingDevices
@@ -824,9 +751,7 @@ const exportAlertsCsv = (): void => {
               :x-min="chartWindow?.from"
               :x-max="chartWindow?.to"
             />
-            <p v-else class="m-0 py-8 text-center text-sm text-ink-muted">
-              该时间段没有遥测样本
-            </p>
+            <p v-else class="m-0 py-8 text-center text-sm text-ink-muted">该时间段没有遥测样本</p>
           </div>
           <div class="rounded-md border border-border bg-surface-raised p-4">
             <TimeSeriesChart
@@ -841,9 +766,7 @@ const exportAlertsCsv = (): void => {
               :x-min="chartWindow?.from"
               :x-max="chartWindow?.to"
             />
-            <p v-else class="m-0 py-8 text-center text-sm text-ink-muted">
-              该时间段没有电量样本
-            </p>
+            <p v-else class="m-0 py-8 text-center text-sm text-ink-muted">该时间段没有电量样本</p>
           </div>
         </div>
 
@@ -856,20 +779,13 @@ const exportAlertsCsv = (): void => {
           <summary
             class="cursor-pointer select-none list-none px-4 py-2 text-xs text-ink-muted marker:content-none hover:text-ink"
           >
-            <span class="inline-block transition-transform group-open:rotate-90"
-              >▸</span
-            >
+            <span class="inline-block transition-transform group-open:rotate-90">▸</span>
             按设备明细（{{ availabilityRows.length }} 行）
           </summary>
           <!-- Shared scroll-table shell: gray header covers the scrollbar, columns aligned. Columns
                follow the shared width standard (`tableClasses`): 设备 has the largest base, each
                metric (header + help icon) its own, slack spread proportionally. -->
-          <UiScrollTable
-            label="按设备明细"
-            max-height="20rem"
-            min-width="38rem"
-            flush
-          >
+          <UiScrollTable label="按设备明细" max-height="20rem" min-width="38rem" flush>
             <template #colgroup>
               <col class="w-32" />
               <col class="w-24" />
@@ -940,9 +856,7 @@ const exportAlertsCsv = (): void => {
            kinds of message recur, and how long they took to clear. Severity / device / date×hour
            cuts live on 消息史, so this section does not repeat them. -->
       <section class="flex flex-col gap-3" aria-labelledby="alerts-heading">
-        <h2 id="alerts-heading" class="m-0 text-sm font-semibold text-ink">
-          消息分析
-        </h2>
+        <h2 id="alerts-heading" class="m-0 text-sm font-semibold text-ink">消息分析</h2>
         <p
           v-if="alertStatus === 'error'"
           class="m-0 rounded-md border border-border bg-surface-raised p-4 text-sm text-critical-ink"
@@ -963,9 +877,7 @@ const exportAlertsCsv = (): void => {
               orientation="vertical"
               :height="240"
             />
-            <p v-else class="m-0 py-8 text-center text-sm text-ink-muted">
-              该时间段没有消息
-            </p>
+            <p v-else class="m-0 py-8 text-center text-sm text-ink-muted">该时间段没有消息</p>
           </div>
           <div class="rounded-md border border-border bg-surface-raised p-4">
             <CategoryBarChart
@@ -978,15 +890,10 @@ const exportAlertsCsv = (): void => {
               scroll
             >
               <template #actions>
-                <TopNSelect
-                  v-model="typeTopN"
-                  aria-label="显示的消息类型数量"
-                />
+                <TopNSelect v-model="typeTopN" aria-label="显示的消息类型数量" />
               </template>
             </CategoryBarChart>
-            <p v-else class="m-0 py-8 text-center text-sm text-ink-muted">
-              该时间段没有消息
-            </p>
+            <p v-else class="m-0 py-8 text-center text-sm text-ink-muted">该时间段没有消息</p>
           </div>
           <div class="rounded-md border border-border bg-surface-raised p-4">
             <!-- The card owns the 饼图/柱状图 toggle (as 消息史's 按严重度分布 does), so both charts
@@ -1028,9 +935,7 @@ const exportAlertsCsv = (): void => {
               />
             </template>
             <p v-else class="m-0 py-8 text-center text-sm text-ink-muted">
-              {{
-                hasAlertData ? "该时间段还没有已清除的消息" : "该时间段没有消息"
-              }}
+              {{ hasAlertData ? "该时间段还没有已清除的消息" : "该时间段没有消息" }}
             </p>
           </div>
         </div>

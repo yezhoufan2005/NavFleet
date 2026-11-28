@@ -53,8 +53,7 @@ const { can } = useAuth();
 const visibleSections = computed(() =>
   NAV_SECTIONS.filter(
     (section) =>
-      !section.capabilities ||
-      section.capabilities.some((capability) => can(capability)),
+      !section.capabilities || section.capabilities.some((capability) => can(capability)),
   ),
 );
 
@@ -80,11 +79,7 @@ const alertBadge = computed(() => {
   const { critical, warning, notice } = fleet.groupedAlerts;
   const total = critical.length + warning.length + notice.length;
   if (!total) return null;
-  const tone = critical.length
-    ? "critical"
-    : warning.length
-      ? "warning"
-      : "notice";
+  const tone = critical.length ? "critical" : warning.length ? "warning" : "notice";
   const worst = critical.length ? "告警" : warning.length ? "预警" : "提示";
   return {
     total,
@@ -119,8 +114,7 @@ const alertBadge = computed(() => {
  * two modes agree by construction instead of by a compensating offset that a later change
  * to the icon size would silently undo. `console-shell.spec.ts` measures both.
  */
-const BASE_CLASS =
-  "group flex min-h-10 items-center rounded-sm py-2 font-medium";
+const BASE_CLASS = "group flex min-h-10 items-center rounded-sm py-2 font-medium";
 /**
  * Collapsed, the rail is 44px wide and the nav's own padding takes 12 of them, so a
  * labelled item's `px-2` plus a 20px icon does not fit and the pill clips at the edge.
@@ -168,9 +162,7 @@ const BADGE_TONE_CLASS: Record<string, string> = {
           BASE_CLASS,
           labelled ? SPACING_CLASS.labelled : SPACING_CLASS.collapsed,
           isActive ? ACTIVE_CLASS : IDLE_CLASS,
-          section.routeName === 'alerts' && alertBadge && !labelled
-            ? 'relative'
-            : '',
+          section.routeName === 'alerts' && alertBadge && !labelled ? 'relative' : '',
         ]"
         :aria-current="isExactActive ? 'page' : undefined"
         :title="labelled ? undefined : section.label"

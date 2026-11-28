@@ -97,9 +97,7 @@ const load = async (): Promise<void> => {
     records.value = [...(payload.items ?? [])].sort(
       (left, right) => clearedMs(right) - clearedMs(left),
     );
-    cappedAt.value = payload.truncated
-      ? (payload.limit ?? records.value.length)
-      : null;
+    cappedAt.value = payload.truncated ? (payload.limit ?? records.value.length) : null;
     refreshing.value = false;
     status.value = "ready";
   } catch (error) {
@@ -108,10 +106,7 @@ const load = async (): Promise<void> => {
     cappedAt.value = null;
     refreshing.value = false;
     status.value = "error";
-    errorMessage.value = loadErrorMessage(
-      error,
-      "消息历史加载失败，请稍后重试",
-    );
+    errorMessage.value = loadErrorMessage(error, "消息历史加载失败，请稍后重试");
   }
 };
 
@@ -126,9 +121,7 @@ const readParam = (key: string): string => {
 const severity = computed<Severity[]>(() => {
   const raw = readParam("severity");
   const valid = ["critical", "warning", "notice"];
-  return raw
-    ? (raw.split(",").filter((value) => valid.includes(value)) as Severity[])
-    : [];
+  return raw ? (raw.split(",").filter((value) => valid.includes(value)) as Severity[]) : [];
 });
 // 设备 is comma-joined in the one `device` key (multi-select since the filter-polish sweep);
 // an empty list means 全部设备, matching AlertsView's shared bar.
@@ -137,9 +130,7 @@ const deviceFilter = computed(() => {
   return raw ? raw.split(",").filter(Boolean) : [];
 });
 const search = computed(() => readParam("q"));
-const serverDevice = computed(() =>
-  deviceFilter.value.length === 1 ? deviceFilter.value[0] : "",
-);
+const serverDevice = computed(() => (deviceFilter.value.length === 1 ? deviceFilter.value[0] : ""));
 
 /**
  * Onset window (`from`/`to`, `YYYY-MM-DD`) — the one filter applied **server-side**, unlike
@@ -157,8 +148,7 @@ const queryWindow = computed<{ from?: string; to?: string }>(() => {
   result.from = fromParam.value
     ? new Date(`${fromParam.value}T00:00:00`).toISOString()
     : new Date(Date.now() - HISTORY_DAYS * 24 * 60 * 60 * 1000).toISOString();
-  if (toParam.value)
-    result.to = new Date(`${toParam.value}T23:59:59.999`).toISOString();
+  if (toParam.value) result.to = new Date(`${toParam.value}T23:59:59.999`).toISOString();
   return result;
 });
 watch([fromParam, toParam, serverDevice], () => void load());
@@ -169,9 +159,7 @@ watch([fromParam, toParam, serverDevice], () => void load());
  * charts for all 500 records (25–33 long tasks in 3 s, ~6 fps on this tab).
  */
 const nameSignature = computed(() =>
-  fleet.devices
-    .map((device) => `${device.deviceId}\u0001${device.deviceName}`)
-    .join("\u0002"),
+  fleet.devices.map((device) => `${device.deviceId}\u0001${device.deviceName}`).join("\u0002"),
 );
 const deviceNames = computed(
   () =>
@@ -190,23 +178,12 @@ const deviceNameOf = (id: string, fallback?: string): string =>
 const searchMatches = computed(() => compileSearch(search.value));
 const filtered = computed(() =>
   records.value.filter((record) => {
-    if (severity.value.length && !severity.value.includes(severityOf(record)))
-      return false;
-    if (
-      deviceFilter.value.length &&
-      !deviceFilter.value.includes(String(record.deviceId ?? ""))
-    )
+    if (severity.value.length && !severity.value.includes(severityOf(record))) return false;
+    if (deviceFilter.value.length && !deviceFilter.value.includes(String(record.deviceId ?? "")))
       return false;
     // Same boolean search language as the live tab (shared box) — see `compileSearch`.
     return searchMatches.value(
-      [
-        record.title,
-        record.detail,
-        record.deviceName,
-        record.deviceId,
-        record.info,
-        record.code,
-      ]
+      [record.title, record.detail, record.deviceName, record.deviceId, record.info, record.code]
         .filter(Boolean)
         .join(" "),
     );
@@ -223,9 +200,7 @@ const severityView = ref<"pie" | "bar">("pie");
 // `topN: Infinity` — the per-device chart shows *every* device with cleared messages, not a Top-8.
 // The chart card has a fixed height and scrolls (see the grid comment), so "all of them" costs a
 // scrollbar, never an ever-taller card.
-const stats = computed(() =>
-  computeAlertStats(filtered.value, { topN: Number.POSITIVE_INFINITY }),
-);
+const stats = computed(() => computeAlertStats(filtered.value, { topN: Number.POSITIVE_INFINITY }));
 
 const severityData = computed(() =>
   (["critical", "warning", "notice"] as const).map((key) => ({
@@ -246,9 +221,7 @@ const deviceTopN = ref(10);
 const deviceStacked = computed(() => {
   const top = stats.value.topDevices.slice(0, deviceTopN.value);
   return {
-    categories: top.map((device) =>
-      deviceNameOf(device.deviceId, device.deviceName),
-    ),
+    categories: top.map((device) => deviceNameOf(device.deviceId, device.deviceName)),
     series: (["critical", "warning", "notice"] as const).map((key) => ({
       name: SEVERITY_LABELS[key],
       color: palette.value.status[key],
@@ -264,9 +237,7 @@ const rateLabel = (value: number | null): string =>
   value === null ? "--" : `${Math.round(value * 100)}%`;
 const claimRateLabel = computed(() => rateLabel(stats.value.claimRate));
 const ignoreRateLabel = computed(() => rateLabel(stats.value.ignoreRate));
-const autoRecoverRateLabel = computed(() =>
-  rateLabel(stats.value.autoRecoverRate),
-);
+const autoRecoverRateLabel = computed(() => rateLabel(stats.value.autoRecoverRate));
 
 interface Row {
   key: string;
@@ -302,13 +273,9 @@ const rows = computed<Row[]>(() =>
       severity: severityOf(record),
       title: String(record.title || record.info || "未命名消息"),
       detail: String(record.detail || record.info || ""),
-      code:
-        Number.isFinite(record.code) && record.code ? String(record.code) : "",
+      code: Number.isFinite(record.code) && record.code ? String(record.code) : "",
       deviceId: String(record.deviceId ?? ""),
-      deviceName: deviceNameOf(
-        String(record.deviceId ?? ""),
-        String(record.deviceName || ""),
-      ),
+      deviceName: deviceNameOf(String(record.deviceId ?? ""), String(record.deviceName || "")),
       onset,
       clearedAt,
       duration: formatDurationMs(durationMs),
@@ -332,17 +299,17 @@ const rows = computed<Row[]>(() =>
  * default 10/页). Its own URL keys (`hpage` / `hsize`) so it does not collide with the live tab's
  * `page` / `pageSize` — both views live under the same `/alerts*` route tree.
  */
-const { page, pageCount, pageSize, pageItems, setPage, setPageSize } =
-  useListPagination(rows, { pageParam: "hpage", pageSizeParam: "hsize" });
+const { page, pageCount, pageSize, pageItems, setPage, setPageSize } = useListPagination(rows, {
+  pageParam: "hpage",
+  pageSizeParam: "hsize",
+});
 
 /** Times formatted for the visible page only, not for every row on every recompute. */
 const pageRows = computed(() =>
   pageItems.value.map((row) => ({
     ...row,
     started: Number.isFinite(row.onset) ? formatDateTime(row.onset) : "--",
-    cleared: Number.isFinite(row.clearedAt)
-      ? formatDateTime(row.clearedAt)
-      : "--",
+    cleared: Number.isFinite(row.clearedAt) ? formatDateTime(row.clearedAt) : "--",
   })),
 );
 </script>
@@ -355,11 +322,7 @@ const pageRows = computed(() =>
     <UiLoading :columns="6" />
   </div>
 
-  <p
-    v-else-if="status === 'error'"
-    class="m-0 text-sm text-critical-ink"
-    role="alert"
-  >
+  <p v-else-if="status === 'error'" class="m-0 text-sm text-critical-ink" role="alert">
     {{ errorMessage }}
   </p>
 
@@ -372,9 +335,7 @@ const pageRows = computed(() =>
       role="status"
     >
       暂无已清除的消息；已清除的消息需要后端连接 MongoDB 才会留存 ——
-      <RouterLink
-        to="/system"
-        class="text-brand-ink underline underline-offset-2"
+      <RouterLink to="/system" class="text-brand-ink underline underline-offset-2"
         >系统 / 状态</RouterLink
       >
       会说明它此刻连上了没有
@@ -382,8 +343,7 @@ const pageRows = computed(() =>
 
     <UiEmptyState v-else-if="!filtered.length">
       没有符合当前筛选条件的历史消息<template v-if="cappedAt !== null"
-        >（只查了最近
-        {{ cappedAt }} 条已清除消息，缩小时间范围可查看更早的记录）</template
+        >（只查了最近 {{ cappedAt }} 条已清除消息，缩小时间范围可查看更早的记录）</template
       >
     </UiEmptyState>
 
@@ -403,9 +363,7 @@ const pageRows = computed(() =>
            3-up row, every metric left-aligned within its own divider segment, so one card frame
            carries each read (how much cleared / how it closed) instead of six loose tiles. -->
         <div class="grid gap-4 sm:grid-cols-2">
-          <div
-            class="flex flex-col gap-3 rounded-md border border-border bg-surface-raised p-4"
-          >
+          <div class="flex flex-col gap-3 rounded-md border border-border bg-surface-raised p-4">
             <p class="m-0 text-sm font-medium text-ink">数量与时长</p>
             <dl class="m-0 grid grid-cols-3 divide-x divide-border">
               <div class="flex flex-col gap-0.5 pr-3 text-left">
@@ -428,9 +386,7 @@ const pageRows = computed(() =>
               </div>
             </dl>
           </div>
-          <div
-            class="flex flex-col gap-3 rounded-md border border-border bg-surface-raised p-4"
-          >
+          <div class="flex flex-col gap-3 rounded-md border border-border bg-surface-raised p-4">
             <p class="m-0 text-sm font-medium text-ink">处置率</p>
             <dl class="m-0 grid grid-cols-3 divide-x divide-border">
               <div class="flex flex-col gap-0.5 pr-3 text-left">
@@ -458,9 +414,7 @@ const pageRows = computed(() =>
          bar, and a 日期×小时 onset heatmap. gap-4 (L1) matches the summary grid above, so the three
          chart columns line up with the stat tiles rather than drifting on a wider gap. -->
         <div class="grid gap-4 lg:grid-cols-3">
-          <section
-            class="rounded-md border border-border bg-surface-raised p-4"
-          >
+          <section class="rounded-md border border-border bg-surface-raised p-4">
             <!-- 按严重度分布: pie by default (占比), toggle to the bar (magnitude comparison). The card
              owns the 饼图/柱状图 toggle, so both charts render plot-only (labelHidden, no table). -->
             <div class="mb-2 flex items-center justify-between gap-3">
@@ -493,9 +447,7 @@ const pageRows = computed(() =>
               :show-table-toggle="false"
             />
           </section>
-          <section
-            class="rounded-md border border-border bg-surface-raised p-4"
-          >
+          <section class="rounded-md border border-border bg-surface-raised p-4">
             <StackedBarChart
               :categories="deviceStacked.categories"
               :series="deviceStacked.series"
@@ -509,9 +461,7 @@ const pageRows = computed(() =>
               </template>
             </StackedBarChart>
           </section>
-          <section
-            class="rounded-md border border-border bg-surface-raised p-4"
-          >
+          <section class="rounded-md border border-border bg-surface-raised p-4">
             <DateHourHeatmap
               :dates="dateHeatmap.dates"
               :cells="dateHeatmap.cells"
@@ -539,23 +489,15 @@ const pageRows = computed(() =>
                   :class="SEVERITY_BADGE[row.severity]"
                   >{{ SEVERITY_LABELS[row.severity] }}</span
                 >
-                <span
-                  v-if="row.code"
-                  class="font-mono text-sm tabular-nums text-ink"
-                  >{{ row.code }}</span
-                >
+                <span v-if="row.code" class="font-mono text-sm tabular-nums text-ink">{{
+                  row.code
+                }}</span>
                 <strong class="text-sm text-ink">{{ row.title }}</strong>
                 <!-- The detail sits inline after the title (was its own line), so a row is two lines. -->
-                <span v-if="row.detail" class="text-xs text-ink-muted">{{
-                  row.detail
-                }}</span>
-                <span
-                  v-if="row.dispositionLabel"
-                  class="ml-auto font-mono text-2xs text-brand-ink"
+                <span v-if="row.detail" class="text-xs text-ink-muted">{{ row.detail }}</span>
+                <span v-if="row.dispositionLabel" class="ml-auto font-mono text-2xs text-brand-ink"
                   >{{ row.dispositionLabel
-                  }}<template v-if="row.handledBy">
-                    · {{ row.handledBy }}</template
-                  ></span
+                  }}<template v-if="row.handledBy"> · {{ row.handledBy }}</template></span
                 >
               </div>
 
@@ -569,9 +511,7 @@ const pageRows = computed(() =>
                       class="text-xs text-brand-ink underline-offset-2 hover:underline"
                       >{{ row.deviceName }}</RouterLink
                     >
-                    <span v-else class="text-xs text-ink">{{
-                      row.deviceName
-                    }}</span>
+                    <span v-else class="text-xs text-ink">{{ row.deviceName }}</span>
                   </dd>
                 </div>
                 <div class="flex items-baseline gap-1.5">

@@ -25,9 +25,7 @@ describe("choosing the layout automatically", () => {
   });
 
   it("falls back to the list once the map would be a cloud of markers", () => {
-    expect(useDeviceView(ref(MAP_READABLE_LIMIT + 1)).layout.value).toBe(
-      "list",
-    );
+    expect(useDeviceView(ref(MAP_READABLE_LIMIT + 1)).layout.value).toBe("list");
   });
 
   it("treats the threshold itself as still readable", () => {

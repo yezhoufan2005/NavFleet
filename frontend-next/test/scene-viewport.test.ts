@@ -40,9 +40,7 @@ interface HarnessOptions {
 const mountViewport = (options: HarnessOptions = {}) => {
   // `"bounds" in options` rather than `??`, because `null` is a meaningful value
   // here — it means "no scene yet" — and `??` would quietly substitute the world.
-  const bounds = ref<WorldBounds | null>(
-    "bounds" in options ? (options.bounds ?? null) : WORLD,
-  );
+  const bounds = ref<WorldBounds | null>("bounds" in options ? (options.bounds ?? null) : WORLD);
   const scene = ref<Record<string, unknown>>(options.scene ?? {});
   const device = ref<Record<string, unknown> | null>(options.device ?? null);
   const peers = ref<unknown[]>(options.peers ?? []);
@@ -57,25 +55,18 @@ const mountViewport = (options: HarnessOptions = {}) => {
         selectedDevice: device as unknown as ComputedRef<null>,
         resolvedScene: scene as unknown as ComputedRef<Record<string, never>>,
         activeSceneId: sceneId as unknown as ComputedRef<string>,
-        effectiveWorldBounds:
-          bounds as unknown as ComputedRef<WorldBounds | null>,
+        effectiveWorldBounds: bounds as unknown as ComputedRef<WorldBounds | null>,
         sceneReady: computed(() => bounds.value !== null),
-        worldWidth: computed(() =>
-          bounds.value ? bounds.value.maxX - bounds.value.minX : 1,
-        ),
-        worldHeight: computed(() =>
-          bounds.value ? bounds.value.maxY - bounds.value.minY : 1,
-        ),
+        worldWidth: computed(() => (bounds.value ? bounds.value.maxX - bounds.value.minX : 1)),
+        worldHeight: computed(() => (bounds.value ? bounds.value.maxY - bounds.value.minY : 1)),
         backgroundLayerDefinition: computed(() => null),
         formationPeerDevices: peers as unknown as ComputedRef<unknown[]>,
-        deviceExtentBounds:
-          extent as unknown as ComputedRef<WorldBounds | null>,
+        deviceExtentBounds: extent as unknown as ComputedRef<WorldBounds | null>,
         preferFitView: computed(() => options.preferFit ?? false),
       });
       // Both refs point at the same element; jsdom has no layout, so the rect is
       // stubbed for every element anyway.
-      return () =>
-        h("div", { ref: api!.shellRef }, [h("svg", { ref: api!.svgRef })]);
+      return () => h("div", { ref: api!.shellRef }, [h("svg", { ref: api!.svgRef })]);
     },
   });
 
@@ -95,18 +86,14 @@ const centreOf = (viewport: {
   y: WORLD.maxY - (viewport.height / 2 - viewport.offsetY) / viewport.scale,
 });
 
-const wheelAt = (
-  clientX: number,
-  clientY: number,
-  deltaY: number,
-): WheelEvent => ({ clientX, clientY, deltaY }) as WheelEvent;
+const wheelAt = (clientX: number, clientY: number, deltaY: number): WheelEvent =>
+  ({ clientX, clientY, deltaY }) as WheelEvent;
 
 const pointerAt = (
   clientX: number,
   clientY: number,
   extra: Partial<PointerEvent> = {},
-): PointerEvent =>
-  ({ clientX, clientY, pointerId: 1, button: 0, ...extra }) as PointerEvent;
+): PointerEvent => ({ clientX, clientY, pointerId: 1, button: 0, ...extra }) as PointerEvent;
 
 const keyEvent = (key: string): KeyboardEvent =>
   ({ key, preventDefault: () => undefined }) as KeyboardEvent;
@@ -283,12 +270,10 @@ describe("zoom", () => {
   it("clamps to the scene's zoom limits", () => {
     const { api } = mountViewport({ scene: { minZoom: 1, maxZoom: 1.5 } });
 
-    for (let step = 0; step < 20; step += 1)
-      api.handleWheel(wheelAt(400, 300, -100));
+    for (let step = 0; step < 20; step += 1) api.handleWheel(wheelAt(400, 300, -100));
     expect(api.viewport.scale).toBeCloseTo(BASE_SCALE * 1.5, 4);
 
-    for (let step = 0; step < 40; step += 1)
-      api.handleWheel(wheelAt(400, 300, 100));
+    for (let step = 0; step < 40; step += 1) api.handleWheel(wheelAt(400, 300, 100));
     expect(api.viewport.scale).toBeCloseTo(BASE_SCALE * 1, 4);
   });
 
@@ -563,9 +548,10 @@ describe("remembering the view", () => {
     await wrapper.vm.$nextTick();
     useSceneViewportPersistence().flushSavedSceneViews();
 
-    const stored = JSON.parse(
-      sessionStorage.getItem(ROS_VIEW_STORAGE_KEY) ?? "{}",
-    ) as Record<string, { scale: number }>;
+    const stored = JSON.parse(sessionStorage.getItem(ROS_VIEW_STORAGE_KEY) ?? "{}") as Record<
+      string,
+      { scale: number }
+    >;
     expect(stored.yard?.scale).toBeCloseTo(yardScale, 5);
     expect(stored.dock).toBeDefined();
   });
@@ -812,10 +798,7 @@ describe("write coalescing", () => {
       const setItem = vi.spyOn(Storage.prototype, "setItem");
 
       vi.advanceTimersByTime(VIEW_FLUSH_DELAY_MS);
-      expect(setItem).toHaveBeenCalledWith(
-        ROS_VIEW_STORAGE_KEY,
-        expect.stringContaining("yard"),
-      );
+      expect(setItem).toHaveBeenCalledWith(ROS_VIEW_STORAGE_KEY, expect.stringContaining("yard"));
     } finally {
       vi.useRealTimers();
     }
@@ -828,9 +811,10 @@ describe("write coalescing", () => {
 
     wrapper.unmount();
 
-    const stored = JSON.parse(
-      sessionStorage.getItem(ROS_VIEW_STORAGE_KEY) ?? "{}",
-    ) as Record<string, { scale: number }>;
+    const stored = JSON.parse(sessionStorage.getItem(ROS_VIEW_STORAGE_KEY) ?? "{}") as Record<
+      string,
+      { scale: number }
+    >;
     expect(stored.yard?.scale).toBeCloseTo(expected, 5);
   });
 });

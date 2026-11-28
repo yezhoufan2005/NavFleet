@@ -88,9 +88,7 @@ const onOpenAutoFocus = (event: Event): void => {
   // Keep focus on the panel (tabindex -1) instead of the first field.
   event.preventDefault();
   void nextTick(() => {
-    (
-      document.querySelector(".ui-dialog-surface") as HTMLElement | null
-    )?.focus();
+    (document.querySelector(".ui-dialog-surface") as HTMLElement | null)?.focus();
   });
 };
 
@@ -102,10 +100,7 @@ const MAX_WIDTH: Record<"md" | "lg" | "xl", string> = {
 </script>
 
 <template>
-  <DialogRoot
-    :open="open"
-    @update:open="(next) => (next || !pending) && emit('update:open', next)"
-  >
+  <DialogRoot :open="open" @update:open="(next) => (next || !pending) && emit('update:open', next)">
     <DialogPortal>
       <DialogOverlay class="fixed inset-0 z-50 bg-scrim/55" />
       <DialogContent
@@ -119,28 +114,18 @@ const MAX_WIDTH: Record<"md" | "lg" | "xl", string> = {
         @pointer-down-outside="guardDismiss"
         @interact-outside="guardDismiss"
       >
-        <DialogTitle class="text-md font-semibold text-ink">{{
-          title
-        }}</DialogTitle>
-        <DialogDescription class="sr-only">{{
-          description || title
-        }}</DialogDescription>
+        <DialogTitle class="text-md font-semibold text-ink">{{ title }}</DialogTitle>
+        <DialogDescription class="sr-only">{{ description || title }}</DialogDescription>
         <div
           v-if="confirmingDiscard"
           role="alert"
           class="flex flex-wrap items-center gap-2 rounded-sm border border-warning bg-warning-wash px-3 py-2 text-sm text-ink"
         >
           <span class="mr-auto">有未保存的修改，确定放弃吗？</span>
-          <UiButton
-            variant="secondary"
-            size="sm"
-            type="button"
-            @click="confirmingDiscard = false"
+          <UiButton variant="secondary" size="sm" type="button" @click="confirmingDiscard = false"
             >继续编辑</UiButton
           >
-          <UiButton variant="danger" size="sm" type="button" @click="discard"
-            >放弃修改</UiButton
-          >
+          <UiButton variant="danger" size="sm" type="button" @click="discard">放弃修改</UiButton>
         </div>
         <slot />
       </DialogContent>

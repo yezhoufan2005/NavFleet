@@ -21,10 +21,7 @@ class FakeSocket implements RealtimeSocket {
   sent: string[] = [];
   closeCalls = 0;
 
-  private listeners = new Map<
-    string,
-    ((event: { data?: unknown }) => void)[]
-  >();
+  private listeners = new Map<string, ((event: { data?: unknown }) => void)[]>();
 
   constructor(readonly url: string) {
     FakeSocket.instances.push(this);
@@ -75,10 +72,7 @@ class FakeSocket implements RealtimeSocket {
     this.emit("close", { code });
   }
 
-  private emit(
-    type: string,
-    event: { data?: unknown; code?: number } = {},
-  ): void {
+  private emit(type: string, event: { data?: unknown; code?: number } = {}): void {
     for (const listener of this.listeners.get(type) ?? []) listener(event);
   }
 }
@@ -145,12 +139,7 @@ describe("connecting", () => {
     FakeSocket.last.dropFromServer();
     vi.advanceTimersByTime(backoffDelay(0));
 
-    expect(statuses).toEqual([
-      "connecting",
-      "open",
-      "reconnecting",
-      "reconnecting",
-    ]);
+    expect(statuses).toEqual(["connecting", "open", "reconnecting", "reconnecting"]);
   });
 });
 
@@ -161,9 +150,7 @@ describe("messages", () => {
     FakeSocket.last.acceptConnection();
     FakeSocket.last.deliver({ type: "fleet.delta", payload: { device: {} } });
 
-    expect(messages).toEqual([
-      { type: "fleet.delta", payload: { device: {} } },
-    ]);
+    expect(messages).toEqual([{ type: "fleet.delta", payload: { device: {} } }]);
   });
 
   it("swallows a frame that is not JSON rather than tearing down the link", () => {

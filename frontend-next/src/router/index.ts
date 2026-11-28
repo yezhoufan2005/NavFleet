@@ -154,8 +154,7 @@ const routes: RouteRecordRaw[] = [
           {
             path: "playback",
             name: "device-playback",
-            component: () =>
-              import("@/components/device/DevicePlaybackTab.vue"),
+            component: () => import("@/components/device/DevicePlaybackTab.vue"),
             meta: { title: "回放" },
             props: true,
           },
@@ -348,9 +347,7 @@ const routes: RouteRecordRaw[] = [
         beforeEnter: (to) => {
           const { can } = useAuth();
           if (can("vehicles:write")) return true;
-          const first = to.meta.tabs?.find(
-            (tab) => !tab.capability || can(tab.capability),
-          );
+          const first = to.meta.tabs?.find((tab) => !tab.capability || can(tab.capability));
           return first ? { name: first.routeName, replace: true } : true;
         },
       },
@@ -524,8 +521,7 @@ export const createAppRouter = (history: RouterHistory = createWebHistory()) =>
     routes,
     // Every section is its own page; landing halfway down one because the previous
     // page was scrolled is disorienting. Anchors still win when present.
-    scrollBehavior: (_to, _from, savedPosition) =>
-      savedPosition ?? { top: 0, left: 0 },
+    scrollBehavior: (_to, _from, savedPosition) => savedPosition ?? { top: 0, left: 0 },
   });
 
 export const router = createAppRouter();

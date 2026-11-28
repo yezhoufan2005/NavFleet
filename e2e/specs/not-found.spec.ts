@@ -10,19 +10,13 @@ import { expect, signIn, test } from "../support/fixtures";
 const NAV_LINKS = [/^总览$/, /^设备$/, /^消息/, /^报表$/, /^用户$/, /^系统$/];
 
 test.describe("unknown routes", () => {
-  test("renders the not-found view inside an intact shell", async ({
-    page,
-  }) => {
+  test("renders the not-found view inside an intact shell", async ({ page }) => {
     await signIn(page);
     await page.goto("/no-such-page");
 
-    await expect(
-      page.getByRole("heading", { name: "页面不存在" }),
-    ).toBeVisible();
+    await expect(page.getByRole("heading", { name: "页面不存在" })).toBeVisible();
     // The address is echoed back as the user would read it.
-    await expect(
-      page.getByText("/no-such-page", { exact: true }),
-    ).toBeVisible();
+    await expect(page.getByText("/no-such-page", { exact: true })).toBeVisible();
 
     // Header, navigation and the session control survive the unknown route.
     await expect(page.getByRole("banner")).toContainText("智能车队监控平台");
@@ -34,8 +28,6 @@ test.describe("unknown routes", () => {
     }
 
     await page.getByRole("link", { name: "返回总览" }).click();
-    await expect(
-      page.getByRole("heading", { name: "总览" }).first(),
-    ).toBeVisible();
+    await expect(page.getByRole("heading", { name: "总览" }).first()).toBeVisible();
   });
 });

@@ -32,13 +32,11 @@ const PATHS: Record<NavIconName, string> = {
     "M3 8h12v6H3zM15 10h3.5l2.5 3v1H15zM5.5 17.5a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0-3.2 0M15.3 17.5a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0-3.2 0",
   // A bell, not a warning triangle: the triangle is the severity mark used inside
   // the page, and reusing it for the section would blur the two.
-  alerts:
-    "M9.5 18.5a2.5 2.5 0 0 0 5 0M6 15.5V10a6 6 0 1 1 12 0v5.5l1.6 2.5H4.4z",
+  alerts: "M9.5 18.5a2.5 2.5 0 0 0 5 0M6 15.5V10a6 6 0 1 1 12 0v5.5l1.6 2.5H4.4z",
   reports: "M4 20V4M4 20h16M8 17v-5M12.5 17V8M17 17v-7",
   // A single person, head and shoulders: 用户 is access control, kept distinct from the
   // 管理 sliders below and from the 设备 vehicle above.
-  users:
-    "M8.9 8.5a3.1 3.1 0 1 0 6.2 0a3.1 3.1 0 1 0-6.2 0M5.5 19a6.5 6.5 0 0 1 13 0",
+  users: "M8.9 8.5a3.1 3.1 0 1 0 6.2 0a3.1 3.1 0 1 0-6.2 0M5.5 19a6.5 6.5 0 0 1 13 0",
   // A 3D package/box: 部署 writes deployment config (vehicles / scenes / codebook) to disk,
   // kept distinct from the 系统 sliders and the 设备 vehicle.
   deploy: "M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9",

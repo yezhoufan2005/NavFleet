@@ -22,14 +22,7 @@
  */
 import UiHelpTip from "@/components/ui/UiHelpTip.vue";
 import { FIELD_HELP } from "@/lib/fieldHelp";
-import {
-  computed,
-  onBeforeUnmount,
-  onMounted,
-  ref,
-  watch,
-  nextTick,
-} from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch, nextTick } from "vue";
 import { useLatestRequest } from "@/composables/useLatestRequest";
 import { useDirtySnapshot } from "@/composables/useDirtySnapshot";
 import { useRoute, useRouter } from "vue-router";
@@ -115,8 +108,7 @@ const asDateInput = (at: Date): string => {
   return `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`;
 };
 const from = ref(
-  readParam("from") ||
-    asDateInput(new Date(Date.now() - NOTIFY_DEFAULT_DAYS * 86_400_000)),
+  readParam("from") || asDateInput(new Date(Date.now() - NOTIFY_DEFAULT_DAYS * 86_400_000)),
 );
 const to = ref(readParam("to") || asDateInput(new Date()));
 
@@ -134,9 +126,7 @@ const rawConfig = ref<NotifyConfig | null>(null);
  * Every write replaces the whole of notify.json, so it is only safe against a config that has
  * actually loaded: built from an empty list, a save would drop every existing channel and group.
  */
-const editable = computed(
-  () => status.value === "ready" && rawConfig.value !== null,
-);
+const editable = computed(() => status.value === "ready" && rawConfig.value !== null);
 
 /**
  * Discard a stale response: a slow query must not overwrite the table after a newer filter change
@@ -157,12 +147,8 @@ const load = async (): Promise<void> => {
       // Only the time window goes to the server; 设备 / 渠道 / 搜索 / 状态 filter the returned
       // window here, so each dropdown can offer exactly what the others leave (cascading).
       fleetApi.getNotifyLog({
-        from: from.value
-          ? new Date(`${from.value}T00:00:00`).toISOString()
-          : undefined,
-        to: to.value
-          ? new Date(`${to.value}T23:59:59.999`).toISOString()
-          : undefined,
+        from: from.value ? new Date(`${from.value}T00:00:00`).toISOString() : undefined,
+        to: to.value ? new Date(`${to.value}T23:59:59.999`).toISOString() : undefined,
       }),
     ]);
     if (!isCurrent()) return;
@@ -193,12 +179,8 @@ const load = async (): Promise<void> => {
 const syncQuery = (): void => {
   void router.replace({
     query: {
-      ...(deviceFilter.value.length
-        ? { deviceId: deviceFilter.value.join(",") }
-        : {}),
-      ...(channelFilter.value.length
-        ? { channelId: channelFilter.value.join(",") }
-        : {}),
+      ...(deviceFilter.value.length ? { deviceId: deviceFilter.value.join(",") } : {}),
+      ...(channelFilter.value.length ? { channelId: channelFilter.value.join(",") } : {}),
       ...(search.value ? { q: search.value } : {}),
       ...(statusFilter.value ? { status: statusFilter.value } : {}),
       ...(from.value ? { from: from.value } : {}),
@@ -235,8 +217,7 @@ watch([from, to], () => {
 // 渠道 to the channels that sent for it, and vice versa. A selected value always stays listed so it
 // can be unticked after its last matching row leaves the window (the filter lives in the URL).
 const fleet = useFleetStore();
-const deviceName = (id: string): string =>
-  fleet.state.devicesById[id]?.deviceName || id;
+const deviceName = (id: string): string => fleet.state.devicesById[id]?.deviceName || id;
 const searchMatches = computed(() => compileSearch(search.value));
 const matchDevice = (record: NotifySendRecord): boolean =>
   !deviceFilter.value.length || deviceFilter.value.includes(record.deviceId);
@@ -246,13 +227,7 @@ const matchStatus = (record: NotifySendRecord): boolean =>
   !statusFilter.value || record.status === statusFilter.value;
 const matchSearch = (record: NotifySendRecord): boolean =>
   searchMatches.value(
-    [
-      record.title,
-      record.deviceId,
-      deviceName(record.deviceId),
-      record.channelId,
-      record.error,
-    ]
+    [record.title, record.deviceId, deviceName(record.deviceId), record.channelId, record.error]
       .filter(Boolean)
       .join(" "),
   );
@@ -260,22 +235,18 @@ const matchSearch = (record: NotifySendRecord): boolean =>
 const visibleRecords = computed(() =>
   records.value.filter(
     (record) =>
-      matchDevice(record) &&
-      matchChannel(record) &&
-      matchStatus(record) &&
-      matchSearch(record),
+      matchDevice(record) && matchChannel(record) && matchStatus(record) && matchSearch(record),
   ),
 );
 
 // URL-synced pagination over the send-log page, shared with 设备 / 消息 / 审计 (see useListPagination).
-const { page, pageSize, pageCount, pageItems, setPage, setPageSize } =
-  useListPagination(computed(() => visibleRecords.value));
+const { page, pageSize, pageCount, pageItems, setPage, setPageSize } = useListPagination(
+  computed(() => visibleRecords.value),
+);
 const pageRows = pageItems;
 
 const byLabel = (options: { value: string; label: string }[]) =>
-  options.sort((left, right) =>
-    left.label.localeCompare(right.label, "zh-Hans-CN"),
-  );
+  options.sort((left, right) => left.label.localeCompare(right.label, "zh-Hans-CN"));
 const deviceOptions = computed(() => {
   const ids = new Set(deviceFilter.value);
   for (const record of records.value) {
@@ -312,12 +283,7 @@ const severitiesLabel = (severities: string[]): string =>
 // ── Channel editor (notify:write) ────────────────────────────────────────────────
 /** The advanced routing fields the 精简 form does not surface but must not drop on save. */
 type AdvancedKeys =
-  | "scope"
-  | "from"
-  | "digestSeconds"
-  | "digestSeverities"
-  | "renotifySeconds"
-  | "escalation";
+  "scope" | "from" | "digestSeconds" | "digestSeverities" | "renotifySeconds" | "escalation";
 const ADVANCED_KEYS: readonly AdvancedKeys[] = [
   "scope",
   "from",
@@ -385,9 +351,7 @@ const linesToRecipients = (text: string): NotifyRecipient[] =>
     .split("\n")
     .map((line) => line.trim())
     .filter(Boolean)
-    .map((line) =>
-      line.startsWith("@") ? { user: line.slice(1) } : { email: line },
-    );
+    .map((line) => (line.startsWith("@") ? { user: line.slice(1) } : { email: line }));
 
 const openCreateChannel = (): void => {
   chEditingId.value = null;
@@ -420,9 +384,7 @@ const openEditChannel = (channel: NotifyChannelConfig): void => {
   cEnabled.value = channel.enabled;
   cUrlEnv.value = channel.urlEnv;
   cSeverities.value = [...channel.severities];
-  cRecipientsText.value = (channel.recipients ?? [])
-    .map(recipientToLine)
-    .join("\n");
+  cRecipientsText.value = (channel.recipients ?? []).map(recipientToLine).join("\n");
   cGroupsText.value = (channel.groups ?? []).join(", ");
   cSilence.value = (channel.silenceWindows ?? []).map((window) => ({
     days: [...(window.days ?? [])],
@@ -444,10 +406,7 @@ const toggleSeverity = (severity: Severity): void => {
     : [...cSeverities.value, severity];
 };
 const addSilenceRow = (): void => {
-  cSilence.value = [
-    ...cSilence.value,
-    { days: [], from: "22:00", to: "06:00" },
-  ];
+  cSilence.value = [...cSilence.value, { days: [], from: "22:00", to: "06:00" }];
 };
 const removeSilenceRow = (index: number): void => {
   cSilence.value = cSilence.value.filter((_, i) => i !== index);
@@ -513,8 +472,7 @@ const submitChannel = async (): Promise<void> => {
     fieldErrors.id = "渠道 ID 不能为空";
   } else if (
     (rawConfig.value?.channels ?? []).some(
-      (existing) =>
-        existing.id === channel.id && existing.id !== chEditingId.value,
+      (existing) => existing.id === channel.id && existing.id !== chEditingId.value,
     )
   ) {
     fieldErrors.id = "渠道 ID 已存在";
@@ -528,9 +486,7 @@ const submitChannel = async (): Promise<void> => {
   const current = rawConfig.value?.channels ?? [];
   const next =
     chMode.value === "edit" && chEditingId.value
-      ? current.map((existing) =>
-          existing.id === chEditingId.value ? channel : existing,
-        )
+      ? current.map((existing) => (existing.id === chEditingId.value ? channel : existing))
       : [...current, channel];
   chSaving.value = true;
   chError.value = "";
@@ -556,9 +512,7 @@ const deleteChannel = async (): Promise<void> => {
   try {
     const target = confirmDelete.value;
     if (!target) return;
-    const next = (rawConfig.value?.channels ?? []).filter(
-      (channel) => channel.id !== target.id,
-    );
+    const next = (rawConfig.value?.channels ?? []).filter((channel) => channel.id !== target.id);
     try {
       await persist(next);
       await load();
@@ -573,9 +527,7 @@ const deleteChannel = async (): Promise<void> => {
   }
 };
 
-const channelDialogTitle = computed(() =>
-  chMode.value === "edit" ? "编辑渠道" : "新建渠道",
-);
+const channelDialogTitle = computed(() => (chMode.value === "edit" ? "编辑渠道" : "新建渠道"));
 
 // Re-fetch when the operator returns to the tab (no manual 刷新 button), but not while the channel
 // editor or a delete confirm is open — a refresh must not discard an in-progress edit.
@@ -607,9 +559,7 @@ const formDirty = formSnapshot.dirty;
 <template>
   <PageHeader title="系统">
     <template v-if="canWrite" #actions>
-      <UiButton size="sm" :disabled="!editable" @click="openCreateChannel"
-        >新建渠道</UiButton
-      >
+      <UiButton size="sm" :disabled="!editable" @click="openCreateChannel">新建渠道</UiButton>
     </template>
 
     <AppSectionTabs />
@@ -633,10 +583,7 @@ const formDirty = formSnapshot.dirty;
       >
         未配置任何渠道，当前不会外发
       </p>
-      <ul
-        v-else
-        class="m-0 grid list-none grid-cols-1 gap-4 p-0 md:grid-cols-3"
-      >
+      <ul v-else class="m-0 grid list-none grid-cols-1 gap-4 p-0 md:grid-cols-3">
         <li
           v-for="channel in channels"
           :key="channel.id"
@@ -649,11 +596,9 @@ const formDirty = formSnapshot.dirty;
               :class="textClasses.field"
               >{{ channel.id }}</span
             >
-            <span
-              class="font-mono text-2xs text-ink-subtle"
-              :class="textClasses.fixed"
-              >{{ CHANNEL_TYPE_LABELS[channel.type] ?? channel.type }}</span
-            >
+            <span class="font-mono text-2xs text-ink-subtle" :class="textClasses.fixed">{{
+              CHANNEL_TYPE_LABELS[channel.type] ?? channel.type
+            }}</span>
             <span
               class="ml-auto font-mono text-2xs"
               :class="[
@@ -664,10 +609,7 @@ const formDirty = formSnapshot.dirty;
             >
           </span>
           <span class="flex min-w-0 items-center gap-2">
-            <span
-              class="min-w-0 text-2xs text-ink-muted"
-              :class="textClasses.body"
-            >
+            <span class="min-w-0 text-2xs text-ink-muted" :class="textClasses.body">
               {{ channel.enabled ? "启用" : "停用" }} ·
               {{ severitiesLabel(channel.severities) }}
             </span>
@@ -723,39 +665,17 @@ const formDirty = formSnapshot.dirty;
         />
       </UiFilterField>
       <UiFilterField label="起始时间">
-        <UiInput
-          v-model="from"
-          type="date"
-          :max="to || undefined"
-          aria-label="起始日期"
-        />
+        <UiInput v-model="from" type="date" :max="to || undefined" aria-label="起始日期" />
       </UiFilterField>
       <UiFilterField label="结束时间">
-        <UiInput
-          v-model="to"
-          type="date"
-          :min="from || undefined"
-          aria-label="结束日期"
-        />
+        <UiInput v-model="to" type="date" :min="from || undefined" aria-label="结束日期" />
       </UiFilterField>
       <UiFilterField label="状态">
-        <UiSegmented
-          v-model="statusFilter"
-          :options="STATUS_SEGMENTS"
-          aria-label="按状态筛选"
-        />
+        <UiSegmented v-model="statusFilter" :options="STATUS_SEGMENTS" aria-label="按状态筛选" />
       </UiFilterField>
     </UiFilterBar>
-    <UiLoading
-      v-if="status === 'loading'"
-      label="正在加载发送记录"
-      :columns="9"
-    />
-    <p
-      v-else-if="status === 'error'"
-      class="text-sm text-critical-ink"
-      role="alert"
-    >
+    <UiLoading v-if="status === 'loading'" label="正在加载发送记录" :columns="9" />
+    <p v-else-if="status === 'error'" class="text-sm text-critical-ink" role="alert">
       无法加载外发记录
     </p>
     <UiBusyRegion v-else :busy="refreshing" content-class="flex flex-col gap-4">
@@ -769,15 +689,8 @@ const formDirty = formSnapshot.dirty;
         </p>
         <!-- 列表与分页成组、贴 8px，与 消息史/审计/设备 一致。 -->
         <div class="flex flex-col gap-2">
-          <div
-            :class="tableClasses.wrapper"
-            tabindex="0"
-            role="region"
-            aria-label="发送记录"
-          >
-            <table
-              :class="[tableClasses.table, 'table-fixed', 'min-w-[59rem]']"
-            >
+          <div :class="tableClasses.wrapper" tabindex="0" role="region" aria-label="发送记录">
+            <table :class="[tableClasses.table, 'table-fixed', 'min-w-[59rem]']">
               <!-- Shared column-width standard (`tableClasses`): fixed so the geometry does not shift
                as the log reloads under a filter; bases are measured content widths, text cells
                truncate. -->
@@ -817,29 +730,16 @@ const formDirty = formSnapshot.dirty;
                   <td class="px-3 py-2 whitespace-nowrap text-ink-muted">
                     {{ formatTime(record.ts) }}
                   </td>
-                  <td
-                    v-overflow-title
-                    class="px-3 py-2 text-ink"
-                    :class="textClasses.cell"
-                  >
+                  <td v-overflow-title class="px-3 py-2 text-ink" :class="textClasses.cell">
                     {{ record.deviceId }}
                   </td>
-                  <td
-                    v-overflow-title
-                    class="px-3 py-2 text-ink"
-                    :class="textClasses.cell"
-                  >
+                  <td v-overflow-title class="px-3 py-2 text-ink" :class="textClasses.cell">
                     {{ record.title }}
                   </td>
-                  <td
-                    v-overflow-title
-                    class="px-3 py-2 text-ink"
-                    :class="textClasses.cell"
-                  >
+                  <td v-overflow-title class="px-3 py-2 text-ink" :class="textClasses.cell">
                     {{ record.channelId }}
                     <span class="text-2xs text-ink-subtle">{{
-                      CHANNEL_TYPE_LABELS[record.channelType] ??
-                      record.channelType
+                      CHANNEL_TYPE_LABELS[record.channelType] ?? record.channelType
                     }}</span>
                   </td>
                   <td class="px-3 py-2 text-ink-muted">
@@ -847,11 +747,7 @@ const formDirty = formSnapshot.dirty;
                   </td>
                   <td class="px-3 py-2">
                     <span
-                      :class="
-                        record.status === 'failed'
-                          ? 'text-critical-ink'
-                          : 'text-ink-muted'
-                      "
+                      :class="record.status === 'failed' ? 'text-critical-ink' : 'text-ink-muted'"
                       >{{ record.status === "failed" ? "失败" : "成功" }}</span
                     >
                   </td>
@@ -859,15 +755,9 @@ const formDirty = formSnapshot.dirty;
                     {{ record.attempts }}
                   </td>
                   <td class="px-3 py-2 text-ink-muted">
-                    {{
-                      record.latencyMs === null ? "—" : `${record.latencyMs}ms`
-                    }}
+                    {{ record.latencyMs === null ? "—" : `${record.latencyMs}ms` }}
                   </td>
-                  <td
-                    v-overflow-title
-                    class="px-3 py-2 text-ink-muted"
-                    :class="textClasses.cell"
-                  >
+                  <td v-overflow-title class="px-3 py-2 text-ink-muted" :class="textClasses.cell">
                     {{ record.error ?? "—" }}
                   </td>
                 </tr>
@@ -901,11 +791,7 @@ const formDirty = formSnapshot.dirty;
         }
       "
     >
-      <form
-        class="flex flex-col gap-3"
-        :aria-busy="chSaving"
-        @submit.prevent="submitChannel"
-      >
+      <form class="flex flex-col gap-3" :aria-busy="chSaving" @submit.prevent="submitChannel">
         <div class="grid grid-cols-2 gap-3">
           <label class="flex flex-col gap-1">
             <span class="text-sm font-medium text-ink"
@@ -928,9 +814,7 @@ const formDirty = formSnapshot.dirty;
               :model-value="cType"
               :options="CHANNEL_TYPE_OPTIONS"
               aria-label="渠道类型"
-              @update:model-value="
-                (value) => (cType = value as NotifyChannelType)
-              "
+              @update:model-value="(value) => (cType = value as NotifyChannelType)"
             />
           </label>
         </div>
@@ -947,23 +831,14 @@ const formDirty = formSnapshot.dirty;
             size="sm"
             class="font-mono"
           />
-          <span class="text-2xs text-ink-subtle"
-            >留空表示未就绪：不发送不记失败</span
-          >
+          <span class="text-2xs text-ink-subtle">留空表示未就绪：不发送不记失败</span>
         </label>
         <label class="flex items-center gap-2 text-sm text-ink">
-          <input
-            v-model="cEnabled"
-            type="checkbox"
-            class="size-4"
-            :disabled="chSaving"
-          />
+          <input v-model="cEnabled" type="checkbox" class="size-4" :disabled="chSaving" />
           启用该渠道
         </label>
         <fieldset class="flex flex-col gap-1 border-0 p-0">
-          <legend
-            class="flex items-center gap-1 mb-1 text-sm font-medium text-ink"
-          >
+          <legend class="flex items-center gap-1 mb-1 text-sm font-medium text-ink">
             订阅严重度<UiHelpTip :text="FIELD_HELP.notify.severities" />
           </legend>
           <div class="flex flex-wrap gap-3">
@@ -1017,11 +892,7 @@ const formDirty = formSnapshot.dirty;
               ><span class="text-sm font-medium text-ink">静默窗口</span
               ><UiHelpTip :text="FIELD_HELP.notify.silence"
             /></span>
-            <UiButton
-              variant="secondary"
-              size="sm"
-              type="button"
-              @click="addSilenceRow"
+            <UiButton variant="secondary" size="sm" type="button" @click="addSilenceRow"
               >添加窗口</UiButton
             >
           </legend>
@@ -1091,9 +962,7 @@ const formDirty = formSnapshot.dirty;
             @click="closeChannelDialog"
             >取消</UiButton
           >
-          <UiButton size="sm" type="submit" :disabled="chSaving || !cId.trim()"
-            >保存</UiButton
-          >
+          <UiButton size="sm" type="submit" :disabled="chSaving || !cId.trim()">保存</UiButton>
         </div>
       </form>
     </UiModal>

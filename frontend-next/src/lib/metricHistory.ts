@@ -16,10 +16,7 @@
 
 import { toNumeric } from "@navfleet/shared";
 import type { HistorySample } from "@navfleet/fleet-core";
-import type {
-  TimePoint,
-  TimeSeries,
-} from "@/components/charts/timeSeriesOption";
+import type { TimePoint, TimeSeries } from "@/components/charts/timeSeriesOption";
 
 const DAY_MS = 86_400_000;
 
@@ -133,10 +130,7 @@ export const buildMetricHistory = ({
   const series: TimeSeries[] = dayMidnights.map((midnight, index) => {
     const points: TimePoint[] = [...perDay[index]!.entries()]
       .sort((left, right) => left[0] - right[0])
-      .map(([bucket, { sum, count }]) => [
-        refMidnight + bucket * bucketMs,
-        sum / count,
-      ]);
+      .map(([bucket, { sum, count }]) => [refMidnight + bucket * bucketMs, sum / count]);
     return { name: dayLabel(midnight), points };
   });
 

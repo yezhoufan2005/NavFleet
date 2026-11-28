@@ -45,11 +45,7 @@ import { useAuth } from "@/composables/useAuth";
 import { useDebouncedText } from "@/composables/useDebouncedText";
 import { useNotifications } from "@/composables/useNotifications";
 import { formatDateTime } from "@navfleet/fleet-core";
-import {
-  ALERT_DISPOSITION_LABELS,
-  type AlertDisposition,
-  type Severity,
-} from "@navfleet/shared";
+import { ALERT_DISPOSITION_LABELS, type AlertDisposition, type Severity } from "@navfleet/shared";
 
 /**
  * The four `source` values the normalizer produces, in words.
@@ -153,9 +149,7 @@ const asDateInput = (at: Date): string => {
   return `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`;
 };
 const effectiveDates = computed<{ from: string; to: string }>(() => ({
-  from:
-    fromDate.value ||
-    asDateInput(new Date(Date.now() - HISTORY_DEFAULT_DAYS * 86_400_000)),
+  from: fromDate.value || asDateInput(new Date(Date.now() - HISTORY_DEFAULT_DAYS * 86_400_000)),
   to: toDate.value || asDateInput(new Date()),
 }));
 /**
@@ -166,9 +160,7 @@ const effectiveDates = computed<{ from: string; to: string }>(() => ({
 const HANDLING_VALUES = ["unhandled", "investigating", "ignored"] as const;
 const handling = computed<AlertDisposition | "">(() => {
   const raw = readParam("handling");
-  return (HANDLING_VALUES as readonly string[]).includes(raw)
-    ? (raw as AlertDisposition)
-    : "";
+  return (HANDLING_VALUES as readonly string[]).includes(raw) ? (raw as AlertDisposition) : "";
 });
 const HANDLING_SEGMENTS: { value: AlertDisposition | ""; label: string }[] = [
   { value: "", label: "全部" },
@@ -240,11 +232,9 @@ const allAlerts = computed(() =>
 const matchSeverity = (alert: { severity: Severity }): boolean =>
   severity.value.length === 0 || severity.value.includes(alert.severity);
 const matchDevice = (alert: { deviceId: string }): boolean =>
-  deviceFilter.value.length === 0 ||
-  deviceFilter.value.includes(alert.deviceId);
+  deviceFilter.value.length === 0 || deviceFilter.value.includes(alert.deviceId);
 const matchHandling = (alert: { deviceId: string; id: string }): boolean =>
-  handling.value === "" ||
-  disp.dispositionOf(alert.deviceId, alert.id) === handling.value;
+  handling.value === "" || disp.dispositionOf(alert.deviceId, alert.id) === handling.value;
 /**
  * Search is a boolean query (与/或/非 + 括号, see `compileSearch`), compiled once per committed
  * keystroke and run over the row's title / detail / device / 来源 joined. Both forms of 来源 are
@@ -333,9 +323,7 @@ const deviceOptions = computed(() => {
     }
     return [...seen]
       .map(([value, label]) => ({ value, label }))
-      .sort((left, right) =>
-        left.label.localeCompare(right.label, "zh-Hans-CN"),
-      );
+      .sort((left, right) => left.label.localeCompare(right.label, "zh-Hans-CN"));
   }
   const seen = new Map<string, string>();
   for (const alert of allAlerts.value) {
@@ -365,18 +353,14 @@ const deviceOptions = computed(() => {
 const filtered = computed(() =>
   allAlerts.value.filter(
     (alert) =>
-      matchSeverity(alert) &&
-      matchDevice(alert) &&
-      matchHandling(alert) &&
-      matchSearch(alert),
+      matchSeverity(alert) && matchDevice(alert) && matchHandling(alert) && matchSearch(alert),
   ),
 );
 
 // Shared pagination (default 10/页, URL-backed), the same control 设备/审计/外发 use. A
 // filter change still resets the page via `setFilter({ …, page: null })` below; the
 // clamp when a filter shrinks the list lives inside the composable.
-const { page, pageSize, pageCount, pageItems, setPage, setPageSize } =
-  useListPagination(filtered);
+const { page, pageSize, pageCount, pageItems, setPage, setPageSize } = useListPagination(filtered);
 const pageRows = pageItems;
 
 /**
@@ -391,9 +375,7 @@ const pageRows = pageItems;
  */
 const ignorableFiltered = computed(() =>
   filtered.value
-    .filter(
-      (alert) => disp.dispositionOf(alert.deviceId, alert.id) !== "ignored",
-    )
+    .filter((alert) => disp.dispositionOf(alert.deviceId, alert.id) !== "ignored")
     .map((alert) => ({ deviceId: alert.deviceId, id: alert.id })),
 );
 
@@ -487,10 +469,7 @@ const unignoreOne = (alert: { deviceId: string; id: string }): void => {
  * easy to misfire. Claim / release / unignore stay quiet (the row's state chip is the feedback,
  * and a failed or conflicting write already toasts from `useAlertDisposition`).
  */
-const ignoreOne = async (alert: {
-  deviceId: string;
-  id: string;
-}): Promise<void> => {
+const ignoreOne = async (alert: { deviceId: string; id: string }): Promise<void> => {
   const ok = await disp.ignore(alert.deviceId, alert.id);
   if (!ok) return;
   notify("已忽略 1 条消息", {
@@ -511,9 +490,8 @@ const ignoreOne = async (alert: {
  */
 const ignoredPresent = computed(
   () =>
-    allAlerts.value.filter(
-      (alert) => disp.dispositionOf(alert.deviceId, alert.id) === "ignored",
-    ).length,
+    allAlerts.value.filter((alert) => disp.dispositionOf(alert.deviceId, alert.id) === "ignored")
+      .length,
 );
 
 /**
@@ -523,9 +501,7 @@ const ignoredPresent = computed(
 const clearIgnored = async (): Promise<void> => {
   const cleared = await ack.unacknowledgeMany(
     allAlerts.value
-      .filter(
-        (alert) => disp.dispositionOf(alert.deviceId, alert.id) === "ignored",
-      )
+      .filter((alert) => disp.dispositionOf(alert.deviceId, alert.id) === "ignored")
       .map((alert) => ({ deviceId: alert.deviceId, id: alert.id })),
   );
   if (!cleared.length) return;
@@ -626,8 +602,7 @@ watch(() => canAck.value && fleet.state.realtime.apiReady, runLegacyMigration);
           placeholder="全部严重度"
           aria-label="严重度筛选"
           @update:model-value="
-            (value) =>
-              setFilter({ severity: value.length ? value.join(',') : null })
+            (value) => setFilter({ severity: value.length ? value.join(',') : null })
           "
         />
       </UiFilterField>
@@ -639,8 +614,7 @@ watch(() => canAck.value && fleet.state.realtime.apiReady, runLegacyMigration);
           placeholder="全部设备"
           aria-label="设备筛选"
           @update:model-value="
-            (value) =>
-              setFilter({ device: value.length ? value.join(',') : null })
+            (value) => setFilter({ device: value.length ? value.join(',') : null })
           "
         />
       </UiFilterField>
@@ -692,9 +666,7 @@ watch(() => canAck.value && fleet.state.realtime.apiReady, runLegacyMigration);
           :model-value="handling"
           :options="HANDLING_SEGMENTS"
           aria-label="处置态筛选"
-          @update:model-value="
-            (value) => setFilter({ handling: value || null })
-          "
+          @update:model-value="(value) => setFilter({ handling: value || null })"
         />
       </UiFilterField>
     </UiFilterBar>
@@ -708,11 +680,7 @@ watch(() => canAck.value && fleet.state.realtime.apiReady, runLegacyMigration);
         <!-- A live region: filtering down to nothing has to be announced, not leave a
            blank panel behind. -->
         <UiEmptyState v-if="!pageRows.length">
-          {{
-            allAlerts.length
-              ? "没有符合当前筛选条件的消息"
-              : "当前车队没有活跃消息"
-          }}
+          {{ allAlerts.length ? "没有符合当前筛选条件的消息" : "当前车队没有活跃消息" }}
         </UiEmptyState>
 
         <ul v-else class="m-0 flex list-none flex-col gap-2 p-0">
@@ -766,12 +734,8 @@ watch(() => canAck.value && fleet.state.realtime.apiReady, runLegacyMigration);
 
             <div class="flex min-w-0 flex-1 flex-col gap-0.5">
               <strong class="text-sm text-ink">{{ alert.title }}</strong>
-              <span v-if="alert.detail" class="text-xs text-ink-muted">{{
-                alert.detail
-              }}</span>
-              <span
-                class="flex flex-wrap items-center gap-2 text-2xs text-ink-subtle"
-              >
+              <span v-if="alert.detail" class="text-xs text-ink-muted">{{ alert.detail }}</span>
+              <span class="flex flex-wrap items-center gap-2 text-2xs text-ink-subtle">
                 <!-- The row reaches the vehicle: diagnosing an alert used to mean reading
                  the device id and going to find it. -->
                 <RouterLink
@@ -781,12 +745,8 @@ watch(() => canAck.value && fleet.state.realtime.apiReady, runLegacyMigration);
                 >
                 <!-- The onset, not the last report. `ts` is refreshed on every telemetry
                  cycle, so rendering it made this line rewrite itself once a second. -->
-                <span class="font-mono">{{
-                  formatDateTime(alert.firstSeenAt)
-                }}</span>
-                <span v-if="alert.code" class="font-mono"
-                  >#{{ alert.code }}</span
-                >
+                <span class="font-mono">{{ formatDateTime(alert.firstSeenAt) }}</span>
+                <span v-if="alert.code" class="font-mono">#{{ alert.code }}</span>
                 <!-- Where the row came from. Computed on every alert and read by
                  nothing until now; it decides whether the vehicle or the platform is the
                  thing to go look at. -->
@@ -795,16 +755,9 @@ watch(() => canAck.value && fleet.state.realtime.apiReady, runLegacyMigration);
                    claimed or ignored. Server-backed, so it is the same on every console. -->
                 <span
                   class="rounded-xs border px-1.5 py-0.5"
-                  :class="
-                    DISPOSITION_CHIP[
-                      disp.dispositionOf(alert.deviceId, alert.id)
-                    ]
-                  "
+                  :class="DISPOSITION_CHIP[disp.dispositionOf(alert.deviceId, alert.id)]"
                 >
-                  {{
-                    disp.dispositionLabel(
-                      disp.dispositionOf(alert.deviceId, alert.id),
-                    )
+                  {{ disp.dispositionLabel(disp.dispositionOf(alert.deviceId, alert.id))
                   }}<template v-if="disp.handledBy(alert.deviceId, alert.id)">
                     · {{ disp.handledBy(alert.deviceId, alert.id) }}</template
                   >
@@ -816,11 +769,7 @@ watch(() => canAck.value && fleet.state.realtime.apiReady, runLegacyMigration);
                offers 我来处理 + 忽略; 处理中 offers 释放认领 to the claimant or an admin; 已忽略
                offers 取消忽略. The backend enforces the same rules. -->
             <div v-if="canAck" class="flex shrink-0 gap-1">
-              <template
-                v-if="
-                  disp.dispositionOf(alert.deviceId, alert.id) === 'unhandled'
-                "
-              >
+              <template v-if="disp.dispositionOf(alert.deviceId, alert.id) === 'unhandled'">
                 <UiButton
                   size="sm"
                   variant="primary"
@@ -840,8 +789,8 @@ watch(() => canAck.value && fleet.state.realtime.apiReady, runLegacyMigration);
               </template>
               <UiButton
                 v-else-if="
-                  disp.dispositionOf(alert.deviceId, alert.id) ===
-                    'investigating' && disp.canRelease(alert.deviceId, alert.id)
+                  disp.dispositionOf(alert.deviceId, alert.id) === 'investigating' &&
+                  disp.canRelease(alert.deviceId, alert.id)
                 "
                 size="sm"
                 variant="secondary"
@@ -851,9 +800,7 @@ watch(() => canAck.value && fleet.state.realtime.apiReady, runLegacyMigration);
                 释放认领
               </UiButton>
               <UiButton
-                v-else-if="
-                  disp.dispositionOf(alert.deviceId, alert.id) === 'ignored'
-                "
+                v-else-if="disp.dispositionOf(alert.deviceId, alert.id) === 'ignored'"
                 size="sm"
                 variant="secondary"
                 :aria-label="`取消忽略：${alert.title}`"

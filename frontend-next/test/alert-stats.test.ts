@@ -1,11 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { AlertRecord } from "@navfleet/fleet-core";
-import {
-  computeAlertStats,
-  formatDurationMs,
-  severityOf,
-  dateHourHeatmap,
-} from "@/lib/alertStats";
+import { computeAlertStats, formatDurationMs, severityOf, dateHourHeatmap } from "@/lib/alertStats";
 
 /**
  * The alert statistics, computed client-side (the history tab has no server aggregation
@@ -136,9 +131,7 @@ describe("computeAlertStats", () => {
   });
 
   it("counts a claimed-then-ignored record as ignored only (ignore supersedes)", () => {
-    const stats = computeAlertStats([
-      record({ claimedBy: "op", ignoredBy: "op2" }),
-    ]);
+    const stats = computeAlertStats([record({ claimedBy: "op", ignoredBy: "op2" })]);
     expect(stats.ignoreRate).toBe(1);
     expect(stats.claimRate).toBe(0);
   });
@@ -225,18 +218,12 @@ describe("dateHourHeatmap", () => {
     ]);
     expect(dates).toEqual(["03-04", "03-03", "03-02", "03-01"]);
     expect(cells).toHaveLength(4 * 24);
-    expect(cells.find((c) => c.dateIndex === 0 && c.hour === 15)?.count).toBe(
-      1,
-    );
-    expect(cells.find((c) => c.dateIndex === 3 && c.hour === 10)?.count).toBe(
-      1,
-    );
+    expect(cells.find((c) => c.dateIndex === 0 && c.hour === 15)?.count).toBe(1);
+    expect(cells.find((c) => c.dateIndex === 3 && c.hour === 10)?.count).toBe(1);
   });
 
   it("returns empty when no onset parses", () => {
-    const { dates, cells, max } = dateHourHeatmap([
-      record({ firstSeenAt: "" }),
-    ]);
+    const { dates, cells, max } = dateHourHeatmap([record({ firstSeenAt: "" })]);
     expect(dates).toEqual([]);
     expect(cells).toEqual([]);
     expect(max).toBe(0);

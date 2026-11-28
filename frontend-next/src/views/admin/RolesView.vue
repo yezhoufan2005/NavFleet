@@ -51,8 +51,7 @@ const messageFor = makeMessageFor(ERROR_MESSAGES, "操作失败，请稍后重�
 
 /** A role's capabilities as the 能力 column reads them. */
 const capabilityText = (capabilities: readonly Capability[]): string =>
-  capabilities.map((capability) => CAPABILITY_LABELS[capability]).join("、") ||
-  "—";
+  capabilities.map((capability) => CAPABILITY_LABELS[capability]).join("、") || "—";
 
 /**
  * The hierarchy rule (enforced by the backend): a non-admin may only grant permissions it holds, so
@@ -67,16 +66,14 @@ const actor = computed(() => ({
 }));
 const canGrant = (capability: Capability): boolean =>
   canGrantCapabilities(actor.value, [capability]);
-const holdsAll = (role: RbacRole): boolean =>
-  canGrantCapabilities(actor.value, role.capabilities);
+const holdsAll = (role: RbacRole): boolean => canGrantCapabilities(actor.value, role.capabilities);
 /** Members of groups that use this role whom the caller may not manage. */
 const usedAbove = (role: RbacRole): boolean =>
   groups.value
     .filter((group) => group.roleIds.includes(role.id))
     .flatMap((group) => group.memberUsernames)
     .some((username) => unmanageable.value.has(username));
-const isRoleLocked = (role: RbacRole): boolean =>
-  !holdsAll(role) || usedAbove(role);
+const isRoleLocked = (role: RbacRole): boolean => !holdsAll(role) || usedAbove(role);
 const lockReason = (role: RbacRole): string | undefined =>
   !holdsAll(role)
     ? "含有你没有的权限，无法修改"
@@ -104,9 +101,7 @@ const load = async (): Promise<void> => {
     roles.value = result.roles;
     groups.value = groupResult.groups;
     unmanageable.value = new Set(
-      userResult.users
-        .filter((user) => user.manageable === false)
-        .map((user) => user.username),
+      userResult.users.filter((user) => user.manageable === false).map((user) => user.username),
     );
     refreshing.value = false;
     status.value = "ready";
@@ -197,9 +192,7 @@ const deleteRole = async (): Promise<void> => {
   }
 };
 
-const roleDialogTitle = computed(() =>
-  roleMode.value === "edit" ? "编辑角色" : "新建角色",
-);
+const roleDialogTitle = computed(() => (roleMode.value === "edit" ? "编辑角色" : "新建角色"));
 
 // Unsaved-changes guard for the dialog: snapshot the form once it is filled, so Esc / a backdrop
 // click asks before discarding edits (see UiModal `dirty`).
@@ -221,27 +214,14 @@ const formDirty = formSnapshot.dirty;
 
     <AppSectionTabs />
 
-    <UiLoading
-      v-if="status === 'loading'"
-      label="正在加载角色"
-      :columns="3"
-      action
-    />
-    <p
-      v-else-if="status === 'error'"
-      class="text-sm text-critical-ink"
-      role="alert"
-    >
+    <UiLoading v-if="status === 'loading'" label="正在加载角色" :columns="3" action />
+    <p v-else-if="status === 'error'" class="text-sm text-critical-ink" role="alert">
       无法加载角色
     </p>
 
     <UiBusyRegion v-else :busy="refreshing" content-class="flex flex-col gap-4">
-      <p v-if="!roles.length" class="text-sm text-ink-muted" role="status">
-        还没有角色
-      </p>
-      <p v-else class="m-0 text-xs text-ink-subtle">
-        共 {{ roles.length }} 条记录
-      </p>
+      <p v-if="!roles.length" class="text-sm text-ink-muted" role="status">还没有角色</p>
+      <p v-else class="m-0 text-xs text-ink-subtle">共 {{ roles.length }} 条记录</p>
       <div v-if="roles.length" :class="tableClasses.wrapper">
         <table :class="[tableClasses.table, 'table-fixed', 'min-w-[33rem]']">
           <!-- Shared column-width standard (`tableClasses`): bases are measured content widths,
@@ -260,11 +240,7 @@ const formDirty = formSnapshot.dirty;
           </thead>
           <tbody>
             <tr v-for="role in roles" :key="role.id" :class="tableClasses.row">
-              <td
-                v-overflow-title
-                class="px-3 py-2 text-ink"
-                :class="textClasses.cell"
-              >
+              <td v-overflow-title class="px-3 py-2 text-ink" :class="textClasses.cell">
                 {{ role.name }}
               </td>
               <td class="px-3 py-2 text-ink-muted">
@@ -308,11 +284,7 @@ const formDirty = formSnapshot.dirty;
         }
       "
     >
-      <form
-        class="flex flex-col gap-3"
-        :aria-busy="roleSaving"
-        @submit.prevent="submitRole"
-      >
+      <form class="flex flex-col gap-3" :aria-busy="roleSaving" @submit.prevent="submitRole">
         <label class="flex flex-col gap-1">
           <span class="text-sm font-medium text-ink"
             >名称 <span class="text-critical-ink">*</span></span
@@ -329,9 +301,7 @@ const formDirty = formSnapshot.dirty;
           </p>
         </label>
         <fieldset class="flex flex-col gap-1 border-0 p-0">
-          <legend
-            class="flex items-center gap-1 mb-1 text-sm font-medium text-ink"
-          >
+          <legend class="flex items-center gap-1 mb-1 text-sm font-medium text-ink">
             能力<UiHelpTip :text="FIELD_HELP.role.capabilities" />
           </legend>
           <div class="grid max-h-56 grid-cols-2 gap-1 overflow-auto">
@@ -340,9 +310,7 @@ const formDirty = formSnapshot.dirty;
               :key="capability"
               class="flex items-center gap-2 text-xs text-ink-muted"
               :class="{ 'opacity-50': !canGrant(capability) }"
-              :title="
-                canGrant(capability) ? undefined : '你没有这项权限，无法授出'
-              "
+              :title="canGrant(capability) ? undefined : '你没有这项权限，无法授出'"
             >
               <input
                 type="checkbox"
@@ -367,9 +335,7 @@ const formDirty = formSnapshot.dirty;
             @click="closeRoleDialog"
             >取消</UiButton
           >
-          <UiButton size="sm" type="submit" :disabled="roleSaving"
-            >保存</UiButton
-          >
+          <UiButton size="sm" type="submit" :disabled="roleSaving">保存</UiButton>
         </div>
       </form>
     </UiModal>

@@ -127,10 +127,7 @@ class DriveableWebSocket {
   static readonly OPEN = 1;
   readyState = DriveableWebSocket.CONNECTING;
 
-  private readonly listeners = new Map<
-    string,
-    ((event: { data?: unknown }) => void)[]
-  >();
+  private readonly listeners = new Map<string, ((event: { data?: unknown }) => void)[]>();
 
   /** This instance's own entry. Every socket in a run shares one URL, so it cannot be found by URL. */
   private readonly record: StubSocket;
@@ -154,10 +151,7 @@ class DriveableWebSocket {
     openedSockets.push(this.record);
   }
 
-  addEventListener(
-    type: string,
-    listener: (event: { data?: unknown }) => void,
-  ): void {
+  addEventListener(type: string, listener: (event: { data?: unknown }) => void): void {
     const existing = this.listeners.get(type) ?? [];
     existing.push(listener);
     this.listeners.set(type, existing);

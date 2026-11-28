@@ -35,8 +35,7 @@ services:
       - ./prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
       - prometheus-data:/prometheus
     healthcheck:
-      test:
-        ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:9090/-/healthy"]
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:9090/-/healthy"]
       interval: 15s
       timeout: 5s
       retries: 5
@@ -77,8 +76,7 @@ services:
       # restart resurrects the alerts an operator had deliberately silenced.
       - alertmanager-data:/alertmanager
     healthcheck:
-      test:
-        ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:9093/-/healthy"]
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:9093/-/healthy"]
       interval: 15s
       timeout: 5s
       retries: 5
@@ -116,11 +114,7 @@ services:
       - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
       - grafana-data:/var/lib/grafana
     healthcheck:
-      test:
-        [
-          "CMD-SHELL",
-          "wget -qO /dev/null http://127.0.0.1:3000/api/health || exit 1",
-        ]
+      test: ["CMD-SHELL", "wget -qO /dev/null http://127.0.0.1:3000/api/health || exit 1"]
       interval: 15s
       timeout: 5s
       retries: 6

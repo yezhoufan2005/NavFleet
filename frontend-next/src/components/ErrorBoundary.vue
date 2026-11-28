@@ -31,8 +31,7 @@ const failure = ref<Failure | null>(null);
 onErrorCaptured((error: unknown, _instance, info: string) => {
   console.error("[ErrorBoundary] 视图渲染失败", error, info);
   failure.value = {
-    summary:
-      error instanceof Error ? error.message || error.name : String(error),
+    summary: error instanceof Error ? error.message || error.name : String(error),
     info,
   };
   return false;
@@ -62,8 +61,7 @@ watch(() => resetKey, retry);
       当前页面在渲染时出现异常，其他页面仍可正常使用；可先点击「重试」重新加载，若反复失败请联系值班工程师
     </p>
     <p class="font-mono text-xs break-all text-ink-subtle">
-      {{ failure.summary
-      }}<span v-if="failure.info"> · {{ failure.info }}</span>
+      {{ failure.summary }}<span v-if="failure.info"> · {{ failure.info }}</span>
     </p>
     <UiButton variant="secondary" size="sm" @click="retry">重试</UiButton>
   </section>

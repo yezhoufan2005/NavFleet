@@ -170,13 +170,8 @@ describe("non-interactive by construction", () => {
 
     // Asserted against the stylesheet because jsdom applies no scoped CSS: the wall must be
     // pointer-dead (a wall is watched, not operated) and the map's own controls hidden.
-    const source = readFileSync(
-      resolve(__dirname, "../src/views/WallView.vue"),
-      "utf8",
-    );
+    const source = readFileSync(resolve(__dirname, "../src/views/WallView.vue"), "utf8");
     expect(source).toMatch(/\.wall-root\s*\{[^}]*pointer-events:\s*none/s);
-    expect(source).toMatch(
-      /\.wall-map\s*:deep\(button\)\s*\{\s*display:\s*none/,
-    );
+    expect(source).toMatch(/\.wall-map\s*:deep\(button\)\s*\{\s*display:\s*none/);
   });
 });

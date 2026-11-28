@@ -35,8 +35,7 @@ export type BreakpointName = keyof typeof BREAKPOINTS;
  */
 export const useMinWidth = (name: BreakpointName) => {
   const query = `(min-width: ${BREAKPOINTS[name]}px)`;
-  const supported =
-    typeof window !== "undefined" && typeof window.matchMedia === "function";
+  const supported = typeof window !== "undefined" && typeof window.matchMedia === "function";
   const media = supported ? window.matchMedia(query) : null;
   const matches = ref(media?.matches ?? true);
 

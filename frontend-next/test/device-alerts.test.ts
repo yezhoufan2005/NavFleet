@@ -59,23 +59,19 @@ const mountTab = async (deviceId = "agv-01") => {
 /** Open every collapsed day group so row-level content renders. */
 const expandAll = async (wrapper: VueWrapper): Promise<void> => {
   for (const button of wrapper.findAll("button[aria-expanded]")) {
-    if (button.attributes("aria-expanded") === "false")
-      await button.trigger("click");
+    if (button.attributes("aria-expanded") === "false") await button.trigger("click");
   }
   await flushPromises();
 };
 
 /** A day-group summary button (the thing rendered while collapsed). */
-const dayButtons = (wrapper: VueWrapper) =>
-  wrapper.findAll("button[aria-expanded]");
+const dayButtons = (wrapper: VueWrapper) => wrapper.findAll("button[aria-expanded]");
 /** A message row within an expanded day. */
 const rowItems = (wrapper: VueWrapper) => wrapper.findAll("li[data-severity]");
 
 beforeEach(() => {
   setActivePinia(createPinia());
-  getAlerts = vi
-    .spyOn(fleetApi, "getAlerts")
-    .mockResolvedValue({ items: [record()] });
+  getAlerts = vi.spyOn(fleetApi, "getAlerts").mockResolvedValue({ items: [record()] });
 });
 
 afterEach(() => {
@@ -143,9 +139,7 @@ describe("消息史", () => {
 
     await expandAll(wrapper);
     // Expanded, 仍活跃 shows as the active row's 结束 value.
-    const activeRow = rowItems(wrapper).find((row) =>
-      row.text().includes("仍活跃"),
-    );
+    const activeRow = rowItems(wrapper).find((row) => row.text().includes("仍活跃"));
     expect(activeRow).toBeTruthy();
   });
 
@@ -191,9 +185,7 @@ describe("消息史", () => {
     });
     const wrapper = await mountTab();
     await expandAll(wrapper);
-    const titles = wrapper
-      .findAll("li[data-severity] strong")
-      .map((item) => item.text());
+    const titles = wrapper.findAll("li[data-severity] strong").map((item) => item.text());
 
     expect(titles).toEqual(["较晚的一条", "较早的一条"]);
   });
@@ -212,9 +204,7 @@ describe("消息史", () => {
     expect(groups[groups.length - 1]!.text()).toContain("未知时间");
 
     await expandAll(wrapper);
-    const undatedRow = rowItems(wrapper).find((row) =>
-      row.text().includes("无时间戳"),
-    )!;
+    const undatedRow = rowItems(wrapper).find((row) => row.text().includes("无时间戳"))!;
     expect(undatedRow.text()).toContain("--");
   });
 
@@ -235,11 +225,8 @@ describe("消息史", () => {
     expect(wrapper.text()).not.toContain("MongoDB");
   });
   it("换设备重新取，且旧设备的迟到响应不会落地", async () => {
-    let settleFirst: (value: { items: AlertRecord[] }) => void = () =>
-      undefined;
-    getAlerts.mockImplementationOnce(
-      () => new Promise((resolve) => (settleFirst = resolve)),
-    );
+    let settleFirst: (value: { items: AlertRecord[] }) => void = () => undefined;
+    getAlerts.mockImplementationOnce(() => new Promise((resolve) => (settleFirst = resolve)));
     const wrapper = await mountTab("agv-01");
 
     getAlerts.mockResolvedValue({
@@ -288,12 +275,8 @@ describe("消息史", () => {
     await expandAll(wrapper);
     const text = wrapper.text();
 
-    expect(text).toContain(
-      formatDateTime(Date.parse("2026-08-30T00:00:00.000Z")),
-    );
-    expect(text).not.toContain(
-      formatDateTime(Date.parse("2026-08-30T02:59:58.000Z")),
-    );
+    expect(text).toContain(formatDateTime(Date.parse("2026-08-30T00:00:00.000Z")));
+    expect(text).not.toContain(formatDateTime(Date.parse("2026-08-30T02:59:58.000Z")));
   });
 
   it("说明只显示了后端上限内的最近几条", async () => {

@@ -30,17 +30,13 @@ const {
 }>();
 
 const segments = computed(() =>
-  task?.steps
-    ? Array.from({ length: task.steps }, (_, index) => index < (task.step ?? 0))
-    : [],
+  task?.steps ? Array.from({ length: task.steps }, (_, index) => index < (task.step ?? 0)) : [],
 );
 
 const stepLabel = computed(() => {
   if (!task) return "";
   const count =
-    task.step !== null && task.steps !== null
-      ? `第 ${task.step} / ${task.steps} 步`
-      : "";
+    task.step !== null && task.steps !== null ? `第 ${task.step} / ${task.steps} 步` : "";
   return [count, task.stepName].filter(Boolean).join(" · ");
 });
 
@@ -58,9 +54,7 @@ const elapsed = computed(() => {
   if (!task?.startedAt) return "--";
   const start = parseTimestampMs(task.startedAt);
   const end = parseTimestampMs(stamp);
-  return start === null || end === null
-    ? "--"
-    : formatDurationMs(Math.max(0, end - start));
+  return start === null || end === null ? "--" : formatDurationMs(Math.max(0, end - start));
 });
 </script>
 
@@ -130,11 +124,7 @@ const elapsed = computed(() => {
           <dt class="w-14 shrink-0 text-2xs text-ink-subtle">
             {{ field.label }}
           </dt>
-          <dd
-            v-overflow-title
-            class="m-0 text-ink tabular-nums"
-            :class="textClasses.field"
-          >
+          <dd v-overflow-title class="m-0 text-ink tabular-nums" :class="textClasses.field">
             {{ field.value }}
           </dd>
         </div>
@@ -150,11 +140,7 @@ const elapsed = computed(() => {
           <dt class="w-14 shrink-0 text-2xs text-ink-subtle">
             {{ field.label }}
           </dt>
-          <dd
-            v-overflow-title
-            class="m-0 text-ink tabular-nums"
-            :class="textClasses.field"
-          >
+          <dd v-overflow-title class="m-0 text-ink tabular-nums" :class="textClasses.field">
             {{ field.value }}
           </dd>
         </div>

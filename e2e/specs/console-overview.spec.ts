@@ -1,9 +1,5 @@
 import { expect, signIn, test } from "../support/fixtures";
-import {
-  CONFIGURED_FORMATION_COUNT,
-  SEEDED_ALERTING,
-  SEEDED_DEVICES,
-} from "../support/seed";
+import { CONFIGURED_FORMATION_COUNT, SEEDED_ALERTING, SEEDED_DEVICES } from "../support/seed";
 
 /**
  * 总览, the landing page — and the one page in the new IA with no v1.0.0 counterpart,
@@ -18,9 +14,7 @@ test.describe("console overview", () => {
     await signIn(page);
   });
 
-  test("is where signing in lands, and counts the seeded fleet", async ({
-    page,
-  }) => {
+  test("is where signing in lands, and counts the seeded fleet", async ({ page }) => {
     await expect(page).toHaveURL(/\/$/);
     await expect(page.getByRole("heading", { name: "总览" })).toBeVisible();
 
@@ -28,9 +22,7 @@ test.describe("console overview", () => {
     // card (正常/提示/预警/告警/离线), whose header totals the whole seeded fleet.
     const status = page.locator("section[aria-labelledby='status-heading']");
     await expect(status).toBeVisible();
-    await expect(status).toContainText(
-      new RegExp(`共\\s*${SEEDED_DEVICES.length}\\s*台`),
-    );
+    await expect(status).toContainText(new RegExp(`共\\s*${SEEDED_DEVICES.length}\\s*台`));
   });
 
   test("reports GPS coverage, which the backend has always sent and nobody read", async ({
@@ -41,17 +33,11 @@ test.describe("console overview", () => {
     // the failure this tile exists to surface — every seeded device publishes GPS
     // (`support/seed.ts` derives lat/lng for all of them), so the numerator is
     // knowable and leaving it unasserted was the whole check missing.
-    await expect(gps).toContainText(
-      `${SEEDED_DEVICES.length} / ${SEEDED_DEVICES.length}`,
-    );
+    await expect(gps).toContainText(`${SEEDED_DEVICES.length} / ${SEEDED_DEVICES.length}`);
   });
 
-  test("names the vehicles that need attention and links to them", async ({
-    page,
-  }) => {
-    const attention = page.locator(
-      "section[aria-labelledby='attention-heading']",
-    );
+  test("names the vehicles that need attention and links to them", async ({ page }) => {
+    const attention = page.locator("section[aria-labelledby='attention-heading']");
     await expect(attention).toBeVisible();
 
     // Named, not merely present: the test's own title promises a *name*, and it used
@@ -67,9 +53,7 @@ test.describe("console overview", () => {
       .first()
       .getByRole("link")
       .click();
-    await expect(page).toHaveURL(
-      new RegExp(`/devices/${SEEDED_ALERTING.deviceId}$`),
-    );
+    await expect(page).toHaveURL(new RegExp(`/devices/${SEEDED_ALERTING.deviceId}$`));
   });
 
   test("shows both clocks, and neither of them backwards", async ({ page }) => {
@@ -113,9 +97,7 @@ test.describe("console overview", () => {
     // With more than three formations the rest scroll rather than stretch the panel, so
     // the content is taller than the box — a scrollbar is present by design.
     expect(
-      await list.evaluate(
-        (element) => element.scrollHeight - element.clientHeight,
-      ),
+      await list.evaluate((element) => element.scrollHeight - element.clientHeight),
     ).toBeGreaterThan(0);
   });
 

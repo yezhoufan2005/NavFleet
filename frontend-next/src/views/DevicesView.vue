@@ -40,15 +40,8 @@ import { useListPagination } from "@/composables/useListPagination";
 import { useDeviceView } from "@/composables/useDeviceView";
 import { useDeviceSort } from "@/composables/useDeviceSort";
 import type { DeviceSortKey } from "@/composables/useDeviceSort";
-import type {
-  DeviceLayoutPreference,
-  MapSurface,
-} from "@/composables/useDeviceView";
-import {
-  deviceToneLabels,
-  formatStamp,
-  getDeviceTone,
-} from "@navfleet/fleet-core";
+import type { DeviceLayoutPreference, MapSurface } from "@/composables/useDeviceView";
+import { deviceToneLabels, formatStamp, getDeviceTone } from "@navfleet/fleet-core";
 import { formatSoc } from "@navfleet/shared";
 
 const fleet = useFleetStore();
@@ -57,22 +50,13 @@ const route = useRoute();
 const router = useRouter();
 
 const devices = computed(() => fleet.filteredDevices);
-const {
-  layout,
-  layoutIsAutomatic,
-  layoutPreference,
-  setLayout,
-  surface,
-  setSurface,
-} = useDeviceView(() => fleet.sortedDevices.length);
+const { layout, layoutIsAutomatic, layoutPreference, setLayout, surface, setSurface } =
+  useDeviceView(() => fleet.sortedDevices.length);
 
-const { sortKey, sortDirection, toggleSort, ariaSortFor, sortRows } =
-  useDeviceSort();
+const { sortKey, sortDirection, toggleSort, ariaSortFor, sortRows } = useDeviceSort();
 
 const sceneDefinition = computed(() =>
-  fleet.formationSceneId
-    ? fleet.getSceneDefinition(fleet.formationSceneId)
-    : null,
+  fleet.formationSceneId ? fleet.getSceneDefinition(fleet.formationSceneId) : null,
 );
 
 /**
@@ -82,9 +66,7 @@ const sceneDefinition = computed(() =>
  * the narrowed set when a formation is active, and empty (= frame everything) otherwise.
  */
 const gpsFitDeviceIds = computed(() =>
-  state.value.selectedFormationId
-    ? fleet.filteredDevices.map((device) => device.deviceId)
-    : [],
+  state.value.selectedFormationId ? fleet.filteredDevices.map((device) => device.deviceId) : [],
 );
 
 const LAYOUT_OPTIONS: { value: DeviceLayoutPreference; label: string }[] = [
@@ -136,8 +118,7 @@ const rows = computed(() =>
       stamp: formatStamp(device.stamp),
       soc: formatSoc(device.vehicleInfo?.soc),
       formationNames: (device.formationIds ?? []).map(
-        (formationId) =>
-          state.value.formationsById[formationId]?.formationName || formationId,
+        (formationId) => state.value.formationsById[formationId]?.formationName || formationId,
       ),
     })),
   ),
@@ -153,13 +134,7 @@ const deviceSearch = ref("");
 const statusFilter = ref<string[]>([]);
 const sceneFilter = ref<string[]>([]);
 
-const TONE_ORDER = [
-  "normal",
-  "notice",
-  "warning",
-  "critical",
-  "offline",
-] as const;
+const TONE_ORDER = ["normal", "notice", "warning", "critical", "offline"] as const;
 
 type DeviceRow = (typeof rows)["value"][number];
 
@@ -170,15 +145,12 @@ type DeviceRow = (typeof rows)["value"][number];
  */
 const searchMatches = computed(() => compileSearch(deviceSearch.value));
 const matchSearch = (row: DeviceRow): boolean =>
-  searchMatches.value(
-    `${row.device.deviceName || ""} ${row.device.deviceId} ${row.sceneLabel}`,
-  );
+  searchMatches.value(`${row.device.deviceName || ""} ${row.device.deviceId} ${row.sceneLabel}`);
 // Multi-select: an empty set means "all"; otherwise the value must be in the set.
 const matchStatus = (row: DeviceRow): boolean =>
   statusFilter.value.length === 0 || statusFilter.value.includes(row.tone);
 const matchScene = (row: DeviceRow): boolean =>
-  sceneFilter.value.length === 0 ||
-  sceneFilter.value.includes(row.device.sceneId);
+  sceneFilter.value.length === 0 || sceneFilter.value.includes(row.device.sceneId);
 
 /**
  * Faceted options: each dropdown offers only the values that still have matching rows
@@ -188,19 +160,15 @@ const matchScene = (row: DeviceRow): boolean =>
  */
 const STATUS_OPTIONS = computed(() => {
   const present = new Set(
-    rows.value
-      .filter((row) => matchSearch(row) && matchScene(row))
-      .map((row) => row.tone),
+    rows.value.filter((row) => matchSearch(row) && matchScene(row)).map((row) => row.tone),
   );
-  return TONE_ORDER.filter(
-    (tone) => present.has(tone) || statusFilter.value.includes(tone),
-  ).map((tone) => ({ value: tone, label: deviceToneLabels[tone] }));
+  return TONE_ORDER.filter((tone) => present.has(tone) || statusFilter.value.includes(tone)).map(
+    (tone) => ({ value: tone, label: deviceToneLabels[tone] }),
+  );
 });
 const sceneOptions = computed(() => {
   const seen = new Map<string, string>();
-  for (const row of rows.value.filter(
-    (row) => matchSearch(row) && matchStatus(row),
-  )) {
+  for (const row of rows.value.filter((row) => matchSearch(row) && matchStatus(row))) {
     const id = row.device.sceneId;
     if (id && !seen.has(id)) seen.set(id, row.sceneLabel);
   }
@@ -217,9 +185,7 @@ const sceneOptions = computed(() => {
 });
 
 const filteredRows = computed(() =>
-  rows.value.filter(
-    (row) => matchSearch(row) && matchStatus(row) && matchScene(row),
-  ),
+  rows.value.filter((row) => matchSearch(row) && matchStatus(row) && matchScene(row)),
 );
 
 /**
@@ -238,12 +204,7 @@ const pageRows = pageItems;
 // A narrower list starts on its first page (conventions): on page 2 of a search that now has 15
 // matches, the list showed its last five and looked like the rest were missing.
 watch(
-  [
-    deviceSearch,
-    statusFilter,
-    sceneFilter,
-    () => state.value.selectedFormationId,
-  ],
+  [deviceSearch, statusFilter, sceneFilter, () => state.value.selectedFormationId],
   () => {
     if (page.value !== 1) setPage(1);
   },
@@ -270,9 +231,7 @@ watch(
   () => rows.value.map((row) => row.device.deviceId).join(","),
   () => {
     if (expandedId.value === null) return;
-    const present = rows.value.some(
-      (row) => row.device.deviceId === expandedId.value,
-    );
+    const present = rows.value.some((row) => row.device.deviceId === expandedId.value);
     if (!present) expandedId.value = null;
   },
 );
@@ -436,10 +395,7 @@ watch(
         Hidden when there are no formations — an empty filter is worse than no filter,
         and the 总览 card already says 未配置编队.
       -->
-      <label
-        v-if="fleet.sortedFormations.length"
-        class="flex items-center gap-2"
-      >
+      <label v-if="fleet.sortedFormations.length" class="flex items-center gap-2">
         <span class="text-2xs text-ink-muted">编队</span>
         <UiSelect
           :model-value="state.selectedFormationId"
@@ -469,9 +425,7 @@ watch(
         :model-value="layoutPreference"
         :options="LAYOUT_OPTIONS"
         aria-label="视图"
-        @update:model-value="
-          (value) => setLayout(value as DeviceLayoutPreference)
-        "
+        @update:model-value="(value) => setLayout(value as DeviceLayoutPreference)"
       />
     </template>
 
@@ -648,11 +602,7 @@ watch(
           />
         </UiFilterField>
         <UiFilterField label="搜索">
-          <UiSearchInput
-            v-model="deviceSearch"
-            placeholder="名称/编号"
-            aria-label="搜索设备"
-          />
+          <UiSearchInput v-model="deviceSearch" placeholder="名称/编号" aria-label="搜索设备" />
         </UiFilterField>
       </UiFilterBar>
 
@@ -671,9 +621,7 @@ watch(
         own now-fixed cell; overflowing text in the 设备/编号/场景 columns truncates rather than
         wrapping.
       -->
-          <table
-            :class="[tableClasses.tableNumeric, 'table-fixed', 'min-w-[44rem]']"
-          >
+          <table :class="[tableClasses.tableNumeric, 'table-fixed', 'min-w-[44rem]']">
             <caption class="sr-only">
               设备列表，共
               {{
@@ -720,9 +668,7 @@ watch(
                 <th
                   v-for="column in COLUMNS"
                   :key="column.key"
-                  :class="
-                    column.numeric ? NUMERIC_HEAD_CLASS : 'px-3 py-2 text-left'
-                  "
+                  :class="column.numeric ? NUMERIC_HEAD_CLASS : 'px-3 py-2 text-left'"
                   :aria-sort="ariaSortFor(column.key)"
                 >
                   <!--
@@ -749,11 +695,7 @@ watch(
                   visibly so on the right-aligned 电量. See `NUMERIC_VALUE_CLASS`.
                 -->
                     <span class="w-2.5 text-center" aria-hidden="true">{{
-                      sortKey === column.key
-                        ? sortDirection === "asc"
-                          ? "↑"
-                          : "↓"
-                        : ""
+                      sortKey === column.key ? (sortDirection === "asc" ? "↑" : "↓") : ""
                     }}</span>
                   </button>
                 </th>
@@ -784,9 +726,7 @@ watch(
                 <tr
                   class="device-row border-b border-border last:border-0"
                   :data-tone="row.tone"
-                  :data-expanded="
-                    expandedId === row.device.deviceId || undefined
-                  "
+                  :data-expanded="expandedId === row.device.deviceId || undefined"
                   @click="toggleExpanded(row.device.deviceId)"
                 >
                   <td class="px-1 py-2">
@@ -798,9 +738,7 @@ watch(
                       :aria-label="`${row.device.deviceName || row.device.deviceId} 详情`"
                       @click.stop="toggleExpanded(row.device.deviceId)"
                     >
-                      <UiDisclosureArrow
-                        :open="expandedId === row.device.deviceId"
-                      />
+                      <UiDisclosureArrow :open="expandedId === row.device.deviceId" />
                     </button>
                   </td>
                   <td class="px-3 py-2">
@@ -813,11 +751,7 @@ watch(
                       {{ row.label }}
                     </span>
                   </td>
-                  <td
-                    v-overflow-title
-                    class="px-3 py-2"
-                    :class="textClasses.cell"
-                  >
+                  <td v-overflow-title class="px-3 py-2" :class="textClasses.cell">
                     <!--
                   A link to the device, not a button that only moves the map's selection.
                   Until this changed, a healthy vehicle's detail page — and therefore the
@@ -843,20 +777,13 @@ watch(
                   >
                     {{ row.device.deviceId }}
                   </td>
-                  <td
-                    v-overflow-title
-                    class="px-3 py-2 text-ink-muted"
-                    :class="textClasses.cell"
-                  >
+                  <td v-overflow-title class="px-3 py-2 text-ink-muted" :class="textClasses.cell">
                     {{ row.sceneLabel }}
                   </td>
                   <td class="px-3 py-2 text-ink-muted">
                     {{ row.stamp }}
                   </td>
-                  <td
-                    class="font-mono text-xs text-ink"
-                    :class="NUMERIC_VALUE_CLASS"
-                  >
+                  <td class="font-mono text-xs text-ink" :class="NUMERIC_VALUE_CLASS">
                     <span class="soc-value">{{ row.soc }}</span>
                   </td>
                 </tr>
@@ -897,9 +824,7 @@ watch(
 
       <!-- The filters narrowed the list to nothing: say so, rather than leave a header
            over an empty body that reads as "no devices". -->
-      <UiEmptyState v-if="!filteredRows.length">
-        没有符合当前筛选条件的设备
-      </UiEmptyState>
+      <UiEmptyState v-if="!filteredRows.length"> 没有符合当前筛选条件的设备 </UiEmptyState>
     </div>
   </PageHeader>
 </template>
@@ -959,11 +884,7 @@ watch(
   --row-wash: var(--color-notice-wash);
 }
 
-.device-row:is(
-  [data-tone="critical"],
-  [data-tone="warning"],
-  [data-tone="notice"]
-) {
+.device-row:is([data-tone="critical"], [data-tone="warning"], [data-tone="notice"]) {
   background: color-mix(in oklab, var(--row-wash) 60%, transparent);
   box-shadow: inset 3px 0 0 var(--row-tone);
 }
@@ -976,30 +897,16 @@ watch(
    background below in charge, which these higher-specificity selectors would otherwise beat. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"])
-    .device-row:is(
-      [data-tone="critical"],
-      [data-tone="warning"],
-      [data-tone="notice"]
-    ):not(:hover) {
-    background: color-mix(
-      in oklab,
-      var(--row-tone) 16%,
-      var(--color-surface-raised)
-    );
+    .device-row:is([data-tone="critical"], [data-tone="warning"], [data-tone="notice"]):not(
+      :hover
+    ) {
+    background: color-mix(in oklab, var(--row-tone) 16%, var(--color-surface-raised));
     box-shadow: inset 4px 0 0 var(--row-tone);
   }
 }
 :root[data-theme="dark"]
-  .device-row:is(
-    [data-tone="critical"],
-    [data-tone="warning"],
-    [data-tone="notice"]
-  ):not(:hover) {
-  background: color-mix(
-    in oklab,
-    var(--row-tone) 16%,
-    var(--color-surface-raised)
-  );
+  .device-row:is([data-tone="critical"], [data-tone="warning"], [data-tone="notice"]):not(:hover) {
+  background: color-mix(in oklab, var(--row-tone) 16%, var(--color-surface-raised));
   box-shadow: inset 4px 0 0 var(--row-tone);
 }
 

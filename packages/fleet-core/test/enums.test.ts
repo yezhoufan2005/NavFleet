@@ -1,11 +1,5 @@
 import { describe, it, expect } from "vitest";
-import {
-  controlModeMap,
-  gearMap,
-  taskStatusMap,
-  formatEnum,
-  describeEnum,
-} from "../src/enums";
+import { controlModeMap, gearMap, taskStatusMap, formatEnum, describeEnum } from "../src/enums";
 
 describe("formatEnum", () => {
   it("renders label with the raw code appended", () => {

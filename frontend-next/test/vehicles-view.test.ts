@@ -87,11 +87,7 @@ describe("VehiclesView — create", () => {
     await flushPromises();
 
     expect(put).toHaveBeenCalledTimes(1);
-    expect(put.mock.calls[0]![0].map((v) => v.deviceId)).toEqual([
-      "agv-1",
-      "agv-2",
-      "agv-9",
-    ]);
+    expect(put.mock.calls[0]![0].map((v) => v.deviceId)).toEqual(["agv-1", "agv-2", "agv-9"]);
   });
 
   it("空 ID 被前端拦下，不发请求", async () => {

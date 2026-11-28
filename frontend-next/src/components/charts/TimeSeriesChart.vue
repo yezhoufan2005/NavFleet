@@ -136,12 +136,9 @@ let startedAt: number | null = null;
  * repaints the instant the series set changes. `seriesColor` reads the same slot-ordered palette
  * the chart uses, so a swatch always matches its line.
  */
-const legendRight = computed(
-  () => legendPosition === "right" && series.length > 1,
-);
+const legendRight = computed(() => legendPosition === "right" && series.length > 1);
 const seriesColor = (index: number): string =>
-  palette.value.series[index % palette.value.series.length] ??
-  palette.value.ink;
+  palette.value.series[index % palette.value.series.length] ?? palette.value.ink;
 
 /**
  * The data table's floor width: the sum of its measured column bases (时间 `w-44` + one `w-28` per
@@ -244,10 +241,7 @@ watch(
   option,
   (next) => {
     startedAt = performance.now();
-    chart?.setOption(
-      next,
-      streaming ? undefined : { replaceMerge: ["series", "legend"] },
-    );
+    chart?.setOption(next, streaming ? undefined : { replaceMerge: ["series", "legend"] });
     applyCursor();
   },
   { flush: "post" },
@@ -316,9 +310,7 @@ const columnHeader = (entry: TimeSeries): string => {
       v-if="!labelHidden || showTableToggle"
       class="flex items-center justify-between gap-3"
     >
-      <span v-if="!labelHidden" class="text-sm font-medium text-ink">{{
-        label
-      }}</span>
+      <span v-if="!labelHidden" class="text-sm font-medium text-ink">{{ label }}</span>
       <span v-else aria-hidden="true" />
       <UiButton
         v-if="showTableToggle"
@@ -332,11 +324,7 @@ const columnHeader = (entry: TimeSeries): string => {
     </figcaption>
 
     <!-- `v-if`, not `hidden`: see the watcher above for why the instance goes away. -->
-    <div
-      v-if="!showTable"
-      class="flex w-full gap-3"
-      :style="{ height: `${height}px` }"
-    >
+    <div v-if="!showTable" class="flex w-full gap-3" :style="{ height: `${height}px` }">
       <div
         ref="surface"
         class="h-full min-w-0 flex-1"
@@ -393,21 +381,12 @@ const columnHeader = (entry: TimeSeries): string => {
       <template #head>
         <tr>
           <th scope="col" class="px-3 py-2 font-medium">时间</th>
-          <th
-            v-for="entry in series"
-            :key="entry.name"
-            scope="col"
-            class="px-3 py-2 font-medium"
-          >
+          <th v-for="entry in series" :key="entry.name" scope="col" class="px-3 py-2 font-medium">
             {{ columnHeader(entry) }}
           </th>
         </tr>
       </template>
-      <tr
-        v-for="row in rows"
-        :key="row.stamp"
-        class="border-b border-border last:border-b-0"
-      >
+      <tr v-for="row in rows" :key="row.stamp" class="border-b border-border last:border-b-0">
         <th
           scope="row"
           class="px-3 py-1.5 font-mono text-xs font-normal whitespace-nowrap text-ink-muted"

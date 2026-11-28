@@ -41,9 +41,7 @@ if (!existsSync(DIST)) {
 const html = readFileSync(join(DIST, "index.html"), "utf8");
 // Same-origin absolute URLs only: that is how Vite emits entry, preload and asset
 // references, and it keeps an external CDN URL from being counted as local weight.
-const referenced = [...html.matchAll(/(?:src|href)="\/([^"]+)"/g)].map(
-  (m) => m[1],
-);
+const referenced = [...html.matchAll(/(?:src|href)="\/([^"]+)"/g)].map((m) => m[1]);
 const paths = [...new Set(referenced)].sort();
 
 let raw = 0;

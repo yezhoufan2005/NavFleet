@@ -77,21 +77,15 @@ const { palette } = useChartTheme();
  */
 const historyColors = computed(() => {
   const slots = palette.value.series;
-  return [slots[0], slots[2], slots[1]].filter((color): color is string =>
-    Boolean(color),
-  );
+  return [slots[0], slots[2], slots[1]].filter((color): color is string => Boolean(color));
 });
 
 /** Reads this metric off a persisted sample; shape-tolerant, value coerced by the caller. */
 const pickSample = (sample: HistorySample): unknown =>
-  (sample.measurements?.vehicleInfo as Record<string, unknown> | undefined)?.[
-    metric
-  ];
+  (sample.measurements?.vehicleInfo as Record<string, unknown> | undefined)?.[metric];
 
 /** `[epoch ms, value]` pairs from samples, nulls and non-finite stamps dropped, oldest first. */
-const toBufferPoints = (
-  samples: readonly HistorySample[],
-): [number, number][] => {
+const toBufferPoints = (samples: readonly HistorySample[]): [number, number][] => {
   const points: [number, number][] = [];
   for (const sample of samples) {
     const ts = new Date(sample.ts).getTime();
@@ -179,10 +173,7 @@ const loadHistory = async (id: string): Promise<void> => {
   } catch (error) {
     if (!isCurrent()) return;
     historyStatus.value = "error";
-    historyError.value = loadErrorMessage(
-      error,
-      "历史数据加载失败，请稍后重试",
-    );
+    historyError.value = loadErrorMessage(error, "历史数据加载失败，请稍后重试");
   }
 };
 
@@ -227,9 +218,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <section
-    class="flex flex-col gap-3 rounded-md border border-border bg-surface-raised p-4"
-  >
+  <section class="flex flex-col gap-3 rounded-md border border-border bg-surface-raised p-4">
     <header class="flex items-center justify-between gap-3">
       <UiSegmented
         :model-value="mode"
@@ -282,11 +271,7 @@ onMounted(() => {
         :style="{ height: `${CHART_HEIGHT}px` }"
         label="正在加载历史数据"
       />
-      <p
-        v-else-if="historyStatus === 'error'"
-        class="text-sm text-critical-ink"
-        role="alert"
-      >
+      <p v-else-if="historyStatus === 'error'" class="text-sm text-critical-ink" role="alert">
         {{ historyError }}
       </p>
       <p v-else-if="!historyHasData" class="text-sm text-ink-muted">
@@ -311,19 +296,10 @@ onMounted(() => {
         <!-- One column per day, rows keyed by time-of-day (HH:mm) — 三天各一列. Pinned to the
              chart height so switching 图表 ⇆ 数据表 never changes the card's size. Columns follow
              the shared width standard: 时间 and each day column sized, slack spread evenly. -->
-        <UiScrollTable
-          v-else
-          :label="historyLabel"
-          :height="CHART_HEIGHT"
-          min-width="22rem"
-        >
+        <UiScrollTable v-else :label="historyLabel" :height="CHART_HEIGHT" min-width="22rem">
           <template #colgroup>
             <col class="w-16" />
-            <col
-              v-for="day in history.table.dayLabels"
-              :key="day"
-              class="w-24"
-            />
+            <col v-for="day in history.table.dayLabels" :key="day" class="w-24" />
           </template>
           <template #head>
             <tr>

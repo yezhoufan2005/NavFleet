@@ -125,9 +125,7 @@ const SILENT_LABELS: Record<string, string> = {
   quiet: "免打扰中",
 };
 
-const soundLabel = computed(
-  () => SILENT_LABELS[sound.silentReason.value] ?? "告警响应",
-);
+const soundLabel = computed(() => SILENT_LABELS[sound.silentReason.value] ?? "告警响应");
 
 /**
  * Which of the silent states is worth a warning colour.
@@ -138,9 +136,7 @@ const soundLabel = computed(
  * chose is how a console teaches its operators to ignore amber.
  */
 const SOUND_WARNS = new Set(["locked", "pending"]);
-const soundIsWarning = computed(() =>
-  SOUND_WARNS.has(sound.silentReason.value),
-);
+const soundIsWarning = computed(() => SOUND_WARNS.has(sound.silentReason.value));
 
 const soundTitle = computed(() => {
   switch (sound.silentReason.value) {
@@ -251,9 +247,7 @@ const NAV_TOGGLE_LABELS: Record<SidebarMode, string> = {
            to 477px and every page scrolled sideways, and this heading was 120 of the
            excess. It has to stay in the accessibility tree either way — it is the
            document's `h1` — so it goes visually-hidden, not away. -->
-      <h1
-        class="sr-only text-md font-semibold whitespace-nowrap text-ink sm:not-sr-only"
-      >
+      <h1 class="sr-only text-md font-semibold whitespace-nowrap text-ink sm:not-sr-only">
         智能车队监控平台
       </h1>
       <span
@@ -264,10 +258,7 @@ const NAV_TOGGLE_LABELS: Record<SidebarMode, string> = {
       >
     </span>
 
-    <span
-      class="hidden h-5 w-px shrink-0 bg-border md:block"
-      aria-hidden="true"
-    />
+    <span class="hidden h-5 w-px shrink-0 bg-border md:block" aria-hidden="true" />
 
     <AppBreadcrumbs class="hidden md:block" />
 
@@ -281,10 +272,7 @@ const NAV_TOGGLE_LABELS: Record<SidebarMode, string> = {
       >
         <span
           class="size-2 shrink-0 rounded-full"
-          :class="[
-            TONE_DOT[connection.tone],
-            { 'realtime-dot': connection.tone === 'ok' },
-          ]"
+          :class="[TONE_DOT[connection.tone], { 'realtime-dot': connection.tone === 'ok' }]"
           aria-hidden="true"
         />
         <span class="whitespace-nowrap">{{ connection.label }}</span>
@@ -359,8 +347,7 @@ const NAV_TOGGLE_LABELS: Record<SidebarMode, string> = {
     box-shadow: 0 0 0 0 color-mix(in oklch, var(--color-brand) 45%, transparent);
   }
   70% {
-    box-shadow: 0 0 0 6px
-      color-mix(in oklch, var(--color-brand) 0%, transparent);
+    box-shadow: 0 0 0 6px color-mix(in oklch, var(--color-brand) 0%, transparent);
   }
   100% {
     box-shadow: 0 0 0 0 color-mix(in oklch, var(--color-brand) 0%, transparent);

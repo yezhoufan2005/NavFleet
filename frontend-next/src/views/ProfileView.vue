@@ -68,9 +68,7 @@ const roleLabel = computed(() => {
 
 /** The avatar letter: the first character of the display name (or username). */
 const initial = computed(() =>
-  (profile.value?.displayName || profile.value?.username || "?")
-    .slice(0, 1)
-    .toUpperCase(),
+  (profile.value?.displayName || profile.value?.username || "?").slice(0, 1).toUpperCase(),
 );
 
 /** `今天` / `N 天前` — how stale a password is, at a glance. */
@@ -105,11 +103,7 @@ clearOn(fDisplayName, "displayName");
 clearOn(fEmail, "email");
 clearOn(fPhone, "phone");
 
-const editSnapshot = useDirtySnapshot(() => [
-  fDisplayName.value,
-  fEmail.value,
-  fPhone.value,
-]);
+const editSnapshot = useDirtySnapshot(() => [fDisplayName.value, fEmail.value, fPhone.value]);
 
 const openEdit = (): void => {
   const account = profile.value;
@@ -167,12 +161,7 @@ const CAPABILITY_AREAS: readonly {
   { label: "报表", capabilities: ["reports:write"] },
   {
     label: "部署",
-    capabilities: [
-      "vehicles:write",
-      "formations:write",
-      "scenes:write",
-      "codebook:write",
-    ],
+    capabilities: ["vehicles:write", "formations:write", "scenes:write", "codebook:write"],
   },
   {
     label: "系统",
@@ -201,8 +190,7 @@ const sourceOf = (capability: Capability): string => {
   return sources.join("、") || "管理员授予";
 };
 
-const held = (capability: Capability): boolean =>
-  auth.state.capabilities.includes(capability);
+const held = (capability: Capability): boolean => auth.state.capabilities.includes(capability);
 
 const capabilityAreas = computed(() =>
   CAPABILITY_AREAS.map((area) => ({
@@ -219,10 +207,7 @@ const capabilityAreas = computed(() =>
 );
 
 const heldCount = computed(
-  () =>
-    capabilityAreas.value
-      .flatMap((area) => area.items)
-      .filter((item) => item.held).length,
+  () => capabilityAreas.value.flatMap((area) => area.items).filter((item) => item.held).length,
 );
 // ── Change password ──────────────────────────────────────────────────────────
 const oldPassword = ref("");
@@ -242,9 +227,7 @@ const passwordRules = computed(() => [
   { label: "含数字", met: /\d/.test(newPassword.value) },
   {
     label: "两次输入一致",
-    met:
-      confirmPassword.value !== "" &&
-      newPassword.value === confirmPassword.value,
+    met: confirmPassword.value !== "" && newPassword.value === confirmPassword.value,
   },
 ]);
 
@@ -265,10 +248,7 @@ const submitPassword = async (): Promise<void> => {
   }
   changing.value = true;
   try {
-    const result = await auth.changePassword(
-      oldPassword.value,
-      newPassword.value,
-    );
+    const result = await auth.changePassword(oldPassword.value, newPassword.value);
     if (result.ok) {
       notify("密码已修改，其他设备的登录已失效", { type: "success" });
       oldPassword.value = "";
@@ -296,9 +276,7 @@ const confirmTarget = ref<SessionRecordView | null>(null);
 const confirmOthers = ref(false);
 const revoking = ref(false);
 
-const otherCount = computed(
-  () => sessions.value.filter((session) => !session.current).length,
-);
+const otherCount = computed(() => sessions.value.filter((session) => !session.current).length);
 
 const loadSessions = async (): Promise<void> => {
   if (status.value === "ready") refreshing.value = true;
@@ -331,9 +309,7 @@ const confirmRevoke = async (): Promise<void> => {
       await auth.logout();
       return;
     }
-    sessions.value = sessions.value.filter(
-      (s) => s.sessionId !== target.sessionId,
-    );
+    sessions.value = sessions.value.filter((s) => s.sessionId !== target.sessionId);
     notify("已下线该设备", { type: "success" });
     void loadActivity();
   } finally {
@@ -375,14 +351,11 @@ const loadActivity = async (): Promise<void> => {
 
 /** 本人 for the caller's own rows; an administrator's username for what was done to them. */
 const actorLabel = (actor: string): string =>
-  actor === (profile.value?.username ?? auth.state.user?.username)
-    ? "本人"
-    : actor;
+  actor === (profile.value?.username ?? auth.state.user?.username) ? "本人" : actor;
 
 const originLabel = (row: AccountActivity): string =>
-  [row.ip, row.userAgent ? describeUserAgent(row.userAgent) : ""]
-    .filter(Boolean)
-    .join(" · ") || "—";
+  [row.ip, row.userAgent ? describeUserAgent(row.userAgent) : ""].filter(Boolean).join(" · ") ||
+  "—";
 
 onMounted(() => {
   void loadProfile();
@@ -450,17 +423,11 @@ watch(editing, (open) => {
               >
             </div>
             <p class="m-0 text-xs text-ink-subtle" :class="textClasses.body">
-              <span class="font-mono" :class="textClasses.id">{{
-                profile.username
-              }}</span>
+              <span class="font-mono" :class="textClasses.id">{{ profile.username }}</span>
               · 创建于 {{ formatStamp(profile.createdAt) }}
             </p>
           </div>
-          <UiButton
-            variant="secondary"
-            size="sm"
-            class="shrink-0"
-            @click="openEdit"
+          <UiButton variant="secondary" size="sm" class="shrink-0" @click="openEdit"
             >编辑资料</UiButton
           >
         </div>
@@ -473,10 +440,7 @@ watch(editing, (open) => {
             class="flex min-w-0 flex-col gap-0.5"
           >
             <dt class="text-2xs text-ink-subtle">{{ field.label }}</dt>
-            <dd
-              class="m-0 text-sm text-ink tabular-nums"
-              :class="textClasses.body"
-            >
+            <dd class="m-0 text-sm text-ink tabular-nums" :class="textClasses.body">
               {{ field.value }}
             </dd>
           </div>
@@ -486,18 +450,9 @@ watch(editing, (open) => {
 
     <!-- Two cards in a row, equal height: what the account may do, and its password. -->
     <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
-      <UiCard
-        as="section"
-        class="flex flex-col"
-        aria-labelledby="profile-access-heading"
-      >
+      <UiCard as="section" class="flex flex-col" aria-labelledby="profile-access-heading">
         <template #header>
-          <h3
-            id="profile-access-heading"
-            class="text-md font-semibold text-ink"
-          >
-            我的权限
-          </h3>
+          <h3 id="profile-access-heading" class="text-md font-semibold text-ink">我的权限</h3>
         </template>
         <template #actions>
           <span
@@ -516,9 +471,7 @@ watch(editing, (open) => {
                 v-if="profile || auth.state.user"
                 class="text-xs text-ink-muted"
                 :class="textClasses.body"
-                >{{
-                  ROLE_SUMMARY[(profile?.role ?? auth.state.user?.role)!]
-                }}</span
+                >{{ ROLE_SUMMARY[(profile?.role ?? auth.state.user?.role)!] }}</span
               >
             </span>
           </div>
@@ -527,10 +480,7 @@ watch(editing, (open) => {
                dashed and muted — so the card says what is possible as well as what is held. -->
           <div class="flex min-w-0 items-baseline gap-3">
             <span class="w-16 shrink-0 text-2xs text-ink-subtle">能力</span>
-            <dl
-              class="m-0 flex min-w-0 flex-1 flex-col gap-2"
-              aria-label="能力清单"
-            >
+            <dl class="m-0 flex min-w-0 flex-1 flex-col gap-2" aria-label="能力清单">
               <div
                 v-for="area in capabilityAreas"
                 :key="area.label"
@@ -564,37 +514,24 @@ watch(editing, (open) => {
 
           <!-- 用户组: each group, what it is for, and the roles it hands its members. -->
           <div class="flex min-w-0 items-baseline gap-3">
-            <span class="w-16 shrink-0 text-2xs text-ink-subtle"
-              >所属用户组</span
-            >
-            <span v-if="!profile?.groups.length" class="text-ink-muted"
-              >未加入任何用户组</span
-            >
-            <ul
-              v-else
-              class="m-0 flex min-w-0 flex-1 list-none flex-col gap-2 p-0"
-            >
+            <span class="w-16 shrink-0 text-2xs text-ink-subtle">所属用户组</span>
+            <span v-if="!profile?.groups.length" class="text-ink-muted">未加入任何用户组</span>
+            <ul v-else class="m-0 flex min-w-0 flex-1 list-none flex-col gap-2 p-0">
               <li
                 v-for="group in profile.groups"
                 :key="group.name"
                 class="flex min-w-0 flex-col gap-0.5 rounded-sm border border-border bg-surface px-2.5 py-1.5"
               >
-                <span
-                  v-overflow-title
-                  class="font-medium text-ink"
-                  :class="textClasses.field"
-                  >{{ group.name }}</span
-                >
+                <span v-overflow-title class="font-medium text-ink" :class="textClasses.field">{{
+                  group.name
+                }}</span>
                 <span
                   v-if="group.description"
                   class="text-xs text-ink-muted"
                   :class="textClasses.body"
                   >{{ group.description }}</span
                 >
-                <span
-                  class="text-2xs text-ink-subtle"
-                  :class="textClasses.body"
-                >
+                <span class="text-2xs text-ink-subtle" :class="textClasses.body">
                   {{
                     group.roles.length
                       ? `授予角色：${group.roles.map((r) => r.name).join("、")}`
@@ -618,12 +555,7 @@ watch(editing, (open) => {
       </UiCard>
       <UiCard as="section" aria-labelledby="profile-password-heading">
         <template #header>
-          <h3
-            id="profile-password-heading"
-            class="text-md font-semibold text-ink"
-          >
-            修改密码
-          </h3>
+          <h3 id="profile-password-heading" class="text-md font-semibold text-ink">修改密码</h3>
         </template>
         <template #actions>
           <label class="flex items-center gap-1.5 text-xs text-ink-muted">
@@ -636,11 +568,7 @@ watch(editing, (open) => {
             显示密码
           </label>
         </template>
-        <form
-          class="flex flex-col gap-3"
-          :aria-busy="changing"
-          @submit.prevent="submitPassword"
-        >
+        <form class="flex flex-col gap-3" :aria-busy="changing" @submit.prevent="submitPassword">
           <label class="flex flex-col gap-1.5">
             <span class="text-sm font-medium text-ink">当前密码</span>
             <UiInput
@@ -690,10 +618,7 @@ watch(editing, (open) => {
               :class="rule.met ? 'text-brand-ink' : 'text-ink-subtle'"
             >
               <span aria-hidden="true">{{ rule.met ? "✓" : "○" }}</span>
-              {{ rule.label
-              }}<span class="sr-only">{{
-                rule.met ? "，已满足" : "，未满足"
-              }}</span>
+              {{ rule.label }}<span class="sr-only">{{ rule.met ? "，已满足" : "，未满足" }}</span>
             </li>
           </ul>
           <p
@@ -703,16 +628,10 @@ watch(editing, (open) => {
           >
             {{ formError }}
           </p>
-          <UiButton
-            type="submit"
-            :disabled="changing"
-            class="mt-auto self-start"
-          >
+          <UiButton type="submit" :disabled="changing" class="mt-auto self-start">
             {{ changing ? "提交中…" : "修改密码" }}
           </UiButton>
-          <p class="m-0 text-2xs text-ink-subtle">
-            修改后其他设备上的登录会立即失效，本机保持登录
-          </p>
+          <p class="m-0 text-2xs text-ink-subtle">修改后其他设备上的登录会立即失效，本机保持登录</p>
         </form>
       </UiCard>
     </div>
@@ -723,46 +642,22 @@ watch(editing, (open) => {
       :aria-busy="status === 'loading'"
     >
       <template #header>
-        <h3
-          id="profile-sessions-heading"
-          class="text-md font-semibold text-ink"
-        >
-          我的会话
-        </h3>
+        <h3 id="profile-sessions-heading" class="text-md font-semibold text-ink">我的会话</h3>
       </template>
       <template v-if="status === 'ready' && otherCount > 0" #actions>
         <UiButton variant="secondary" size="sm" @click="confirmOthers = true"
           >下线其他设备</UiButton
         >
       </template>
-      <UiLoading
-        v-if="status === 'loading'"
-        label="正在加载会话"
-        :rows="2"
-        :columns="5"
-        action
-      />
-      <p
-        v-else-if="status === 'error'"
-        class="m-0 text-sm text-critical-ink"
-        role="alert"
-      >
+      <UiLoading v-if="status === 'loading'" label="正在加载会话" :rows="2" :columns="5" action />
+      <p v-else-if="status === 'error'" class="m-0 text-sm text-critical-ink" role="alert">
         无法加载会话列表
       </p>
-      <p
-        v-else-if="sessions.length === 0"
-        class="m-0 text-sm text-ink-muted"
-        role="status"
-      >
+      <p v-else-if="sessions.length === 0" class="m-0 text-sm text-ink-muted" role="status">
         暂无活跃会话
       </p>
       <UiBusyRegion v-else :busy="refreshing">
-        <div
-          :class="tableClasses.wrapper"
-          tabindex="0"
-          role="region"
-          aria-label="我的会话列表"
-        >
+        <div :class="tableClasses.wrapper" tabindex="0" role="region" aria-label="我的会话列表">
           <table :class="[tableClasses.table, 'table-fixed', 'min-w-[44rem]']">
             <caption class="sr-only">
               当前账号的活跃登录会话
@@ -787,11 +682,7 @@ watch(editing, (open) => {
               </tr>
             </thead>
             <tbody>
-              <tr
-                v-for="s in sessions"
-                :key="s.sessionId"
-                :class="tableClasses.row"
-              >
+              <tr v-for="s in sessions" :key="s.sessionId" :class="tableClasses.row">
                 <td class="px-3 py-2 text-ink">
                   <span class="flex min-w-0 items-center gap-2">
                     <span
@@ -821,9 +712,7 @@ watch(editing, (open) => {
                   {{ formatTime(s.lastSeenAt) }}
                 </td>
                 <td class="px-3 py-2 text-right">
-                  <UiButton variant="ghost" size="sm" @click="confirmTarget = s"
-                    >下线</UiButton
-                  >
+                  <UiButton variant="ghost" size="sm" @click="confirmTarget = s">下线</UiButton>
                 </td>
               </tr>
             </tbody>
@@ -838,34 +727,17 @@ watch(editing, (open) => {
     >
       <template #header>
         <div class="flex flex-col gap-0.5">
-          <h3
-            id="profile-activity-heading"
-            class="text-md font-semibold text-ink"
-          >
-            账户活动
-          </h3>
+          <h3 id="profile-activity-heading" class="text-md font-semibold text-ink">账户活动</h3>
           <p class="m-0 text-2xs text-ink-subtle">
             最近 10 条：登录、密码与资料修改、会话下线，以及管理员对本账号的操作
           </p>
         </div>
       </template>
-      <UiLoading
-        v-if="activityStatus === 'loading'"
-        label="正在加载账户活动"
-        :columns="5"
-      />
-      <p
-        v-else-if="activityStatus === 'error'"
-        class="m-0 text-sm text-critical-ink"
-        role="alert"
-      >
+      <UiLoading v-if="activityStatus === 'loading'" label="正在加载账户活动" :columns="5" />
+      <p v-else-if="activityStatus === 'error'" class="m-0 text-sm text-critical-ink" role="alert">
         无法加载账户活动
       </p>
-      <p
-        v-else-if="activity.length === 0"
-        class="m-0 text-sm text-ink-muted"
-        role="status"
-      >
+      <p v-else-if="activity.length === 0" class="m-0 text-sm text-ink-muted" role="status">
         暂无记录
       </p>
       <div
@@ -901,29 +773,18 @@ watch(editing, (open) => {
               :key="`${row.ts}-${row.action}-${index}`"
               :class="tableClasses.row"
             >
-              <td
-                class="px-3 py-2 whitespace-nowrap text-ink-muted tabular-nums"
-              >
+              <td class="px-3 py-2 whitespace-nowrap text-ink-muted tabular-nums">
                 {{ formatTime(row.ts) }}
               </td>
               <td class="px-3 py-2 text-ink" :class="textClasses.cell">
                 {{ actionLabel(row.action) }}
               </td>
               <td class="px-3 py-2">
-                <span
-                  :class="
-                    row.outcome === 'failure'
-                      ? 'text-critical-ink'
-                      : 'text-ink-muted'
-                  "
-                  >{{ row.outcome === "failure" ? "失败" : "成功" }}</span
-                >
+                <span :class="row.outcome === 'failure' ? 'text-critical-ink' : 'text-ink-muted'">{{
+                  row.outcome === "failure" ? "失败" : "成功"
+                }}</span>
               </td>
-              <td
-                v-overflow-title
-                class="px-3 py-2 text-ink-muted"
-                :class="textClasses.cell"
-              >
+              <td v-overflow-title class="px-3 py-2 text-ink-muted" :class="textClasses.cell">
                 {{ actorLabel(row.actor) }}
               </td>
               <td
@@ -952,11 +813,7 @@ watch(editing, (open) => {
         }
       "
     >
-      <form
-        class="flex flex-col gap-3"
-        :aria-busy="saving"
-        @submit.prevent="submitProfile"
-      >
+      <form class="flex flex-col gap-3" :aria-busy="saving" @submit.prevent="submitProfile">
         <label class="flex flex-col gap-1">
           <span class="text-sm font-medium text-ink"
             >显示名 <span class="text-critical-ink">*</span></span
