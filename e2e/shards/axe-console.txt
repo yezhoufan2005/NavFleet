@@ -1,6 +1,0 @@
-# The whole console axe audit. The non-axe CI shards exclude it with --test-list-invert (see the
-# e2e job in .github/workflows/ci.yml), so a new spec file needs no entry anywhere. It is about 45%
-# of the suite's time in one file, and Playwright shards by file and count, not time, so it runs
-# on two shards of its own instead, split by theme in axe-console-light.txt and
-# axe-console-dark.txt.
-[console] › console-accessibility.spec.ts

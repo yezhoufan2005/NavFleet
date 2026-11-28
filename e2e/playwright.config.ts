@@ -3,8 +3,8 @@ import path from "node:path";
 import {
   BACKEND_PORT,
   BACKEND_URL,
-  CONSOLE_PORT,
-  CONSOLE_URL,
+  FRONTEND_PORT,
+  FRONTEND_URL,
   REPO_ROOT,
   backendEnv,
   frontendEnv,
@@ -85,7 +85,7 @@ export default defineConfig({
     ],
   ],
   use: {
-    baseURL: CONSOLE_URL,
+    baseURL: FRONTEND_URL,
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
     video: "off",
@@ -98,14 +98,14 @@ export default defineConfig({
     {
       name: "seed",
       testMatch: /.*\.setup\.ts/,
-      use: { baseURL: CONSOLE_URL },
+      use: { baseURL: FRONTEND_URL },
     },
     {
-      name: "console",
+      name: "frontend",
       testMatch: SPECS,
       use: {
         ...devices["Desktop Chrome"],
-        baseURL: CONSOLE_URL,
+        baseURL: FRONTEND_URL,
         viewport: { width: 1440, height: 900 },
         channel: BROWSER_CHANNEL,
       },
@@ -129,9 +129,9 @@ export default defineConfig({
       // The dev server, not `vite preview`: only dev proxies /api, /ws, /health
       // and /scene-maps to the backend. The trailing --port wins over the one in
       // the workspace `dev` script.
-      command: `npm run dev -w navfleet-console -- --port ${CONSOLE_PORT}`,
+      command: `npm run dev -w navfleet-frontend -- --port ${FRONTEND_PORT}`,
       cwd: REPO_ROOT,
-      url: CONSOLE_URL,
+      url: FRONTEND_URL,
       env: frontendEnv,
       reuseExistingServer: false,
       timeout: 120_000,
@@ -140,7 +140,7 @@ export default defineConfig({
   metadata: {
     ports: {
       backend: BACKEND_PORT,
-      console: CONSOLE_PORT,
+      frontend: FRONTEND_PORT,
     },
   },
 });

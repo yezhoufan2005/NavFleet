@@ -31,7 +31,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const STYLES = resolve(HERE, "..", "..", "frontend-next", "src", "styles");
+const STYLES = resolve(HERE, "..", "..", "frontend", "src", "styles");
 
 /** 待检的配对：前景（图形）× 背景（底图）× 下限与依据。 */
 const PAIRS = [
@@ -46,7 +46,7 @@ const PAIRS = [
  *
  * 它们**总是带透明度画的**，所以不能像上面那样单独判 —— 透明色的对比度取决于它叠在什么
  * 上面。这里叠的东西是确定的（`ros-canvas`），alpha 也是确定的：栅格化时 obstacle 的
- * alpha 下限是 164/255、floor 的默认值是 82/255（见 `frontend-next/src/lib/fleet/pointCloud.ts` 的 `paintOccupancy`）。
+ * alpha 下限是 164/255、floor 的默认值是 82/255（见 `frontend/src/lib/fleet/pointCloud.ts` 的 `paintOccupancy`）。
  * 所以按"最不利但真实会出现"的 alpha 合成后再判。
  *
  * 第三组是这里最要紧的一组：obstacle 与 floor 编码的是**两件不同的事**（撞得到 / 开得过），

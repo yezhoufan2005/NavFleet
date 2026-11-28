@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # NavFleet 整栈启动与验收检查
 #
-# 用 Docker Compose 起完整栈（nginx / web / backend / mongo / mosquitto），默认叠加演示车队
+# 用 Docker Compose 起完整栈（nginx / frontend / backend / mongo / mosquitto），默认叠加演示车队
 # （docker-compose.demo.yml：模拟器 sim + 本机收件箱 mailpit），等到全部健康，注入演示账号/记录，
 # 然后**逐条断言**边缘路由、鉴权边界、探针、指标与业务接口。断言全过才返回 0，可直接当验收门禁用。
 #
@@ -160,11 +160,11 @@ fi
 # ---------------------------------------------------------------------------
 # 起栈
 # ---------------------------------------------------------------------------
-SERVICES=(nginx web backend mongo mosquitto)
+SERVICES=(nginx frontend backend mongo mosquitto)
 [[ "$DO_MOCK" == "1" ]] && SERVICES+=(sim)
 # 演示路径按名字分两步起服务，叠加进来的监控服务（prometheus、exporter 等）也得点名，否则
 # --no-deps 不会带起它们，监控断言只在上次留下了容器时才碰巧通过。
-PLATFORM_SERVICES=(nginx web backend)
+PLATFORM_SERVICES=(nginx frontend backend)
 if [[ "$MONITORING" == "1" ]]; then
   while read -r svc; do
     [[ " ${SERVICES[*]} mailpit " == *" ${svc} "* ]] || PLATFORM_SERVICES+=("$svc")
@@ -174,7 +174,7 @@ fi
 if [[ "$CHECK_ONLY" == "0" ]]; then
   # compose 从**当前磁盘上的文件**构建镜像（context 是仓库根），不是从某个 git 提交。所以工作树脏
   # ——有人正在改、或切分支/编辑改到一半——镜像就会装进半成品，`vue-tsc` 等构建步骤随机报错（这正是
-  # 之前几次 `npm run build -w navfleet-console` 在 vue-tsc 处莫名失败的根因：构建发生在编辑中途）。
+  # 之前几次 `npm run build -w navfleet-frontend` 在 vue-tsc 处莫名失败的根因：构建发生在编辑中途）。
   # 开工前先把构建依据亮出来，脏树默认拦下，确认是在测本地改动再 --allow-dirty 放行。
   HEAD_DESC="$(git -C "$ROOT" log --oneline -1 2>/dev/null || echo '(非 git 仓库)')"
   echo "构建依据 HEAD：${HEAD_DESC}"
@@ -228,11 +228,13 @@ if [[ "$CHECK_ONLY" == "0" ]]; then
     done
     [[ "$sim_ready" == "1" ]] || { echo "  模拟器 2 小时内未就绪"; compose logs --tail 30 sim; exit 1; }
     # --no-deps：依赖刚才已起好；不带它，force-recreate 会把模拟器也重建一遍。
-    if ! compose up -d --force-recreate --no-deps "${PLATFORM_SERVICES[@]}" \
+    # --remove-orphans: a service renamed or dropped since the last run (e.g. `web` → `frontend`)
+    # would otherwise keep its old container running beside the new one.
+    if ! compose up -d --force-recreate --remove-orphans --no-deps "${PLATFORM_SERVICES[@]}" \
       >>/tmp/navfleet-verify-up.log 2>&1; then
       echo "compose up 失败，最后 30 行："; tail -30 /tmp/navfleet-verify-up.log; exit 1
     fi
-  elif ! compose up -d --build --force-recreate >/tmp/navfleet-verify-up.log 2>&1; then
+  elif ! compose up -d --build --force-recreate --remove-orphans >/tmp/navfleet-verify-up.log 2>&1; then
     echo "compose up 失败，最后 30 行："; tail -30 /tmp/navfleet-verify-up.log; exit 1
   fi
 

@@ -18,7 +18,7 @@ NavFleet（智能车队监控平台）是一个面向 AGV、巡检车、无人�
 
 ### 前端
 
-控制台在 `frontend-next/`：
+控制台在 `frontend/`：
 
 - Vue 3（`<script setup lang="ts">`，全量 TypeScript）
 - Vite
@@ -118,7 +118,7 @@ NavFleet/
 │  ├─ test/                  # Vitest 单测
 │  ├─ package.json
 │  └─ Dockerfile
-├─ frontend-next/            # 控制台（navfleet-console）
+├─ frontend/            # 控制台（navfleet-frontend）
 │  ├─ src/
 │  │  ├─ views/              # Overview / Devices / DeviceDetail / Alerts / AlertHistory
 │  │  │                      # Reports / Wall / Profile / NotFound + admin/（Admin /
@@ -293,7 +293,7 @@ PR #28 按职责拆开：
 
 ## 6. 前端模块
 
-控制台用 web history 路由，所以镜像自带一份 nginx conf（`frontend-next/nginx.conf`），把任何未知路径
+控制台用 web history 路由，所以镜像自带一份 nginx conf（`frontend/nginx.conf`），把任何未知路径
 回给 `index.html`。**副作用**：边缘上任何没被显式代理的路径（例如 `/metrics`）返回 200 + HTML
 而不是 404，见 `deploy/docs/deployment.md` 第 9 节。
 
@@ -712,14 +712,14 @@ Compose 服务与镜像：
 | 服务        | 镜像                                      | 说明                                                      |
 | ----------- | ----------------------------------------- | --------------------------------------------------------- |
 | `nginx`     | `nginxinc/nginx-unprivileged:1.27-alpine` | 边缘入口，唯一有宿主端口映射的那一段                      |
-| `web`       | 本地构建 `frontend-next/Dockerfile`       | 被服务的那套 SPA（见下）                                  |
+| `frontend`  | 本地构建 `frontend/Dockerfile`            | 被服务的那套 SPA（见下）                                  |
 | `backend`   | 本地构建 `backend/Dockerfile`             | API / WebSocket / MQTT 客户端 / 配置热加载                |
 | `mongo`     | **`mongo:7.0`**                           | 钉 7.0 而不是 8.0，理由见 `deploy/docs/deployment.md` 3.1 |
 | `mosquitto` | `eclipse-mosquitto:2.0`                   | broker，已关匿名 + 双向 ACL                               |
 
 边缘 nginx 对 JSON、JS、CSS、SVG、文本响应开 gzip（`locations.conf`，HTTP 与 TLS 入口共用）。
 
-回滚控制台用 `deploy/docker-compose.rollback.yml`，它只把 `web` 换成已发布的镜像。叠加文件都不改基础编排。
+回滚控制台用 `deploy/docker-compose.rollback.yml`，它只把 `frontend` 换成已发布的镜像。叠加文件都不改基础编排。
 
 `mongo` 钉 7.0 的一句话版本：**本项目一行代码都不需要 8.0**（时序集合、TTL、`collMod`、唯一
 索引都是 7.0 就有的），而 8.0+ 在 Linux 内核 6.19–7.0.13 上拒绝启动（SERVER-121912）。
@@ -734,7 +734,7 @@ Compose 服务与镜像：
 - Backend → Mosquitto：`mqtt://mosquitto:1883`（带 `MQTT_SUBSCRIBER_*` 凭据）
 - Backend → Mongo：`mongodb://<user>:<pass>@mongo:27017/fleet_monitor?authSource=admin`
 - Nginx → Backend：`http://backend:3000`
-- Nginx → Web：`http://web:8080` —— 控制台镜像用 `nginx-unprivileged`，以 uid 101 运行、
+- Nginx → Frontend：`http://frontend:8080` —— 控制台镜像用 `nginx-unprivileged`，以 uid 101 运行、
   容器内监听 **8080**（不是 80，非 root 绑不上特权端口）
 
 网络分三段（`edge` / `data` / `bus`），`backend` 是唯一同时在三段上的服务；`data` 是
@@ -744,7 +744,7 @@ Compose 服务与镜像：
 ## 13. 注意事项
 
 - 高德地图需填写 API Key 才可正常渲染，且它是 **Vite 构建期变量**、按 workspace 各自一份
-  （`frontend-next/.env` 与 `frontend/.env`）—— 改了必须重新构建镜像，改容器环境变量没有用。
+  （`frontend/.env` 与 `frontend/.env`）—— 改了必须重新构建镜像，改容器环境变量没有用。
 - 修改代码后需要重新构建 Docker 镜像。
 - 修改 `config-runtime` 中的 JSON 配置不需要重新构建（后端热加载）。
 - 修改 `.osm` 文件不需要重新构建，但浏览器需要刷新。

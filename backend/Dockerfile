@@ -16,7 +16,7 @@ ARG NPM_CONFIG_REGISTRY=https://registry.npmjs.org/
 COPY package.json package-lock.json ./
 COPY packages/shared/package.json ./packages/shared/
 COPY backend/package.json ./backend/
-COPY frontend-next/package.json ./frontend-next/
+COPY frontend/package.json ./frontend/
 RUN npm ci --ignore-scripts
 
 # Shared sources (bundled into the backend by esbuild — the backend imports runtime
@@ -51,7 +51,7 @@ ARG NPM_CONFIG_REGISTRY=https://registry.npmjs.org/
 COPY package.json package-lock.json ./
 COPY packages/shared/package.json ./packages/shared/
 COPY backend/package.json ./backend/
-COPY frontend-next/package.json ./frontend-next/
+COPY frontend/package.json ./frontend/
 RUN npm ci --omit=dev --ignore-scripts -w navfleet-backend --include-workspace-root \
   && npm cache clean --force
 

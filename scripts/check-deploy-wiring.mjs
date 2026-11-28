@@ -253,7 +253,7 @@ for (const target of includeTargets) {
   const directive = (block, name) =>
     block?.body.match(new RegExp(`^\\s*${name}\\s+(\\S+);`, "m"))?.[1] ?? null;
 
-  const fleetApi = read(join(ROOT, "frontend-next/src/lib/fleet/fleetApi.ts"));
+  const fleetApi = read(join(ROOT, "frontend/src/lib/fleet/fleetApi.ts"));
   const assetPath =
     fleetApi
       .match(/`(\/api\/[^`]*\/scenes\/)\$\{[^}]+\}(\/asset\/)\$\{[^}]+\}`/)

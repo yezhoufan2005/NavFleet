@@ -128,7 +128,7 @@ flowchart LR
 
 ## 页面地图
 
-前端 v3 控制台（`navfleet-console`）共 **20 条产品路由**，web history 模式。信息架构按「此刻 / 最近 /
+前端 v3 控制台（`navfleet-frontend`）共 **20 条产品路由**，web history 模式。信息架构按「此刻 / 最近 /
 那一段时间」三种问法组织，而不是把一切塞进一个仪表盘：
 
 | 路由                 | 页面            | 作用                                                                         |
@@ -225,7 +225,7 @@ scripts/dev.sh
 要验收**报表 / 会话 / 审计**页（这些靠 Mongo 聚合与落库，默认内存态 dev 后端没有），加 `--demo`：它
 额外起一个一次性 Mongo 容器并注入演示账号/角色/组与多日报表历史，前后端仍是热更新。
 
-高德地图 Key **按 workspace 各自一份**（`frontend-next/.env` 与 `frontend/.env`，都不进仓库）。缺了它
+高德地图 Key **按 workspace 各自一份**（`frontend/.env` 与 `frontend/.env`，都不进仓库）。缺了它
 GPS 面板显示「未配置 Key」、其余功能正常；`dev.sh` 会在文件缺失时提示一句。
 
 开发环境把 `ADMIN_PASSWORD` 留空时会创建 `admin / admin123` 并打印一条告警。**生产环境留空则拒绝创建
@@ -310,7 +310,7 @@ NavFleet/
 │  │  ├─ laneletOsm.ts   # Lanelet2 .osm 解析为 overlay
 │  │  └─ metrics.ts      # prom-client 注册表
 │  └─ test/              # Vitest + supertest
-├─ frontend-next/        # 控制台（navfleet-console）
+├─ frontend/        # 控制台（navfleet-frontend）
 │  ├─ src/               # 20 条产品路由、web history、Tailwind v4 双主题、Reka UI、ECharts（懒加载）
 │  └─ test/              # Vitest + jsdom + @vue/test-utils
 ├─ packages/shared/      # @navfleet/shared —— 领域类型单一来源
@@ -427,7 +427,7 @@ profile **之前**插值整个文件 —— profiled 服务上一个必填的 `$
 | `docker-compose.tls.yml`        | TLS 终止、HSTS、HTTP 308 跳转、`COOKIE_SECURE` 强制 true                  |
 | `docker-compose.monitoring.yml` | Prometheus + Alertmanager + Grafana，预置数据源、18 个面板、18 条告警规则 |
 | `docker-compose.backup.yml`     | 定时 mongodump，含恢复演练脚本                                            |
-| `docker-compose.rollback.yml`   | 回滚：`web` 改用已发布的控制台镜像                                        |
+| `docker-compose.rollback.yml`   | 回滚：`frontend` 改用已发布的镜像                                         |
 
 ```bash
 # 基础 + TLS + 监控
@@ -490,7 +490,7 @@ npm run check:deploy       # 部署接线：nginx 上游 / 叠加文件 / 镜像
 | 门禁     | 数量    | 说明                                                                                          |
 | -------- | ------- | --------------------------------------------------------------------------------------------- |
 | 后端测试 | **612** | Vitest + supertest：路由、鉴权、校验、迁移、错误中间件、WS、配置注册表、Mongo 语句形状        |
-| 前端测试 | **701** | Vitest + jsdom：store、实时链路、视图交互、composable（`navfleet-console`）                   |
+| 前端测试 | **701** | Vitest + jsdom：store、实时链路、视图交互、composable（`navfleet-frontend`）                  |
 | E2E      | **87**  | Playwright：登录、总览、地图、消息、历史回放、报表、大屏、404 + axe-core 无障碍审计（控制台） |
 | 覆盖率   | ratchet | 前后端各有阈值，只许上调，不许为了让红变绿而下调                                              |
 

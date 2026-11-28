@@ -1,11 +1,11 @@
 # 设计系统
 
-NavFleet 控制台（`frontend-next` / `navfleet-console`）的视觉系统。目标是**整套界面读起来像一个系统**，
+NavFleet 控制台（`frontend` / `navfleet-frontend`）的视觉系统。目标是**整套界面读起来像一个系统**，
 明暗两套主题一致、对比度达标。配色采 **GitHub Primer**（浅色 = Light default，深色 = dark_dimmed）。
 
 ## 令牌在哪、怎么分层
 
-全部令牌在 `frontend-next/src/styles/`，三层，组件只用最上面一层：
+全部令牌在 `frontend/src/styles/`，三层，组件只用最上面一层：
 
 | 文件           | 职责                                                                                              |
 | -------------- | ------------------------------------------------------------------------------------------------- |

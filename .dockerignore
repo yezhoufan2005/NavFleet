@@ -14,7 +14,7 @@ scripts
 node_modules
 **/node_modules
 backend/dist
-frontend-next/dist
+frontend/dist
 # the demo simulator's local checkpoint (dev.sh); the sim image keeps its state in a volume
 backend/.demo-sim
 

@@ -46,8 +46,11 @@ jobs:
         include:
           - name: backend
             dockerfile: backend/Dockerfile
-          - name: console
-            dockerfile: frontend-next/Dockerfile
+          - name: frontend
+            dockerfile: frontend/Dockerfile
+            # Pushed under its 1.7.x name too while 1.8.x is current, so a host still pulling
+            # `navfleet-console` keeps getting updates. Drop at 1.9.0.
+            legacy_image: navfleet-console
     steps:
       # The tag, not the default branch: this workflow now runs from the release
       # job on main, so without an explicit ref it would build main's tip and
@@ -85,7 +88,9 @@ jobs:
         id: meta
         uses: docker/metadata-action@v6
         with:
-          images: ghcr.io/${{ github.repository_owner }}/navfleet-${{ matrix.name }}
+          images: |
+            ghcr.io/${{ github.repository_owner }}/navfleet-${{ matrix.name }}
+            ${{ matrix.legacy_image && format('ghcr.io/{0}/{1}', github.repository_owner, matrix.legacy_image) || '' }}
           # `value:` supplies the version explicitly. The semver types normally
           # read it from `github.ref`, which is `refs/heads/main` here and would
           # yield no tags at all.
@@ -141,5 +146,8 @@ jobs:
       - name: Sign image (keyless)
         env:
           IMAGE: ghcr.io/${{ github.repository_owner }}/navfleet-${{ matrix.name }}
+          LEGACY_IMAGE: ${{ matrix.legacy_image && format('ghcr.io/{0}/{1}', github.repository_owner, matrix.legacy_image) || '' }}
           DIGEST: ${{ steps.build.outputs.digest }}
-        run: cosign sign --yes "${IMAGE}@${DIGEST}"
+        run: |
+          cosign sign --yes "${IMAGE}@${DIGEST}"
+          if [[ -n "$LEGACY_IMAGE" ]]; then cosign sign --yes "${LEGACY_IMAGE}@${DIGEST}"; fi

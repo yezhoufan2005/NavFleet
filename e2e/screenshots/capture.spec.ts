@@ -10,7 +10,7 @@
  * These are documentation artifacts, so this file deliberately does NOT use the
  * `browserIssues` guard from `support/fixtures.ts`: a screenshot run should not
  * fail because a page logged a benign console warning. Correctness of the pages
- * themselves is what the real `console-*` specs are for.
+ * themselves is what the specs under `e2e/specs/` are for.
  *
  * Some pages render an honest empty/degraded state here because the harness has
  * no MongoDB (reports aggregate from `telemetry_ts`; system-status shows Mongo
@@ -21,7 +21,7 @@ import { test, expect, chromium } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { ADMIN, CONSOLE_URL, REPO_ROOT, THEME_KEY } from "../support/harness";
+import { ADMIN, FRONTEND_URL, REPO_ROOT, THEME_KEY } from "../support/harness";
 import { buildSeedFrames, SEEDED_DEVICES } from "../support/seed";
 
 const OUT_DIR = join(REPO_ROOT, "docs", "screenshots");
@@ -61,7 +61,7 @@ test("capture console screenshots for the README", async ({ request }) => {
   // 2) Drive the console in a single desktop context.
   const browser = await chromium.launch();
   const context = await browser.newContext({
-    baseURL: CONSOLE_URL,
+    baseURL: FRONTEND_URL,
     viewport: { width: 1440, height: 900 },
   });
   const page = await context.newPage();

@@ -2,7 +2,7 @@
 
 ## 为什么需要人来看
 
-无障碍门禁（`e2e/specs/console-accessibility.spec.ts` + `support/axe.ts`）断言的是 axe 的
+无障碍门禁（`e2e/specs/accessibility.spec.ts` + `support/axe.ts`）断言的是 axe 的
 **violations** 桶里 serious / critical 为空。axe 的结果其实分四桶：
 
 - **violations** —— 确定违规。门禁在管。

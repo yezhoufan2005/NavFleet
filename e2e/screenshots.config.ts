@@ -3,8 +3,8 @@ import path from "node:path";
 import {
   BACKEND_PORT,
   BACKEND_URL,
-  CONSOLE_PORT,
-  CONSOLE_URL,
+  FRONTEND_PORT,
+  FRONTEND_URL,
   REPO_ROOT,
   backendEnv,
   frontendEnv,
@@ -30,14 +30,14 @@ export default defineConfig({
   outputDir: path.join(REPO_ROOT, "test-results", "screenshots"),
   reporter: [["list"]],
   use: {
-    baseURL: CONSOLE_URL,
+    baseURL: FRONTEND_URL,
     trace: "off",
     video: "off",
   },
   projects: [
     {
       name: "screenshots",
-      use: { ...devices["Desktop Chrome"], baseURL: CONSOLE_URL },
+      use: { ...devices["Desktop Chrome"], baseURL: FRONTEND_URL },
     },
   ],
   webServer: [
@@ -50,15 +50,15 @@ export default defineConfig({
       timeout: 120_000,
     },
     {
-      command: `npm run dev -w navfleet-console -- --port ${CONSOLE_PORT}`,
+      command: `npm run dev -w navfleet-frontend -- --port ${FRONTEND_PORT}`,
       cwd: REPO_ROOT,
-      url: CONSOLE_URL,
+      url: FRONTEND_URL,
       env: frontendEnv,
       reuseExistingServer: false,
       timeout: 120_000,
     },
   ],
   metadata: {
-    ports: { backend: BACKEND_PORT, console: CONSOLE_PORT },
+    ports: { backend: BACKEND_PORT, console: FRONTEND_PORT },
   },
 });
