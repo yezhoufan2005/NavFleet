@@ -108,6 +108,9 @@ describe("vehicle / formation field rules", () => {
       /at most 200/,
     );
     expect(() => parseVehicles([{ deviceId: "a", commissionedAt: "去年" }])).toThrow(/YYYY-MM-DD/);
+    expect(() => parseVehicles([{ deviceId: "a", commissionedAt: "2026-02-31" }])).toThrow(
+      /YYYY-MM-DD/,
+    );
     expect(
       parseVehicles([{ deviceId: "a", commissionedAt: "2024-03-18" }])[0]?.commissionedAt,
     ).toBe("2024-03-18");

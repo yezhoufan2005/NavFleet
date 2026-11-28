@@ -1,4 +1,5 @@
 import type { AlertRecord } from "@navfleet/fleet-core";
+import { SEVERITIES, type Severity } from "@navfleet/shared";
 
 /**
  * Pure statistics over a set of alert records.
@@ -9,9 +10,6 @@ import type { AlertRecord } from "@navfleet/fleet-core";
  * client-side over the records it already holds from `getAlerts`, so its charts match its list —
  * bounded by the endpoint's row cap, which the view states in words when it bites.
  */
-export type Severity = "critical" | "warning" | "notice";
-
-const SEVERITIES: readonly Severity[] = ["critical", "warning", "notice"];
 
 export interface SeverityCounts {
   critical: number;

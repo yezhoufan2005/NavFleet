@@ -32,6 +32,7 @@ import {
   alertHeadline,
 } from "@navfleet/fleet-core";
 import {
+  compareSeverity,
   formatTaskRoute,
   formatTaskStep,
   type DeviceAlert,
@@ -137,12 +138,6 @@ const fields = computed<Field[]>(() => {
  */
 const ALERT_PREVIEW_LIMIT = 3;
 
-const SEVERITY_RANK: Record<string, number> = {
-  critical: 0,
-  warning: 1,
-  notice: 2,
-};
-
 const SEVERITY_CLASS: Record<string, string> = {
   critical: "border-critical bg-critical-wash text-critical-ink",
   warning: "border-warning bg-warning-wash text-warning-ink",
@@ -166,7 +161,7 @@ const sortedAlerts = computed(() =>
       // Severity first (worst → least), then onset time (newest → oldest), then id so
       // the order is fully determined — without the last key two codes from the same
       // frame would swap places on every recompute.
-      (SEVERITY_RANK[left.severity] ?? 9) - (SEVERITY_RANK[right.severity] ?? 9) ||
+      compareSeverity(left.severity, right.severity) ||
       onsetMs(right) - onsetMs(left) ||
       left.id.localeCompare(right.id),
   ),

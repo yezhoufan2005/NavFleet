@@ -19,6 +19,7 @@
  * What counts as a unit is per file (`MERGE_SPECS`): list files merge per entry id; object files
  * merge per top-level key. A file without a spec is a single unit — any concurrent change conflicts.
  */
+import { isRecord } from "@navfleet/shared";
 
 export type MergeSpec =
   | { kind: "atomic" }
@@ -74,9 +75,6 @@ const mergeAtomic = (base: unknown, ours: unknown, theirs: unknown): Merged => {
   if (same(ours, theirs)) return ours;
   return CONFLICT;
 };
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  !!value && typeof value === "object" && !Array.isArray(value);
 
 const mergeList = (base: unknown, ours: unknown, theirs: unknown, key: string): Merged => {
   if (![base, ours, theirs].every((side) => side === undefined || Array.isArray(side))) {

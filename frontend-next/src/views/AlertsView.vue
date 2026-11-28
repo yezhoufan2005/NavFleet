@@ -34,6 +34,7 @@ import UiFilterBar from "@/components/ui/UiFilterBar.vue";
 import UiFilterField from "@/components/ui/UiFilterField.vue";
 import UiEmptyState from "@/components/ui/UiEmptyState.vue";
 import { SEVERITY_BADGE, SEVERITY_LABELS } from "@/lib/severity";
+import { flattenActiveAlerts } from "@/lib/wallView";
 import { compileSearch } from "@/lib/searchQuery";
 import UiListPagination from "@/components/ui/UiListPagination.vue";
 import AlertHistoryPanel from "@/components/alerts/AlertHistoryPanel.vue";
@@ -68,13 +69,6 @@ const SOURCE_LABELS: Record<string, string> = {
   info_code: "车端报码",
   "rule-engine": "规则引擎",
   snapshot: "快照",
-};
-
-/** Worst first — the order they should be worked, not the order they arrived. */
-const SEVERITY_WEIGHT: Record<Severity, number> = {
-  critical: 0,
-  warning: 1,
-  notice: 2,
 };
 
 const route = useRoute();
@@ -213,16 +207,7 @@ const setFilter = (patch: Record<string, string | null>): void => {
  * that changes every tick. `firstSeenAt` is maintained by the store and does not move
  * while an alert stays up. The `id` tiebreak makes the order fully determined.
  */
-const allAlerts = computed(() =>
-  (["critical", "warning", "notice"] as const)
-    .flatMap((bucket) => fleet.groupedAlerts[bucket])
-    .sort(
-      (left, right) =>
-        SEVERITY_WEIGHT[left.severity] - SEVERITY_WEIGHT[right.severity] ||
-        right.firstSeenAt - left.firstSeenAt ||
-        left.id.localeCompare(right.id),
-    ),
-);
+const allAlerts = computed(() => flattenActiveAlerts(fleet.groupedAlerts));
 
 /**
  * The filter predicates, each over one axis, so 设备 can be faceted against the *others*.

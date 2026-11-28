@@ -8,7 +8,7 @@
  * 附件 CSV 与控制台导出是同一个 `buildAvailabilityCsv`（shared），两边写出同一种文件。
  */
 
-import { buildAvailabilityCsv, REPORT_RANGE_LABELS } from "@navfleet/shared";
+import { buildAvailabilityCsv, REPORT_RANGE_LABELS, summarizeAvailability } from "@navfleet/shared";
 import type { AlertStatsReport, AvailabilityReport, ReportRangePreset } from "@navfleet/shared";
 import { formatInstantInZone } from "../localTime";
 import type { EmailAttachment } from "../notify/email";
@@ -43,30 +43,6 @@ export interface ReportEmailContent {
 const escapeHtml = (value: string): string =>
   value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-/** 全队按时间加权的在线率与帧数加权的平均电量（跳过无 soc 的桶，零除返回 null）。 */
-const summarize = (
-  report: AvailabilityReport,
-): { onlineRatio: number | null; socMean: number | null } => {
-  let online = 0;
-  let total = 0;
-  let socWeighted = 0;
-  let socWeight = 0;
-  for (const device of report.devices) {
-    for (const bucket of device.buckets) {
-      online += bucket.onlineSeconds;
-      total += bucket.spanSeconds;
-      if (bucket.socMean !== null && bucket.totalSamples > 0) {
-        socWeighted += bucket.socMean * bucket.totalSamples;
-        socWeight += bucket.totalSamples;
-      }
-    }
-  }
-  return {
-    onlineRatio: total > 0 ? online / total : null,
-    socMean: socWeight > 0 ? socWeighted / socWeight : null,
-  };
-};
-
 const pct = (ratio: number | null): string =>
   ratio === null ? "--" : `${(ratio * 100).toFixed(1)}%`;
 
@@ -93,7 +69,7 @@ export const buildReportEmail = (input: ReportEmailInput): ReportEmailContent =>
   const subject = `NavFleet 车队报表 · ${rangeLabel} · ${day}`;
 
   const noHistory = !availability.available && !alertStats.available;
-  const { onlineRatio, socMean } = summarize(availability);
+  const { onlineRatio, socMean } = summarizeAvailability(availability);
   const rate = (value: number | null): string =>
     !alertStats.available || value === null ? "--" : `${Math.round(value * 100)}%`;
 

@@ -8,7 +8,17 @@ import {
   buildAvailabilityCsv,
   buildBatteryCsv,
   formatBucketStart,
+  summarizeAvailability,
+  type AvailabilityReport,
 } from "../src/index";
+
+const report = (devices: AvailabilityReport["devices"]): AvailabilityReport => ({
+  bucket: "day",
+  devices,
+  available: true,
+});
+
+const iso = (h: number) => new Date(Date.UTC(2026, 8, 1, h)).toISOString();
 
 describe("empty report shapes", () => {
   it("states whether history exists, with zeroes rather than a missing field", () => {
@@ -131,5 +141,68 @@ describe("duration buckets", () => {
       warning: 0,
       notice: 0,
     });
+  });
+});
+
+describe("summarizeAvailability", () => {
+  it("weights the online ratio by time and soc by samples, not by bucket", () => {
+    // Bucket A covers 100 s, 90 online, soc 80 over 100 frames; bucket B covers 10 s, none online,
+    // soc 20 over 10 frames. A per-bucket average would weight the tiny bucket equally.
+    const summary = summarizeAvailability(
+      report([
+        {
+          deviceId: "agv-1",
+          buckets: [
+            {
+              bucketStart: iso(0),
+              onlineSamples: 90,
+              totalSamples: 100,
+              onlineSeconds: 90,
+              spanSeconds: 100,
+              onlineRatio: 0.9,
+              socMean: 80,
+              socMin: 70,
+            },
+            {
+              bucketStart: iso(1),
+              onlineSamples: 0,
+              totalSamples: 10,
+              onlineSeconds: 0,
+              spanSeconds: 10,
+              onlineRatio: 0.0,
+              socMean: 20,
+              socMin: 20,
+            },
+          ],
+        },
+      ]),
+    );
+    expect(summary.onlineRatio).toBeCloseTo(90 / 110, 10);
+    expect(summary.socMean).toBeCloseTo((80 * 100 + 20 * 10) / 110, 10);
+    expect(summary.deviceCount).toBe(1);
+  });
+
+  it("returns nulls instead of dividing by zero, and skips null-soc buckets in the mean", () => {
+    const summary = summarizeAvailability(
+      report([
+        {
+          deviceId: "agv-1",
+          buckets: [
+            {
+              bucketStart: iso(0),
+              onlineSamples: 0,
+              totalSamples: 0,
+              onlineSeconds: 0,
+              spanSeconds: 0,
+              onlineRatio: 0,
+              socMean: null,
+              socMin: null,
+            },
+          ],
+        },
+      ]),
+    );
+    expect(summary.onlineRatio).toBeNull();
+    expect(summary.socMean).toBeNull();
   });
 });

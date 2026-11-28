@@ -8,7 +8,7 @@
  * clock, so the view test can only prove the wiring, not the arithmetic). The view stays a
  * thin renderer over these functions, the same split the reports and charts code already uses.
  */
-import type { Severity } from "@navfleet/shared";
+import { SEVERITIES, compareSeverity } from "@navfleet/shared";
 import type { GroupedAlert, GroupedAlerts } from "@/stores/fleet";
 
 /**
@@ -71,13 +71,6 @@ export function wallFreshness(lastUpdateAt: string | null, nowMs: number): WallF
   return { tone, ageMs, ageLabel: `数据 ${ago}更新` };
 }
 
-/** Worst first — the order alerts should be read, not the order they arrived. Matches `AlertsView`. */
-const SEVERITY_WEIGHT: Record<Severity, number> = {
-  critical: 0,
-  warning: 1,
-  notice: 2,
-};
-
 /**
  * Every active alert in the fleet, worst severity first, newest **onset** first within it.
  *
@@ -86,14 +79,12 @@ const SEVERITY_WEIGHT: Record<Severity, number> = {
  * wall that reads as the whole list twitching once a second (documented at length in the store).
  */
 export function flattenActiveAlerts(grouped: GroupedAlerts): GroupedAlert[] {
-  return (["critical", "warning", "notice"] as const)
-    .flatMap((bucket) => grouped[bucket])
-    .sort(
-      (left, right) =>
-        SEVERITY_WEIGHT[left.severity] - SEVERITY_WEIGHT[right.severity] ||
-        right.firstSeenAt - left.firstSeenAt ||
-        left.id.localeCompare(right.id),
-    );
+  return SEVERITIES.flatMap((bucket) => grouped[bucket]).sort(
+    (left, right) =>
+      compareSeverity(left.severity, right.severity) ||
+      right.firstSeenAt - left.firstSeenAt ||
+      left.id.localeCompare(right.id),
+  );
 }
 
 export interface WallSummaryInput {

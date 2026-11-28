@@ -59,40 +59,6 @@ export const defaultBucketForPreset = (preset: RangePreset): "hour" | "day" | "m
 /** deviceId → display name; falls back to the id when the fleet store has no name for it. */
 export type DeviceNameOf = (deviceId: string) => string;
 
-export interface AvailabilitySummary {
-  /** 全队在线率 = Σ在线时长 / Σ统计时长，跨所有设备与桶（按时间加权）；无数据时 null。 */
-  onlineRatio: number | null;
-  /** 样本加权的平均 soc（跳过没有 soc 的桶）；无样本时 null。 */
-  socMean: number | null;
-  deviceCount: number;
-}
-
-/**
- * 报表顶部 KPI 带用的全队汇总。在线率按时间加权（Σ onlineSeconds / Σ spanSeconds——离线时段车不上报，
- * 按帧数算会把它漏掉）；soc 按 totalSamples 加权并跳过 socMean 为 null 的桶。两者都做零除保护。
- */
-export const summarizeAvailability = (report: AvailabilityReport): AvailabilitySummary => {
-  let online = 0;
-  let total = 0;
-  let socWeighted = 0;
-  let socWeight = 0;
-  for (const device of report.devices) {
-    for (const bucket of device.buckets) {
-      online += bucket.onlineSeconds;
-      total += bucket.spanSeconds;
-      if (bucket.socMean !== null && bucket.totalSamples > 0) {
-        socWeighted += bucket.socMean * bucket.totalSamples;
-        socWeight += bucket.totalSamples;
-      }
-    }
-  }
-  return {
-    onlineRatio: total > 0 ? online / total : null,
-    socMean: socWeight > 0 ? socWeighted / socWeight : null,
-    deviceCount: report.devices.length,
-  };
-};
-
 /** 一个 ISO 桶起点 → epoch ms；无法解析时返回 NaN（调用方过滤掉）。 */
 const bucketMs = (iso: string): number => Date.parse(iso);
 

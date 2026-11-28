@@ -179,34 +179,58 @@ describe("applyRuleDebounce", () => {
     ...DEFAULT_ALERT_RULES,
     lowBattery: { enabled: true, thresholdPct: 20, debounceSeconds },
   });
+  const AGV_1 = { deviceId: "agv-1", formationIds: ["f-1"], tags: ["dock"] };
   const nowMs = Date.parse("2026-09-18T00:01:00.000Z");
 
   it("is a no-op when debounce is off (the default)", () => {
     const previous = [lowSocAt("2026-09-18T00:00:59.000Z")];
-    expect(applyRuleDebounce("agv-1", previous, [], DEFAULT_ALERT_RULES, nowMs)).toEqual([]);
+    expect(applyRuleDebounce(AGV_1, previous, [], DEFAULT_ALERT_RULES, nowMs)).toEqual([]);
   });
 
   it("leaves a still-firing alert untouched", () => {
     const current = [lowSocAt("2026-09-18T00:01:00.000Z")];
-    expect(applyRuleDebounce("agv-1", current, current, rulesWithDebounce(60), nowMs)).toBe(
-      current,
-    );
+    expect(applyRuleDebounce(AGV_1, current, current, rulesWithDebounce(60), nowMs)).toBe(current);
   });
 
   it("retains a just-cleared alert while inside the window", () => {
     const previous = [lowSocAt("2026-09-18T00:00:30.000Z")]; // 30s ago, window 60s
-    const retained = applyRuleDebounce("agv-1", previous, [], rulesWithDebounce(60), nowMs);
+    const retained = applyRuleDebounce(AGV_1, previous, [], rulesWithDebounce(60), nowMs);
     expect(retained).toHaveLength(1);
     expect(retained[0]?.id).toBe("agv-1-low-soc");
   });
 
   it("lets the alert clear once the window has lapsed", () => {
     const previous = [lowSocAt("2026-09-18T00:00:00.000Z")]; // 60s ago, window 30s
-    expect(applyRuleDebounce("agv-1", previous, [], rulesWithDebounce(30), nowMs)).toEqual([]);
+    expect(applyRuleDebounce(AGV_1, previous, [], rulesWithDebounce(30), nowMs)).toEqual([]);
   });
 
   it("does nothing when there was no previous alert to retain", () => {
-    expect(applyRuleDebounce("agv-1", [], [], rulesWithDebounce(60), nowMs)).toEqual([]);
+    expect(applyRuleDebounce(AGV_1, [], [], rulesWithDebounce(60), nowMs)).toEqual([]);
+  });
+
+  it("lets the alert clear at once when the rule is switched off", () => {
+    const previous = [lowSocAt("2026-09-18T00:00:30.000Z")];
+    const rules: AlertRulesConfig = {
+      ...DEFAULT_ALERT_RULES,
+      lowBattery: { enabled: false, thresholdPct: 20, debounceSeconds: 60 },
+    };
+    expect(applyRuleDebounce(AGV_1, previous, [], rules, nowMs)).toEqual([]);
+  });
+
+  it("lets the alert clear at once when the device leaves the rule's scope", () => {
+    const previous = [lowSocAt("2026-09-18T00:00:30.000Z")];
+    const rules: AlertRulesConfig = {
+      ...DEFAULT_ALERT_RULES,
+      lowBattery: {
+        enabled: true,
+        thresholdPct: 20,
+        debounceSeconds: 60,
+        scope: { formationIds: ["f-2"] },
+      },
+    };
+    expect(applyRuleDebounce(AGV_1, previous, [], rules, nowMs)).toEqual([]);
+    const inScope = { ...rules, lowBattery: { ...rules.lowBattery, scope: { tags: ["dock"] } } };
+    expect(applyRuleDebounce(AGV_1, previous, [], inScope, nowMs)).toHaveLength(1);
   });
 });
 

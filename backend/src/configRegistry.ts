@@ -29,6 +29,7 @@ import {
   parseFormations,
   parseScenes,
   parseVehicles,
+  isRecord,
 } from "@navfleet/shared";
 import { config, runtimePaths } from "./config";
 import { MERGE_SPECS, mergeConfig } from "./configMerge";
@@ -233,9 +234,6 @@ const validateSceneAsset = (kind: SceneAssetKind, buffer: Buffer): string => {
     }
   }
 };
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
 
 const ensureObject = (value: unknown, filePath: string, label: string): Record<string, unknown> => {
   if (!isRecord(value)) {

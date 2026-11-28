@@ -7,6 +7,10 @@ import type { CodeState, DeviceSnapshot, Severity } from "./index";
  * makes the agreement structural instead of policed.
  */
 
+/** A plain object — not `null`, not an array. The guard every parser of untrusted JSON starts with. */
+export const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
 /**
  * A JSON scalar as text; anything else becomes `fallback`.
  *
@@ -92,21 +96,33 @@ export const toIsoStringOrNull = (value: unknown): string | null => {
   return ms === null ? null : new Date(ms).toISOString();
 };
 
+const CRITICAL_WORDS = new Set([
+  "critical",
+  "crit",
+  "fatal",
+  "error",
+  "errors",
+  "err",
+  "emergency",
+]);
+const WARNING_WORDS = new Set(["warning", "warnings", "warn"]);
+
 /**
  * A vendor severity word folded onto the three the platform knows. Without it a frame carrying
  * `severity: "ERROR"` kept that string, and a console indexing alerts by severity got an
  * `undefined` bucket rather than a critical alert.
+ *
+ * Matched on whole words, so `"low"` (the lightest vendor level) and words that merely contain
+ * one of these (`"slowdown"`, `"terror"`) fall through to notice.
  */
 export const normalizeSeverity = (value: unknown): Severity => {
-  const normalized = asText(value || "").toLowerCase();
-  if (
-    normalized.includes("critical") ||
-    normalized.includes("fatal") ||
-    normalized.includes("error")
-  ) {
+  const words = asText(value || "")
+    .toLowerCase()
+    .split(/[^a-z]+/);
+  if (words.some((word) => CRITICAL_WORDS.has(word))) {
     return "critical";
   }
-  if (normalized.includes("warn") || normalized.includes("low")) {
+  if (words.some((word) => WARNING_WORDS.has(word))) {
     return "warning";
   }
   return "notice";

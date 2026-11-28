@@ -583,7 +583,7 @@ export class DashboardStore extends EventEmitter {
       // An alert that is still raised keeps the object it had (its `ts`); only the set changes.
       const previous = new Map(device.alerts.map((alert) => [alert.id, alert]));
       const ruleAlerts = applyRuleDebounce(
-        device.deviceId,
+        { deviceId: device.deviceId, ...this.ruleMembership(device) },
         device.alerts,
         evaluated.map((alert) => previous.get(alert.id) ?? alert),
         rules,
@@ -749,7 +749,7 @@ export class DashboardStore extends EventEmitter {
         // Measured on the frame's clock, the one the alert's `ts` is stamped with.
         const frameMs = Date.parse(mergedRaw.stamp);
         mergedRaw.alerts = applyRuleDebounce(
-          mergedRaw.deviceId,
+          { deviceId: mergedRaw.deviceId, ...this.ruleMembership(mergedRaw) },
           existingRaw?.alerts ?? [],
           mergedRaw.alerts,
           alertRules,

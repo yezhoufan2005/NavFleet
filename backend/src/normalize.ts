@@ -15,6 +15,7 @@ import {
   parseTimestampMs,
   toIsoString,
   toNumeric,
+  isRecord,
 } from "@navfleet/shared";
 import { buildTopicScheme, TopicScheme } from "./topics";
 
@@ -34,9 +35,6 @@ export class MissingDeviceIdError extends Error {
     this.name = "MissingDeviceIdError";
   }
 }
-
-const isRecord = (value: unknown): value is UnknownRecord =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
 
 /**
  * Whether a record has the shape of an already-normalized snapshot (camelCase fields). Only a

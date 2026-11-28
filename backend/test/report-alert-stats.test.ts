@@ -112,7 +112,7 @@ describe("mapAlertStatsFacet", () => {
     ],
     daily: [{ _id: "2026-09-01", count: 5, claimed: 2, ignored: 2, autoRecovered: 1 }],
     topTypes: [
-      { _id: { title: "提示报码", code: 1301 }, count: 3, rank: 0, detail: "正在充电" },
+      { _id: { title: "提示报码", code: 1301 }, count: 3, rank: 2, detail: "正在充电" },
       { _id: { title: "低电量预警", code: null }, count: 2, rank: 1, detail: "当前电量 17.7%" },
     ],
     durationBuckets: [

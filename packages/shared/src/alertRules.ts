@@ -176,19 +176,27 @@ export const evaluateRuleAlerts = (
  * (its `ts`, which the evaluator refreshes each firing frame), so the linger is bounded and
  * a genuinely-recovered device clears once the window lapses. A retained alert stays active,
  * which is exactly right for history: no premature clear event is written.
+ *
+ * Nothing lingers once the rule no longer watches the device — disabled, or the device left its
+ * scope: the alert was cleared by a config change, not by a reading near the threshold.
  */
 export const applyRuleDebounce = (
-  deviceId: string,
+  device: Pick<DeviceSnapshot, "deviceId" | "formationIds" | "tags">,
   previousAlerts: readonly DeviceAlert[],
   currentAlerts: DeviceAlert[],
   rules: AlertRulesConfig,
   nowMs: number,
 ): DeviceAlert[] => {
-  const debounceSeconds = rules.lowBattery.debounceSeconds ?? 0;
-  if (debounceSeconds <= 0) {
+  const { lowBattery } = rules;
+  const debounceSeconds = lowBattery.debounceSeconds ?? 0;
+  if (
+    debounceSeconds <= 0 ||
+    !lowBattery.enabled ||
+    !deviceMatchesScope(device, lowBattery.scope)
+  ) {
     return currentAlerts;
   }
-  const id = `${deviceId}-low-soc`;
+  const id = `${device.deviceId}-low-soc`;
   if (currentAlerts.some((alert) => alert.id === id)) {
     return currentAlerts;
   }

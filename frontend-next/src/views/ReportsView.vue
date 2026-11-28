@@ -57,11 +57,11 @@ import {
   topMessageTypes,
   socSeries,
   sparklinePoints,
-  summarizeAvailability,
   windowForPreset,
   type RangePreset,
 } from "@/lib/reportsView";
 import { loadErrorMessage } from "@/lib/errorMessages";
+import { summarizeAvailability } from "@navfleet/shared";
 import { vOverflowTitle } from "@/directives/overflowTitle";
 import { textClasses } from "@/lib/uiClasses";
 

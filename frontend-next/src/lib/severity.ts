@@ -1,7 +1,15 @@
-import { SEVERITY_LABELS, type CodeChannel, type Severity } from "@navfleet/shared";
+import {
+  SEVERITY_LABELS,
+  SEVERITY_RANK,
+  SEVERITIES,
+  compareSeverity,
+  type CodeChannel,
+  type Severity,
+} from "@navfleet/shared";
 
-// The labels live in shared, so the outbound messages the backend sends read the same three words.
-export { SEVERITY_LABELS };
+// Labels and order live in shared, so the outbound messages the backend sends read the same words
+// in the same order.
+export { SEVERITY_LABELS, SEVERITY_RANK, SEVERITIES, compareSeverity };
 
 /**
  * Tailwind classes for a severity badge — a wash background with matching ink — shared by every
@@ -12,13 +20,6 @@ export const SEVERITY_BADGE: Record<Severity, string> = {
   critical: "bg-critical-wash text-critical-ink",
   warning: "bg-warning-wash text-warning-ink",
   notice: "bg-notice-wash text-notice-ink",
-};
-
-/** Worst first: the order messages should be read in. */
-export const SEVERITY_RANK: Record<Severity, number> = {
-  critical: 0,
-  warning: 1,
-  notice: 2,
 };
 
 /**

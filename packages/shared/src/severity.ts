@@ -19,3 +19,23 @@ export const SEVERITY_LABELS: Record<Severity, string> = {
   warning: "预警",
   notice: "提示",
 };
+
+/** Position in `SEVERITIES`: 0 is the worst. Sorting ascending by it reads messages worst first. */
+export const SEVERITY_RANK: Record<Severity, number> = {
+  critical: 0,
+  warning: 1,
+  notice: 2,
+};
+
+/** Comparator for `Array.prototype.sort`: worst first. */
+export const compareSeverity = (left: Severity, right: Severity): number =>
+  SEVERITY_RANK[left] - SEVERITY_RANK[right];
+
+/** The worst of a set of severities; `notice` for an empty set. */
+export const worstSeverity = (severities: Iterable<Severity>): Severity => {
+  let worst: Severity = "notice";
+  for (const severity of severities) {
+    if (SEVERITY_RANK[severity] < SEVERITY_RANK[worst]) worst = severity;
+  }
+  return worst;
+};

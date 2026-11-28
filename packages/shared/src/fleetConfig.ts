@@ -117,10 +117,7 @@ export const parseVehicles = (raw: unknown): DeviceConfig[] => {
       entry.commissionedAt,
       `vehicles[${index}].commissionedAt`,
     );
-    if (
-      commissionedAt !== undefined &&
-      (!/^\d{4}-\d{2}-\d{2}$/.test(commissionedAt) || Number.isNaN(Date.parse(commissionedAt)))
-    ) {
+    if (commissionedAt !== undefined && !isCalendarDate(commissionedAt)) {
       throw new Error(`vehicles[${index}].commissionedAt must be a date YYYY-MM-DD`);
     }
     return {
@@ -147,6 +144,20 @@ export const parseVehicles = (raw: unknown): DeviceConfig[] => {
       notes: boundedText(entry.notes, `vehicles[${index}].notes`),
     };
   });
+};
+
+/**
+ * `YYYY-MM-DD` naming a day that exists. `Date.parse` alone is not enough: it rolls
+ * `2026-02-31` over to 3 March instead of rejecting it.
+ */
+const isCalendarDate = (value: string): boolean => {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return false;
+  const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return (
+    date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
+  );
 };
 
 /**
