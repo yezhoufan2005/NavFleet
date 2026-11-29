@@ -17,7 +17,13 @@ COPY package.json package-lock.json ./
 COPY packages/shared/package.json ./packages/shared/
 COPY backend/package.json ./backend/
 COPY frontend/package.json ./frontend/
-RUN npm ci --ignore-scripts
+RUN --mount=type=cache,target=/root/.npm \
+  npm ci --ignore-scripts \
+    --fetch-retries=5 \
+    --fetch-retry-factor=2 \
+    --fetch-retry-mintimeout=1000 \
+    --fetch-retry-maxtimeout=60000 \
+    --fetch-timeout=120000
 
 # Shared sources (bundled into the backend by esbuild — the backend imports runtime
 # values from @navfleet/shared, not just types) + backend sources and build driver,
@@ -26,6 +32,11 @@ COPY packages/shared ./packages/shared
 COPY backend/tsconfig.json backend/tsconfig.build.json backend/build.mjs ./backend/
 COPY backend/src ./backend/src
 RUN npm run build -w navfleet-backend
+
+# Keep the build and simulator stages on the full dependency tree. Prune only in a separate stage so
+# the demo simulator retains `tsx` and other development-only runtime tools.
+FROM build AS runtime-deps
+RUN npm prune --omit=dev --ignore-scripts
 
 # Demo fleet simulator (deploy/docker-compose.demo.yml). Runs the TypeScript sources with tsx from
 # the build stage, which already holds the dev dependencies and the shared package source; it is
@@ -43,20 +54,10 @@ CMD ["sh", "-c", "npx tsx sim/main.ts catchup && exec npx tsx sim/main.ts live"]
 FROM node:24-alpine AS runtime
 WORKDIR /app
 ENV NODE_ENV=production
-ARG NPM_CONFIG_REGISTRY=https://registry.npmjs.org/
-
-# The backend's production dependencies only, resolved from the same root lockfile. `-w` keeps the
-# frontends' runtime packages (vue, pinia, vue-router…) out of this image; the full manifest set is
-# still copied so `npm ci` checks the lockfile against the same workspaces as the build stage.
-COPY package.json package-lock.json ./
-COPY packages/shared/package.json ./packages/shared/
-COPY backend/package.json ./backend/
-COPY frontend/package.json ./frontend/
-RUN npm ci --omit=dev --ignore-scripts -w navfleet-backend --include-workspace-root \
-  && npm cache clean --force
 
 # Runtime config fallback (compose overrides via CONFIG_ROOT_PATH bind mount) + built output.
 COPY config-runtime ./config-runtime
+COPY --from=runtime-deps /app/node_modules ./node_modules
 COPY --from=build /app/backend/dist ./backend/dist
 
 # Drop root privileges for the runtime.

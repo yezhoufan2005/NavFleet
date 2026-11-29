@@ -211,7 +211,11 @@ if [[ "$CHECK_ONLY" == "0" ]]; then
     if ! compose build >>/tmp/navfleet-verify-up.log 2>&1 ||
       ! compose up -d --force-recreate mongo mosquitto mailpit sim \
         >>/tmp/navfleet-verify-up.log 2>&1; then
-      echo "compose up（演示车队）失败，最后 30 行："; tail -30 /tmp/navfleet-verify-up.log; exit 1
+      echo "compose up（演示车队）失败，最后 30 行："; tail -30 /tmp/navfleet-verify-up.log
+      if grep -qE 'ECONNRESET|ETIMEDOUT|EAI_AGAIN|network aborted|network connectivity' /tmp/navfleet-verify-up.log; then
+        echo "检测到 Docker 构建阶段 npm registry 网络失败。可设置 deploy/.env 的 NPM_CONFIG_REGISTRY 使用可达镜像后重试。"
+      fi
+      exit 1
     fi
     echo "等演示车队补齐历史并转入实时上报（首次约 1 小时，之后只补停栈期间的空档）…"
     last_line=""
@@ -232,7 +236,11 @@ if [[ "$CHECK_ONLY" == "0" ]]; then
     # would otherwise keep its old container running beside the new one.
     if ! compose up -d --force-recreate --remove-orphans --no-deps "${PLATFORM_SERVICES[@]}" \
       >>/tmp/navfleet-verify-up.log 2>&1; then
-      echo "compose up 失败，最后 30 行："; tail -30 /tmp/navfleet-verify-up.log; exit 1
+      echo "compose up 失败，最后 30 行："; tail -30 /tmp/navfleet-verify-up.log
+      if grep -qE 'ECONNRESET|ETIMEDOUT|EAI_AGAIN|network aborted|network connectivity' /tmp/navfleet-verify-up.log; then
+        echo "检测到 Docker 构建阶段 npm registry 网络失败。可设置 deploy/.env 的 NPM_CONFIG_REGISTRY 使用可达镜像后重试。"
+      fi
+      exit 1
     fi
   elif ! compose up -d --build --force-recreate --remove-orphans >/tmp/navfleet-verify-up.log 2>&1; then
     echo "compose up 失败，最后 30 行："; tail -30 /tmp/navfleet-verify-up.log; exit 1

@@ -19,7 +19,13 @@ COPY package.json package-lock.json ./
 COPY packages/shared/package.json ./packages/shared/
 COPY backend/package.json ./backend/
 COPY frontend/package.json ./frontend/
-RUN npm ci --ignore-scripts
+RUN --mount=type=cache,target=/root/.npm \
+  npm ci --ignore-scripts \
+    --fetch-retries=5 \
+    --fetch-retry-factor=2 \
+    --fetch-retry-mintimeout=1000 \
+    --fetch-retry-maxtimeout=60000 \
+    --fetch-timeout=120000
 
 COPY packages/shared ./packages/shared
 COPY frontend ./frontend
