@@ -34,6 +34,7 @@ import UiBusyRegion from "@/components/ui/UiBusyRegion.vue";
 import AppSectionTabs from "@/components/shell/AppSectionTabs.vue";
 import UiButton from "@/components/ui/UiButton.vue";
 import UiInput from "@/components/ui/UiInput.vue";
+import UiFormField from "@/components/ui/UiFormField.vue";
 import UiSelect from "@/components/ui/UiSelect.vue";
 import UiConfirmDialog from "@/components/ui/UiConfirmDialog.vue";
 import UiModal from "@/components/ui/UiModal.vue";
@@ -619,36 +620,30 @@ const formDirty = formSnapshot.dirty;
     "
   >
     <form class="flex flex-col gap-3" :aria-busy="saving" @submit.prevent="submit">
-      <label class="flex flex-col gap-1">
-        <span class="text-sm font-medium text-ink"
-          >场景 ID <span class="text-critical-ink">*</span></span
-        >
-        <UiInput
-          v-model="fSceneId"
-          type="text"
-          :disabled="mode === 'edit' || saving"
-          :invalid="!!errors.sceneId"
-          size="sm"
-        />
-        <p v-if="errors.sceneId" class="m-0 text-xs text-critical-ink">
-          {{ errors.sceneId }}
-        </p>
-      </label>
-      <label class="flex flex-col gap-1">
-        <span class="text-sm font-medium text-ink"
-          >名称 <span class="text-critical-ink">*</span></span
-        >
-        <UiInput
-          v-model="fSceneName"
-          type="text"
-          :disabled="saving"
-          :invalid="!!errors.sceneName"
-          size="sm"
-        />
-        <p v-if="errors.sceneName" class="m-0 text-xs text-critical-ink">
-          {{ errors.sceneName }}
-        </p>
-      </label>
+      <UiFormField id="scene-id" label="场景 ID" required :error="errors.sceneId">
+        <template #default="{ controlAttrs }">
+          <UiInput
+            v-model="fSceneId"
+            v-bind="controlAttrs"
+            type="text"
+            :disabled="mode === 'edit' || saving"
+            :invalid="!!errors.sceneId"
+            size="sm"
+          />
+        </template>
+      </UiFormField>
+      <UiFormField id="scene-name" label="名称" required :error="errors.sceneName">
+        <template #default="{ controlAttrs }">
+          <UiInput
+            v-model="fSceneName"
+            v-bind="controlAttrs"
+            type="text"
+            :disabled="saving"
+            :invalid="!!errors.sceneName"
+            size="sm"
+          />
+        </template>
+      </UiFormField>
       <label class="flex flex-col gap-1">
         <span class="text-sm font-medium text-ink">说明</span>
         <UiInput v-model="fDescription" type="text" :disabled="saving" size="sm" />
@@ -661,57 +656,54 @@ const formDirty = formSnapshot.dirty;
         <UiInput v-model="fMapFrame" type="text" :disabled="saving" size="sm" />
       </label>
       <div class="grid grid-cols-3 gap-2">
-        <label class="flex flex-col gap-1">
-          <span class="flex items-center gap-1"
-            ><span class="text-sm font-medium text-ink"
-              >分辨率 m/px <span class="text-critical-ink">*</span></span
-            ><UiHelpTip :text="FIELD_HELP.scene.resolution"
-          /></span>
-          <UiInput
-            v-model="fResolution"
-            type="text"
-            :disabled="saving"
-            :invalid="!!errors.resolution"
-            size="sm"
-          />
-          <p v-if="errors.resolution" class="m-0 text-xs text-critical-ink">
-            {{ errors.resolution }}
-          </p>
-        </label>
-        <label class="flex flex-col gap-1">
-          <span class="flex items-center gap-1"
-            ><span class="text-sm font-medium text-ink"
-              >宽 px <span class="text-critical-ink">*</span></span
-            ><UiHelpTip :text="FIELD_HELP.scene.width"
-          /></span>
-          <UiInput
-            v-model="fWidth"
-            type="text"
-            :disabled="saving"
-            :invalid="!!errors.width"
-            size="sm"
-          />
-          <p v-if="errors.width" class="m-0 text-xs text-critical-ink">
-            {{ errors.width }}
-          </p>
-        </label>
-        <label class="flex flex-col gap-1">
-          <span class="flex items-center gap-1"
-            ><span class="text-sm font-medium text-ink"
-              >高 px <span class="text-critical-ink">*</span></span
-            ><UiHelpTip :text="FIELD_HELP.scene.height"
-          /></span>
-          <UiInput
-            v-model="fHeight"
-            type="text"
-            :disabled="saving"
-            :invalid="!!errors.height"
-            size="sm"
-          />
-          <p v-if="errors.height" class="m-0 text-xs text-critical-ink">
-            {{ errors.height }}
-          </p>
-        </label>
+        <UiFormField id="scene-resolution" label="分辨率 m/px" required :error="errors.resolution">
+          <template #label>
+            <span>分辨率 m/px</span>
+            <UiHelpTip :text="FIELD_HELP.scene.resolution" />
+          </template>
+          <template #default="{ controlAttrs }">
+            <UiInput
+              v-model="fResolution"
+              v-bind="controlAttrs"
+              type="text"
+              :disabled="saving"
+              :invalid="!!errors.resolution"
+              size="sm"
+            />
+          </template>
+        </UiFormField>
+        <UiFormField id="scene-width" label="宽 px" required :error="errors.width">
+          <template #label>
+            <span>宽 px</span>
+            <UiHelpTip :text="FIELD_HELP.scene.width" />
+          </template>
+          <template #default="{ controlAttrs }">
+            <UiInput
+              v-model="fWidth"
+              v-bind="controlAttrs"
+              type="text"
+              :disabled="saving"
+              :invalid="!!errors.width"
+              size="sm"
+            />
+          </template>
+        </UiFormField>
+        <UiFormField id="scene-height" label="高 px" required :error="errors.height">
+          <template #label>
+            <span>高 px</span>
+            <UiHelpTip :text="FIELD_HELP.scene.height" />
+          </template>
+          <template #default="{ controlAttrs }">
+            <UiInput
+              v-model="fHeight"
+              v-bind="controlAttrs"
+              type="text"
+              :disabled="saving"
+              :invalid="!!errors.height"
+              size="sm"
+            />
+          </template>
+        </UiFormField>
       </div>
       <div class="grid grid-cols-3 gap-2">
         <label class="flex flex-col gap-1">

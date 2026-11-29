@@ -22,6 +22,7 @@ import UiBusyRegion from "@/components/ui/UiBusyRegion.vue";
 import AppSectionTabs from "@/components/shell/AppSectionTabs.vue";
 import UiButton from "@/components/ui/UiButton.vue";
 import UiInput from "@/components/ui/UiInput.vue";
+import UiFormField from "@/components/ui/UiFormField.vue";
 import UiConfirmDialog from "@/components/ui/UiConfirmDialog.vue";
 import UiModal from "@/components/ui/UiModal.vue";
 import { tableClasses, textClasses } from "@/lib/uiClasses";
@@ -305,25 +306,29 @@ const formDirty = formSnapshot.dirty;
       "
     >
       <form class="flex flex-col gap-3" :aria-busy="groupSaving" @submit.prevent="submitGroup">
-        <label class="flex flex-col gap-1">
-          <span class="text-sm font-medium text-ink"
-            >名称 <span class="text-critical-ink">*</span></span
-          >
-          <UiInput
-            v-model="gName"
-            type="text"
-            :disabled="groupSaving"
-            :invalid="!!errors.name"
-            size="sm"
-          />
-          <p v-if="errors.name" class="m-0 text-xs text-critical-ink">
-            {{ errors.name }}
-          </p>
-        </label>
-        <label class="flex flex-col gap-1">
-          <span class="text-sm font-medium text-ink">描述</span>
-          <UiInput v-model="gDesc" type="text" :disabled="groupSaving" size="sm" />
-        </label>
+        <UiFormField id="group-name" label="名称" required :error="errors.name">
+          <template #default="{ controlAttrs }">
+            <UiInput
+              v-model="gName"
+              v-bind="controlAttrs"
+              type="text"
+              :disabled="groupSaving"
+              :invalid="!!errors.name"
+              size="sm"
+            />
+          </template>
+        </UiFormField>
+        <UiFormField id="group-description" label="描述">
+          <template #default="{ controlAttrs }">
+            <UiInput
+              v-model="gDesc"
+              v-bind="controlAttrs"
+              type="text"
+              :disabled="groupSaving"
+              size="sm"
+            />
+          </template>
+        </UiFormField>
         <fieldset class="flex flex-col gap-1 border-0 p-0">
           <legend class="mb-1 text-sm font-medium text-ink">角色</legend>
           <p v-if="!roles.length" class="m-0 text-xs text-ink-subtle">

@@ -45,7 +45,7 @@ const controlAttrs = computed(() => ({
 <template>
   <div class="flex flex-col gap-1.5">
     <label :for="id" class="flex items-baseline gap-1 text-sm text-ink">
-      <span>{{ label }}</span>
+      <slot name="label">{{ label }}</slot>
       <span v-if="required" aria-hidden="true" class="text-critical-ink">*</span>
       <span v-if="required" class="sr-only">（必填）</span>
     </label>

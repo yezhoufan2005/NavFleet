@@ -21,6 +21,7 @@ import UiBusyRegion from "@/components/ui/UiBusyRegion.vue";
 import AppSectionTabs from "@/components/shell/AppSectionTabs.vue";
 import UiButton from "@/components/ui/UiButton.vue";
 import UiInput from "@/components/ui/UiInput.vue";
+import UiFormField from "@/components/ui/UiFormField.vue";
 import UiSelect from "@/components/ui/UiSelect.vue";
 import UiConfirmDialog from "@/components/ui/UiConfirmDialog.vue";
 import UiModal from "@/components/ui/UiModal.vue";
@@ -314,36 +315,30 @@ const formDirty = formSnapshot.dirty;
     "
   >
     <form class="flex flex-col gap-3" :aria-busy="saving" @submit.prevent="submit">
-      <label class="flex flex-col gap-1">
-        <span class="text-sm font-medium text-ink"
-          >编队 ID <span class="text-critical-ink">*</span></span
-        >
-        <UiInput
-          v-model="fId"
-          type="text"
-          :disabled="mode === 'edit' || saving"
-          :invalid="!!errors.formationId"
-          size="sm"
-        />
-        <p v-if="errors.formationId" class="m-0 text-xs text-critical-ink">
-          {{ errors.formationId }}
-        </p>
-      </label>
-      <label class="flex flex-col gap-1">
-        <span class="text-sm font-medium text-ink"
-          >名称 <span class="text-critical-ink">*</span></span
-        >
-        <UiInput
-          v-model="fName"
-          type="text"
-          :disabled="saving"
-          :invalid="!!errors.name"
-          size="sm"
-        />
-        <p v-if="errors.name" class="m-0 text-xs text-critical-ink">
-          {{ errors.name }}
-        </p>
-      </label>
+      <UiFormField id="formation-id" label="编队 ID" required :error="errors.formationId">
+        <template #default="{ controlAttrs }">
+          <UiInput
+            v-model="fId"
+            v-bind="controlAttrs"
+            type="text"
+            :disabled="mode === 'edit' || saving"
+            :invalid="!!errors.formationId"
+            size="sm"
+          />
+        </template>
+      </UiFormField>
+      <UiFormField id="formation-name" label="名称" required :error="errors.name">
+        <template #default="{ controlAttrs }">
+          <UiInput
+            v-model="fName"
+            v-bind="controlAttrs"
+            type="text"
+            :disabled="saving"
+            :invalid="!!errors.name"
+            size="sm"
+          />
+        </template>
+      </UiFormField>
       <fieldset class="flex flex-col gap-1">
         <legend class="text-sm font-medium text-ink">
           设备 <span class="text-critical-ink">*</span>
