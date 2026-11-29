@@ -108,7 +108,22 @@ interface RealtimeState {
    * is set, each with `aria-busy` on the region that owns the placeholders.
    */
   bootstrapPending: boolean;
+  /**
+   * Why the last snapshot request gave the console nothing: the backend did not answer, or it
+   * answered with something unreadable. Cleared by the next successful snapshot.
+   */
+  bootstrapFailure: "unreachable" | "unreadable" | null;
 }
+
+/**
+ * What a page can say about the fleet right now.
+ *
+ * - `loading`: the first snapshot is on its way; show placeholders.
+ * - `unavailable`: no snapshot has ever arrived and the last attempt failed; say so, never
+ *   「全部正常」 or 「暂无设备」, which are claims about data the console does not have.
+ * - `ready`: the console holds a snapshot (possibly stale; the top bar reports the link).
+ */
+export type FleetDataState = "loading" | "unavailable" | "ready";
 
 interface FleetState {
   fleetName: string;
@@ -159,6 +174,7 @@ export const useFleetStore = defineStore("fleet", () => {
       linkStatus: "idle",
       reconnectAttempts: 0,
       bootstrapPending: false,
+      bootstrapFailure: null,
     },
   });
 
@@ -201,58 +217,22 @@ export const useFleetStore = defineStore("fleet", () => {
     else dispositionState.set(eventKey, entry);
   };
 
-  // Back-compat "acknowledgement" surface, where ack == the ignored disposition. The ignore flow
-  // (`useAlertAck`) and the alerts view read through this until the console UI batch swaps them
-  // for the disposition API above.
-  interface AckEntry {
-    ackedBy: string;
-    ackedAt: string;
-  }
-  const isAlertAcked = (deviceId: string, alertId: string): boolean =>
-    getDisposition(deviceId, alertId) === "ignored";
-  const getAck = (deviceId: string, alertId: string): AckEntry | null => {
-    const entry = getDispositionEntry(deviceId, alertId);
-    return entry?.ignoredBy && entry.ignoredAt
-      ? { ackedBy: entry.ignoredBy, ackedAt: entry.ignoredAt }
-      : null;
-  };
-  const applyAck = (eventKey: string, entry: AckEntry): void => {
-    const prev = dispositionState.get(eventKey);
-    applyDisposition(eventKey, {
-      claimedBy: prev?.claimedBy ?? null,
-      claimedAt: prev?.claimedAt ?? null,
-      ignoredBy: entry.ackedBy,
-      ignoredAt: entry.ackedAt,
-      version: prev?.version ?? 0,
-    });
-  };
-  const applyUnack = (eventKey: string): void => {
-    const prev = dispositionState.get(eventKey);
-    applyDisposition(eventKey, {
-      claimedBy: prev?.claimedBy ?? null,
-      claimedAt: prev?.claimedAt ?? null,
-      ignoredBy: null,
-      ignoredAt: null,
-      version: prev?.version ?? 0,
-    });
-  };
-
-  let ackSeedInFlight = false;
+  let dispositionSeedInFlight = false;
   /**
-   * Reload the acknowledgement overlay from the backend. Called from the alerts view on mount
+   * Reload the disposition overlay from the backend. Called from the alerts view on mount
    * (the one place the overlay is displayed) and whenever the realtime link comes back, so a
-   * confirmation made while this console was disconnected — or by another operator — is
-   * picked up; between reads the WS `alert.disposition` events keep it current.
+   * disposition made while this console was disconnected — or by another operator — is picked
+   * up; between reads the WS `alert.disposition` events keep it current.
    *
    * The read replaces the overlay only when it is the whole truth. If a live event changed
    * the overlay while the read was in flight, or the server capped the list (`truncated`),
    * the result is merged in instead: replacing would drop the newer change, or every
-   * confirmation beyond the cap. A failure is swallowed: a missing overlay must not blank
+   * disposition beyond the cap. A failure is swallowed: a missing overlay must not blank
    * the page, and the live stream will still deliver new changes.
    */
-  const seedAckState = async (): Promise<void> => {
-    if (ackSeedInFlight) return;
-    ackSeedInFlight = true;
+  const seedDispositions = async (): Promise<void> => {
+    if (dispositionSeedInFlight) return;
+    dispositionSeedInFlight = true;
     const generation = ackGeneration;
     try {
       const { items, truncated } = await fleetApi.getAlerts({
@@ -282,7 +262,7 @@ export const useFleetStore = defineStore("fleet", () => {
     } catch {
       // Keep whatever overlay we have; the WS stream will still deliver new changes.
     } finally {
-      ackSeedInFlight = false;
+      dispositionSeedInFlight = false;
     }
   };
 
@@ -985,8 +965,8 @@ export const useFleetStore = defineStore("fleet", () => {
     }
     if (status === "open" && previous === "reconnecting") {
       notify("实时连接已恢复", { type: "success", dedupeKey: "ws-restored" });
-      // Confirmations made while the link was down never arrived as events.
-      void seedAckState();
+      // Dispositions made while the link was down never arrived as events.
+      void seedDispositions();
     }
   };
 
@@ -1070,6 +1050,7 @@ export const useFleetStore = defineStore("fleet", () => {
     } catch {
       if (epoch !== sessionEpoch) return false;
       state.realtime.apiReady = false;
+      state.realtime.bootstrapFailure = "unreachable";
       notify("无法连接后端服务，请检查服务状态后重试", {
         type: "error",
         dedupeKey: "bootstrap-failed",
@@ -1085,7 +1066,9 @@ export const useFleetStore = defineStore("fleet", () => {
     try {
       state.realtime.apiReady = true;
       ingestPayload(payload, "api");
+      state.realtime.bootstrapFailure = null;
     } catch {
+      state.realtime.bootstrapFailure = "unreadable";
       notify("后端返回的车队快照无法解析", {
         type: "error",
         dedupeKey: "bootstrap-unreadable",
@@ -1168,10 +1151,36 @@ export const useFleetStore = defineStore("fleet", () => {
     });
   }
 
-  /** Same sequence as `bootstrap`; named for the retry button that calls it. */
-  const retryBootstrap = bootstrap;
-
   const bootstrapPending = computed(() => state.realtime.bootstrapPending);
+
+  /**
+   * See `FleetDataState`. Anything ingested (snapshot or socket frame) counts as data; before the
+   * first bootstrap starts there is no failure to report, so the state reads `ready`.
+   */
+  const dataState = computed<FleetDataState>(() => {
+    if (state.lastUpdateAt !== null) return "ready";
+    if (state.realtime.bootstrapFailure) return "unavailable";
+    if (state.realtime.bootstrapPending) return "loading";
+    return "ready";
+  });
+
+  /**
+   * Re-run the snapshot fetch and re-open the socket now, and say how it went.
+   *
+   * Both, because they fail independently: `apiReady` false is a REST failure while the socket
+   * may be fine, and the bootstrap alone would leave a link that is still down.
+   */
+  const retryConnection = async (): Promise<void> => {
+    try {
+      await bootstrap();
+      connectRealtime();
+      if (connection.value.tone === "critical") {
+        notify("仍然无法连接后端，请检查服务与网络", { type: "warning" });
+      }
+    } catch {
+      notify("重试失败，请检查后端服务是否可用", { type: "warning" });
+    }
+  };
 
   return {
     state,
@@ -1187,19 +1196,14 @@ export const useFleetStore = defineStore("fleet", () => {
     summary,
     groupedAlerts,
     trailsByDeviceId,
-    // Disposition overlay. `useAlertDisposition` reads `getDisposition`/`getDispositionEntry` and
-    // drives optimistic updates through `applyDisposition`; `isAlertAcked`/`getAck`/`applyAck`/
-    // `applyUnack` remain as the back-compat ignore surface. Seeded on mount via `seedAckState`.
-    // The map itself stays internal — never poked from outside.
+    // Disposition overlay. The map stays internal; callers use the read and optimistic-write
+    // actions below.
     getDisposition,
     getDispositionEntry,
     applyDisposition,
-    isAlertAcked,
-    getAck,
-    applyAck,
-    applyUnack,
-    seedAckState,
+    seedDispositions,
     bootstrapPending,
+    dataState,
     connection,
     getSceneDefinition,
     loadSceneCatalog,
@@ -1209,8 +1213,7 @@ export const useFleetStore = defineStore("fleet", () => {
     clearFormationSelection,
     clearTrail,
     bootstrap,
-    retryBootstrap,
-    connectRealtime,
+    retryConnection,
     stopRealtime,
     setSessionInvalidHandler,
   };

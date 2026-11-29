@@ -7,12 +7,12 @@
  * a pure option builder (`stackedBarOption.ts`), a theme-watching rebuild, and a colour-independent
  * data table (a column per series + a total) so identity never rides colour alone.
  */
-import { computed, onBeforeUnmount, ref, useTemplateRef, watch } from "vue";
+import { computed, ref, useTemplateRef } from "vue";
 import type { CSSProperties } from "vue";
-import type { ECharts } from "echarts/core";
 import UiButton from "@/components/ui/UiButton.vue";
 import UiScrollTable from "@/components/ui/UiScrollTable.vue";
 import { useChartTheme } from "@/composables/useChartTheme";
+import { useEchart } from "@/composables/useEchart";
 import { buildStackedBarOption, echarts, type StackedSeries } from "./stackedBarOption";
 
 const {
@@ -64,8 +64,6 @@ const surfaceStyle = computed<CSSProperties>(() =>
 
 const surface = useTemplateRef<HTMLElement>("surface");
 const showTable = ref(false);
-let chart: ECharts | null = null;
-let observer: ResizeObserver | null = null;
 
 const option = computed(() =>
   buildStackedBarOption({
@@ -99,32 +97,12 @@ const totals = computed(() =>
   ),
 );
 
-const mountChart = (): void => {
-  const element = surface.value;
-  if (!element || chart) return;
-  chart = echarts.init(element, undefined, { renderer: "canvas" });
-  chart.setOption(option.value);
-  observer = new ResizeObserver(() => chart?.resize());
-  observer.observe(element);
-};
-
-const disposeChart = (): void => {
-  observer?.disconnect();
-  observer = null;
-  chart?.dispose();
-  chart = null;
-};
-
-watch(
-  [showTable, surface],
-  ([tableVisible]) => {
-    if (tableVisible) disposeChart();
-    else mountChart();
-  },
-  { flush: "post" },
-);
-watch(option, (next) => chart?.setOption(next), { flush: "post" });
-onBeforeUnmount(disposeChart);
+useEchart({
+  engine: echarts,
+  surface,
+  visible: computed(() => !showTable.value),
+  option,
+});
 </script>
 
 <template>

@@ -10,11 +10,11 @@
  * a parent owns the heading and the view toggle — the 消息史 severity card toggles 饼图 ⇆ 柱状图
  * itself and hands this component just the plot.
  */
-import { computed, onBeforeUnmount, ref, useTemplateRef, watch } from "vue";
-import type { ECharts } from "echarts/core";
+import { computed, ref, useTemplateRef } from "vue";
 import UiButton from "@/components/ui/UiButton.vue";
 import UiScrollTable from "@/components/ui/UiScrollTable.vue";
 import { useChartTheme } from "@/composables/useChartTheme";
+import { useEchart } from "@/composables/useEchart";
 import type { CategoryDatum } from "./categoryBarOption";
 import { buildPieOption, echarts } from "./pieOption";
 
@@ -44,8 +44,6 @@ const { palette, animate } = useChartTheme();
 
 const surface = useTemplateRef<HTMLElement>("surface");
 const showTable = ref(false);
-let chart: ECharts | null = null;
-let observer: ResizeObserver | null = null;
 
 const option = computed(() =>
   buildPieOption({
@@ -57,36 +55,12 @@ const option = computed(() =>
   }),
 );
 
-const mountChart = (): void => {
-  const element = surface.value;
-  if (!element || chart) return;
-  chart = echarts.init(element, undefined, { renderer: "canvas" });
-  chart.setOption(option.value);
-  observer = new ResizeObserver(() => chart?.resize());
-  observer.observe(element);
-};
-
-const disposeChart = (): void => {
-  observer?.disconnect();
-  observer = null;
-  chart?.dispose();
-  chart = null;
-};
-
-// Mount only while the chart is the visible view (see TimeSeriesChart for the wall-display
-// reason): the table path disposes the instance rather than leaving a canvas behind `hidden`.
-watch(
-  [showTable, surface],
-  ([tableVisible]) => {
-    if (tableVisible) disposeChart();
-    else mountChart();
-  },
-  { flush: "post" },
-);
-
-watch(option, (next) => chart?.setOption(next), { flush: "post" });
-
-onBeforeUnmount(disposeChart);
+useEchart({
+  engine: echarts,
+  surface,
+  visible: computed(() => !showTable.value),
+  option,
+});
 </script>
 
 <template>

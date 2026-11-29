@@ -373,6 +373,16 @@ describe("who needs attention", () => {
     expect(wrapper.text()).toContain("正在获取车队快照");
   });
 
+  it("says the backend is unavailable instead of describing an empty fleet", async () => {
+    const wrapper = await mountPage();
+    store.state.realtime.bootstrapFailure = "unreachable";
+    await flushPromises();
+
+    expect(wrapper.text()).toContain("无法连接后端");
+    expect(wrapper.text()).not.toContain("全部");
+    expect(wrapper.text()).not.toContain("后端还没有上报任何设备");
+    expect(wrapper.find("button").text()).toContain("重试");
+  });
   it("reserves the stat values rather than letting the cards resize", async () => {
     // A placeholder of the wrong height does not remove the layout jump, it moves it to
     // the moment the data lands — 13px per card in v1.0.0 before this existed. The

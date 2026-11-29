@@ -14,7 +14,7 @@ import { join, relative, resolve } from "node:path";
  * | layer | dead declaration | the UI that was missing |
  * | --- | --- | --- |
  * | store | `sortedFormations` / `selectFormation` / `clearFormationSelection` | the formation filter, never built |
- * | store | `retryBootstrap` / `connectRealtime` | the offline self-rescue panel |
+ * | store | `retryConnection` | the offline self-rescue panel |
  * | composable | `cycleTheme` / `acknowledgedCount` / `clearAll` | a theme shortcut, two counts, two clear buttons |
  * | token | `--color-ros-lanelet-bg` / `--color-map-scale` | a lanelet backdrop, a scale bar |
  *
@@ -111,9 +111,9 @@ const composableSurfaces = (): Module[] =>
  * What a composable hands back, which is **not** the same as what it exports.
  *
  * This is where the pattern actually lived. `cycleTheme`, `acknowledgedCount` and
- * `clearAll` were never ES exports — they were keys on the object `useTheme()` /
- * `useAlertAck()` returns, so a check that reads only `export` statements walks straight
- * past the three clearest examples the parity pass found. Every `return { … }` block in
+ * `clearAll` were never ES exports — they were keys on the object returned by a composable,
+ * so a check that reads only `export` statements walks straight past the clearest examples
+ * the parity pass found. Every `return { … }` block in
  * the file is collected, for the same reason the store's is.
  */
 const RETURN_BLOCK = /return \{([^}]*)\}/g;
@@ -150,7 +150,6 @@ const ALLOWED = new Map<string, string>([
    * string. A copy is the failure this prevents: renaming the key would leave stored
    * state orphaned with every test still green.
    */
-  ["ALERT_ACK_STORAGE_KEY", "tests assert the real key, not a copy"],
   ["DEVICE_LAYOUT_STORAGE_KEY", "tests assert the real key, not a copy"],
   ["MAP_SURFACE_STORAGE_KEY", "tests assert the real key, not a copy"],
   ["ROS_VIEW_STORAGE_KEY", "tests assert the real key, not a copy"],

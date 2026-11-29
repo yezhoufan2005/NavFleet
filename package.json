@@ -31,7 +31,7 @@
     "dev:backend": "npm run dev -w navfleet-backend",
     "seed:demo": "npm run seed:demo -w navfleet-backend",
     "sim": "npm run sim -w navfleet-backend --",
-    "e2e:install": "playwright install chromium",
+    "e2e:install": "node scripts/ensure-e2e-browser.mjs",
     "screenshots": "npm run e2e:install && playwright test -c e2e/screenshots.config.ts",
     "dev:frontend": "npm run dev -w navfleet-frontend",
     "check:deploy": "node scripts/check-deploy-wiring.mjs",

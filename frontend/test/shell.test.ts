@@ -584,8 +584,7 @@ describe("recovering from a dead backend", () => {
     wrapper.findAll("header button").find((b) => b.text() === "重试");
 
   it("offers a retry beside the badge that reports the problem", async () => {
-    // `retryBootstrap` and `connectRealtime` were exported with no callers, so when the
-    // backend came back the only way to recover was to reload the page.
+    // Without it, the only way to recover when the backend came back was to reload the page.
     const wrapper = await withDeadBackend();
 
     expect(wrapper.text()).toContain("后端离线");

@@ -18,6 +18,7 @@ import { computed, ref, watch } from "vue";
 import { storeToRefs } from "pinia";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 import PageHeader from "@/components/PageHeader.vue";
+import FleetUnavailable from "@/components/FleetUnavailable.vue";
 import UiButton from "@/components/ui/UiButton.vue";
 import UiSkeleton from "@/components/ui/UiSkeleton.vue";
 import GpsMap from "@/components/map/GpsMap.vue";
@@ -451,6 +452,8 @@ watch(
       <p class="mt-0 mb-3 text-sm text-ink-muted">正在获取车队快照…</p>
       <UiSkeleton :rows="5" variant="card" />
     </div>
+
+    <FleetUnavailable v-else-if="fleet.dataState === 'unavailable'" />
 
     <div
       v-else-if="!devices.length"

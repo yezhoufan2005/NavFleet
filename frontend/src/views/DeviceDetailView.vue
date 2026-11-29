@@ -27,6 +27,7 @@ import UiLoading from "@/components/ui/UiLoading.vue";
 import { computed } from "vue";
 import { useRoute } from "vue-router";
 import PageHeader from "@/components/PageHeader.vue";
+import FleetUnavailable from "@/components/FleetUnavailable.vue";
 import AppSectionTabs from "@/components/shell/AppSectionTabs.vue";
 import { useFleetStore } from "@/stores/fleet";
 import { deviceToneLabels, getDeviceTone } from "@/lib/fleet";
@@ -70,6 +71,7 @@ const TONE_BADGE: Record<string, string> = {
       <UiLoading kind="cards" :columns="2" :rows="1" label="正在加载车队" />
       <UiLoading kind="fields" :rows="3" :columns="3" />
     </div>
+    <FleetUnavailable v-else-if="!device && fleet.dataState === 'unavailable'" />
     <div
       v-else-if="!device"
       class="grid place-content-center gap-2 rounded-md border border-border bg-surface-raised p-4 text-center"

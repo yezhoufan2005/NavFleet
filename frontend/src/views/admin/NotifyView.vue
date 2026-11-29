@@ -26,6 +26,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch, nextTick } from "vue"
 import { useLatestRequest } from "@/composables/useLatestRequest";
 import { useDirtySnapshot } from "@/composables/useDirtySnapshot";
 import { useRoute, useRouter } from "vue-router";
+import { dateInputDaysAgo, dateInputToday, localDayBounds } from "@/lib/dateRange";
 import { fleetApi } from "@/lib/fleet";
 import {
   NOTIFY_CHANNEL_TYPES,
@@ -103,14 +104,8 @@ const search = ref(readParam("q"));
 // The log defaults to the last 10 days, like 审计 and 消息史: with no explicit start the window runs
 // from 10 days ago to today, shown in the date boxes; clearing an end removes that bound.
 const NOTIFY_DEFAULT_DAYS = 10;
-const asDateInput = (at: Date): string => {
-  const pad = (n: number): string => String(n).padStart(2, "0");
-  return `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`;
-};
-const from = ref(
-  readParam("from") || asDateInput(new Date(Date.now() - NOTIFY_DEFAULT_DAYS * 86_400_000)),
-);
-const to = ref(readParam("to") || asDateInput(new Date()));
+const from = ref(readParam("from") || dateInputDaysAgo(NOTIFY_DEFAULT_DAYS));
+const to = ref(readParam("to") || dateInputToday());
 
 const channels = ref<NotifyChannelView[]>([]);
 const records = ref<NotifySendRecord[]>([]);
@@ -147,8 +142,7 @@ const load = async (): Promise<void> => {
       // Only the time window goes to the server; 设备 / 渠道 / 搜索 / 状态 filter the returned
       // window here, so each dropdown can offer exactly what the others leave (cascading).
       fleetApi.getNotifyLog({
-        from: from.value ? new Date(`${from.value}T00:00:00`).toISOString() : undefined,
-        to: to.value ? new Date(`${to.value}T23:59:59.999`).toISOString() : undefined,
+        ...localDayBounds(from.value, to.value),
       }),
     ]);
     if (!isCurrent()) return;

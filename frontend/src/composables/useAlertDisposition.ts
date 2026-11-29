@@ -188,6 +188,20 @@ export const useAlertDisposition = () => {
     );
   };
 
+  /**
+   * Run one action over a set and return the refs that actually changed, so a caller can offer an
+   * undo for exactly those. Each write carries the row's own version, like a single action does;
+   * a failure toasts once per batch (the dedupe key), not once per row.
+   */
+  const many =
+    (action: (deviceId: string, id: string) => Promise<boolean>) =>
+    async (refs: readonly AlertRef[]): Promise<AlertRef[]> => {
+      const results = await Promise.all(
+        refs.map(async (ref) => ((await action(ref.deviceId, ref.id)) ? ref : null)),
+      );
+      return results.filter((ref): ref is AlertRef => ref !== null);
+    };
+
   return {
     dispositionOf,
     handledBy,
@@ -197,5 +211,7 @@ export const useAlertDisposition = () => {
     release,
     ignore,
     unignore,
+    ignoreMany: many((deviceId, id) => ignore(deviceId, id)),
+    unignoreMany: many(unignore),
   };
 };
