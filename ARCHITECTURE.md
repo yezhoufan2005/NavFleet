@@ -311,8 +311,8 @@ PR #28 按职责拆开：
 - 通过 `lib/realtimeLink.ts` 建立并维护有韧性的连接，处理 `fleet.snapshot` / `fleet.delta` 与
   四类过渡事件（上线 / 离线 / 告警新增 / 告警清除）。
 - 管理选中车辆与编队、地图模式、每设备轨迹环。
-- `bootstrapPending` 让首屏快照到达前的区域渲染骨架屏而不是空态文案 —— 「还没到」和「筛选后
-  没有」是两回事，后者会误导操作员去改筛选条件。
+- `bootstrapPending` 与 `dataState` 区分首屏等待、后端不可达和真实空结果。页面不会把快照请求失败显示成「全部正常」或「暂无设备」。
+- `useAlertDisposition` 读写服务端处置状态，认领、释放、忽略、取消忽略都携带当前乐观锁 `version`；`seedDispositions` 在页面挂载和实时连接恢复后同步活跃消息。
 
 ### `src/lib/`
 
@@ -333,7 +333,7 @@ REST 访问层与快照归一化在 `src/lib/fleet/`（`fleetApi.ts` / `fleetNor
 
 ### `src/router/` 与 `src/views/`
 
-产品路由（web history，共 20 条具名叶子路由，按 1.6.2 的七个一级分区组织）：
+产品路由（web history，共 20 条具名叶子路由，按七个一级分区组织）：
 
 - **总览** `/`
 - **设备** `/devices`（列表 ⇄ 地图两个视图）· `/devices/:deviceId` 设备详情（实时 / 曲线 / 历史回放 / 告警史四个 tab）
@@ -344,7 +344,7 @@ REST 访问层与快照归一化在 `src/lib/fleet/`（`fleetApi.ts` / `fleetNor
 - **系统** `/system` 状态 · `/system/audit` 审计 · `/system/notify` 外发
 - `/profile` 个人中心 · `/wall` 大屏值班 · 其余落 404
 
-原 `管理` hub（`/admin/*`）与 `/alert-history` 在 1.6.2 已拆解为上述七个分区并降为重定向（完整映射见
+原 `管理` hub（`/admin/*`）与 `/alert-history` 已拆解为上述七个分区并降为重定向（完整映射见
 README「页面地图」）。另有开发专用的 `/__charts-perf`（仅 dev / `VITE_CHART_PERF`）。
 
 `guards.ts` 是鉴权守卫，在 import 时注册 —— 所以它读的会话状态必须能在 Pinia 实例之外使用，
@@ -355,13 +355,13 @@ README「页面地图」）。另有开发专用的 `/__charts-perf`（仅 dev /
 
 ### `src/components/`
 
-| 分组      | 内容                                                                                                                                 |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `shell/`  | `AppShell` / `AppTopBar` / `AppSidebarNav` / `AppBreadcrumbs` / 会话菜单                                                             |
-| `ui/`     | `UiButton` / `UiSelect` / `UiInput` / `UiCard` / `UiPager` / `UiSegmented` / `UiConfirmDialog` / `UiSkeleton` / `UiSoundIcon` 等基元 |
-| `map/`    | `GpsMap.vue`（高德）与 `SceneMap.vue`（栅格 / 点云 / Lanelet2 三合一）                                                               |
-| `device/` | 设备详情的四个 tab 与设备行卡片                                                                                                      |
-| `charts/` | ECharts 封装与 `timeSeriesOption`，**懒加载**：只有曲线/回放两个 tab 会取                                                            |
+| 分组      | 内容                                                                                                                                                                  |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `shell/`  | `AppShell` / `AppTopBar` / `AppSidebarNav` / `AppBreadcrumbs` / 会话菜单                                                                                              |
+| `ui/`     | `UiButton` / `UiSelect` / `UiInput` / `UiCard` / `UiFormField` / `UiErrorState` / `UiPager` / `UiSegmented` / `UiConfirmDialog` / `UiSkeleton` / `UiSoundIcon` 等基元 |
+| `map/`    | `GpsMap.vue`（高德）与 `SceneMap.vue`（栅格 / 点云 / Lanelet2 三合一）                                                                                                |
+| `device/` | 设备详情的四个 tab 与设备行卡片                                                                                                                                       |
+| `charts/` | ECharts 封装与 `timeSeriesOption`，**懒加载**：只有曲线/回放两个 tab 会取                                                                                             |
 
 `SceneMap.vue` 承担三类场景底图（栅格 / 矢量图片、路网、点云），不只是 ROS 栅格。缩放 / 拖拽 / 视角持久化抽在 `useSvgViewport` 与
 `useSceneViewportPersistence`。
@@ -371,8 +371,7 @@ README「页面地图」）。另有开发专用的 `/__charts-perf`（仅 dev /
 值得单独知道的几个：`useAuth`（模块级单例，见上）、`useTheme`（明暗双主题）、
 `useSvgViewport`（场景图的视口数学）、`useSceneOverlay`（场景资源加载与降级）、
 `useHistoryPlayback`（时间轴回放）、`useAlertSound`（告警声，含浏览器自动播放策略的处理）、
-`useAlertAck`（告警确认，**服务端落库**——薄封装 `POST /api/alerts/(un)ack`，
-localStorage 仅作一次性迁移）。
+`useAlertDisposition`（消息的认领 / 释放 / 忽略 / 取消忽略，服务端落库并携带 `version` 乐观锁）。
 
 ## 7. 数据链路
 
@@ -661,7 +660,7 @@ MongoDB time series collection，用于保存遥测历史。默认保留时间�
 
 | 域            | 端点（前缀略）                                                                        | 能力门禁                              |
 | ------------- | ------------------------------------------------------------------------------------- | ------------------------------------- |
-| 告警          | `GET /alerts`、`POST /alerts/ack`·`/alerts/unack`                                     | 读需登录 / 确认需 `alerts:ack`        |
+| 消息          | `GET /alerts`、`POST /alerts/claim`·`/release`·`/ignore`·`/unignore`                  | 读需登录 / 写需 `alerts:ack`          |
 | 报表          | `GET /reports/alerts`·`/reports/availability`（时间跨度上限 `REPORT_MAX_RANGE_DAYS`） | 需登录                                |
 | 报表配置      | `GET·PUT /reports/config`（定时报表计划）                                             | `reports:write`                       |
 | 外发          | `GET /notify/config`·`/notify/log`、`GET /notify/config/raw`·`PUT /notify/config`     | `notify:read` / `notify:write`        |
@@ -688,14 +687,15 @@ MongoDB time series collection，用于保存遥测历史。默认保留时间�
 
 服务端 → 客户端：
 
-| 事件             | 何时                                           |
-| ---------------- | ---------------------------------------------- |
-| `fleet.snapshot` | 建立连接后的全量快照；设备被淘汰后也补发一次   |
-| `fleet.delta`    | 单设备增量变化，携带 `updatedAt`（服务端时间） |
-| `alert.created`  | 新告警                                         |
-| `alert.cleared`  | 告警清除                                       |
-| `device.online`  | 设备上线（仅在 `online` 真的翻转时）           |
-| `device.offline` | 设备离线（同上）                               |
+| 事件                | 何时                                           |
+| ------------------- | ---------------------------------------------- |
+| `fleet.snapshot`    | 建立连接后的全量快照；设备被淘汰后也补发一次   |
+| `fleet.delta`       | 单设备增量变化，携带 `updatedAt`（服务端时间） |
+| `alert.created`     | 新告警                                         |
+| `alert.cleared`     | 消息清除                                       |
+| `alert.disposition` | 消息处置状态变化                               |
+| `device.online`     | 设备上线（仅在 `online` 真的翻转时）           |
+| `device.offline`    | 设备离线（同上）                               |
 
 心跳是**应用层的 ping/pong 文本帧**，两端各有一套：服务端定期 ping 并清理不回 pong 的连接
 （`websocket.ts`），客户端在 `lib/realtimeLink.ts` 里做同样的事并在超时后退避重连。用应用层而
@@ -711,7 +711,7 @@ Compose 服务与镜像：
 
 | 服务        | 镜像                                      | 说明                                                      |
 | ----------- | ----------------------------------------- | --------------------------------------------------------- |
-| `nginx`     | `nginxinc/nginx-unprivileged:1.27-alpine` | 边缘入口，唯一有宿主端口映射的那一段                      |
+| `nginx`     | `nginxinc/nginx-unprivileged:1.31-alpine` | 边缘入口，唯一有宿主端口映射的那一段                      |
 | `frontend`  | 本地构建 `frontend/Dockerfile`            | 被服务的那套 SPA（见下）                                  |
 | `backend`   | 本地构建 `backend/Dockerfile`             | API / WebSocket / MQTT 客户端 / 配置热加载                |
 | `mongo`     | **`mongo:7.0`**                           | 钉 7.0 而不是 8.0，理由见 `deploy/docs/deployment.md` 3.1 |
