@@ -352,12 +352,13 @@ scene-maps/
 
 ### 8.1 部署入口变量
 
-| 变量                       | 默认值              | 说明                               |
-| -------------------------- | ------------------- | ---------------------------------- |
-| `HTTP_HOST_PORT`           | `8080`              | Nginx 映射到宿主机的 HTTP 端口     |
-| `HTTPS_HOST_PORT`          | `443`               | TLS 叠加文件下的 HTTPS 宿主机端口  |
-| `MQTT_HOST_PORT`           | `1883`              | Mosquitto 映射到宿主机的 MQTT 端口 |
-| `CONFIG_RUNTIME_HOST_PATH` | `../config-runtime` | 宿主机运行期配置目录               |
+| 变量                       | 默认值                        | 说明                                                               |
+| -------------------------- | ----------------------------- | ------------------------------------------------------------------ |
+| `HTTP_HOST_PORT`           | `8080`                        | Nginx 映射到宿主机的 HTTP 端口                                     |
+| `HTTPS_HOST_PORT`          | `443`                         | TLS 叠加文件下的 HTTPS 宿主机端口                                  |
+| `MQTT_HOST_PORT`           | `1883`                        | Mosquitto 映射到宿主机的 MQTT 端口                                 |
+| `CONFIG_RUNTIME_HOST_PATH` | `../config-runtime`           | 宿主机运行期配置目录                                               |
+| `NPM_CONFIG_REGISTRY`      | `https://registry.npmjs.org/` | Docker 构建阶段使用的 npm registry；网络受限时可改为可达的内部镜像 |
 
 ### 8.1.1 Broker 凭据（**留空则 compose 拒绝启动**）
 
