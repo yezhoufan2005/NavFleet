@@ -27,6 +27,7 @@ import { formatStamp, type SessionRecordView } from "@/lib/fleet";
 import PageHeader from "@/components/PageHeader.vue";
 import UiButton from "@/components/ui/UiButton.vue";
 import UiInput from "@/components/ui/UiInput.vue";
+import UiFormField from "@/components/ui/UiFormField.vue";
 import UiCard from "@/components/ui/UiCard.vue";
 import UiLoading from "@/components/ui/UiLoading.vue";
 import UiBusyRegion from "@/components/ui/UiBusyRegion.vue";
@@ -814,54 +815,46 @@ watch(editing, (open) => {
       "
     >
       <form class="flex flex-col gap-3" :aria-busy="saving" @submit.prevent="submitProfile">
-        <label class="flex flex-col gap-1">
-          <span class="text-sm font-medium text-ink"
-            >显示名 <span class="text-critical-ink">*</span></span
-          >
-          <UiInput
-            id="profile-display-name"
-            v-model="fDisplayName"
-            type="text"
-            maxlength="200"
-            :disabled="saving"
-            :invalid="!!errors.displayName"
-            size="sm"
-          />
-          <p v-if="errors.displayName" class="m-0 text-xs text-critical-ink">
-            {{ errors.displayName }}
-          </p>
-        </label>
-        <label class="flex flex-col gap-1">
-          <span class="text-sm font-medium text-ink">邮箱</span>
-          <UiInput
-            id="profile-email"
-            v-model="fEmail"
-            type="email"
-            maxlength="200"
-            placeholder="用于接收消息外发与定时报表"
-            :disabled="saving"
-            :invalid="!!errors.email"
-            size="sm"
-          />
-          <p v-if="errors.email" class="m-0 text-xs text-critical-ink">
-            {{ errors.email }}
-          </p>
-        </label>
-        <label class="flex flex-col gap-1">
-          <span class="text-sm font-medium text-ink">手机</span>
-          <UiInput
-            id="profile-phone"
-            v-model="fPhone"
-            type="tel"
-            maxlength="200"
-            :disabled="saving"
-            :invalid="!!errors.phone"
-            size="sm"
-          />
-          <p v-if="errors.phone" class="m-0 text-xs text-critical-ink">
-            {{ errors.phone }}
-          </p>
-        </label>
+        <UiFormField id="profile-display-name" label="显示名" required :error="errors.displayName">
+          <template #default="{ controlAttrs }">
+            <UiInput
+              v-model="fDisplayName"
+              v-bind="controlAttrs"
+              type="text"
+              maxlength="200"
+              :disabled="saving"
+              :invalid="!!errors.displayName"
+              size="sm"
+            />
+          </template>
+        </UiFormField>
+        <UiFormField id="profile-email" label="邮箱" :error="errors.email">
+          <template #default="{ controlAttrs }">
+            <UiInput
+              v-model="fEmail"
+              v-bind="controlAttrs"
+              type="email"
+              maxlength="200"
+              placeholder="用于接收消息外发与定时报表"
+              :disabled="saving"
+              :invalid="!!errors.email"
+              size="sm"
+            />
+          </template>
+        </UiFormField>
+        <UiFormField id="profile-phone" label="手机" :error="errors.phone">
+          <template #default="{ controlAttrs }">
+            <UiInput
+              v-model="fPhone"
+              v-bind="controlAttrs"
+              type="tel"
+              maxlength="200"
+              :disabled="saving"
+              :invalid="!!errors.phone"
+              size="sm"
+            />
+          </template>
+        </UiFormField>
         <p
           v-if="editError"
           class="m-0 rounded-sm bg-critical-wash px-3 py-2 text-sm text-critical-ink"

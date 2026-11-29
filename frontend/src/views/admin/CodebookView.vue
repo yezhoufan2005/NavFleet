@@ -23,6 +23,7 @@ import AppSectionTabs from "@/components/shell/AppSectionTabs.vue";
 import UiButton from "@/components/ui/UiButton.vue";
 import UiConfirmDialog from "@/components/ui/UiConfirmDialog.vue";
 import UiModal from "@/components/ui/UiModal.vue";
+import UiFormField from "@/components/ui/UiFormField.vue";
 import UiSelect from "@/components/ui/UiSelect.vue";
 import { tableClasses, textClasses } from "@/lib/uiClasses";
 import { vOverflowTitle } from "@/directives/overflowTitle";
@@ -500,39 +501,33 @@ const formDirty = formSnapshot.dirty;
     >
       <form class="flex flex-col gap-3" :aria-busy="rowSaving" @submit.prevent="submitRow">
         <div class="grid grid-cols-2 gap-3">
-          <label class="flex flex-col gap-1">
-            <span class="flex items-center gap-1"
-              ><span class="text-sm font-medium text-ink"
-                >报码 <span class="text-critical-ink">*</span></span
-              ><UiHelpTip :text="FIELD_HELP.codebook.code"
-            /></span>
-            <input
-              v-model="fCode"
-              type="number"
-              min="1"
-              :disabled="rowSaving"
-              :aria-invalid="errors.code ? 'true' : undefined"
-              :class="[fieldClass(!!errors.code), 'font-mono']"
-            />
-            <p v-if="errors.code" class="m-0 text-xs text-critical-ink">
-              {{ errors.code }}
-            </p>
-          </label>
-          <label class="flex flex-col gap-1">
-            <span class="text-sm font-medium text-ink"
-              >名称 <span class="text-critical-ink">*</span></span
-            >
-            <input
-              v-model="fLabel"
-              type="text"
-              :disabled="rowSaving"
-              :aria-invalid="errors.label ? 'true' : undefined"
-              :class="fieldClass(!!errors.label)"
-            />
-            <p v-if="errors.label" class="m-0 text-xs text-critical-ink">
-              {{ errors.label }}
-            </p>
-          </label>
+          <UiFormField id="codebook-code" label="报码" required :error="errors.code">
+            <template #label>
+              <span>报码</span>
+              <UiHelpTip :text="FIELD_HELP.codebook.code" />
+            </template>
+            <template #default="{ controlAttrs }">
+              <input
+                v-model="fCode"
+                v-bind="controlAttrs"
+                type="number"
+                min="1"
+                :disabled="rowSaving"
+                :class="[fieldClass(!!errors.code), 'font-mono']"
+              />
+            </template>
+          </UiFormField>
+          <UiFormField id="codebook-label" label="名称" required :error="errors.label">
+            <template #default="{ controlAttrs }">
+              <input
+                v-model="fLabel"
+                v-bind="controlAttrs"
+                type="text"
+                :disabled="rowSaving"
+                :class="fieldClass(!!errors.label)"
+              />
+            </template>
+          </UiFormField>
         </div>
         <div class="grid grid-cols-3 gap-3">
           <label class="flex flex-col gap-1">
@@ -572,40 +567,36 @@ const formDirty = formSnapshot.dirty;
             />
           </label>
         </div>
-        <label class="flex flex-col gap-1">
-          <span class="flex items-center gap-1"
-            ><span class="text-sm font-medium text-ink"
-              >说明 <span class="text-critical-ink">*</span></span
-            ><UiHelpTip :text="FIELD_HELP.codebook.description"
-          /></span>
-          <textarea
-            v-model="fDescription"
-            rows="2"
-            :disabled="rowSaving"
-            :aria-invalid="errors.description ? 'true' : undefined"
-            :class="[fieldClass(!!errors.description), 'h-auto py-2 leading-5']"
-          ></textarea>
-          <p v-if="errors.description" class="m-0 text-xs text-critical-ink">
-            {{ errors.description }}
-          </p>
-        </label>
-        <label class="flex flex-col gap-1">
-          <span class="flex items-center gap-1"
-            ><span class="text-sm font-medium text-ink"
-              >处理建议 <span class="text-critical-ink">*</span></span
-            ><UiHelpTip :text="FIELD_HELP.codebook.hint"
-          /></span>
-          <textarea
-            v-model="fHint"
-            rows="2"
-            :disabled="rowSaving"
-            :aria-invalid="errors.hint ? 'true' : undefined"
-            :class="[fieldClass(!!errors.hint), 'h-auto py-2 leading-5']"
-          ></textarea>
-          <p v-if="errors.hint" class="m-0 text-xs text-critical-ink">
-            {{ errors.hint }}
-          </p>
-        </label>
+        <UiFormField id="codebook-description" label="说明" required :error="errors.description">
+          <template #label>
+            <span>说明</span>
+            <UiHelpTip :text="FIELD_HELP.codebook.description" />
+          </template>
+          <template #default="{ controlAttrs }">
+            <textarea
+              v-model="fDescription"
+              v-bind="controlAttrs"
+              rows="2"
+              :disabled="rowSaving"
+              :class="[fieldClass(!!errors.description), 'h-auto py-2 leading-5']"
+            ></textarea>
+          </template>
+        </UiFormField>
+        <UiFormField id="codebook-hint" label="处理建议" required :error="errors.hint">
+          <template #label>
+            <span>处理建议</span>
+            <UiHelpTip :text="FIELD_HELP.codebook.hint" />
+          </template>
+          <template #default="{ controlAttrs }">
+            <textarea
+              v-model="fHint"
+              v-bind="controlAttrs"
+              rows="2"
+              :disabled="rowSaving"
+              :class="[fieldClass(!!errors.hint), 'h-auto py-2 leading-5']"
+            ></textarea>
+          </template>
+        </UiFormField>
         <p v-if="rowError" class="m-0 text-sm text-critical-ink" role="alert">
           {{ rowError }}
         </p>

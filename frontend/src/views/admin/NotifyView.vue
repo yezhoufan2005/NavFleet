@@ -48,6 +48,7 @@ import UiButton from "@/components/ui/UiButton.vue";
 import UiConfirmDialog from "@/components/ui/UiConfirmDialog.vue";
 import UiModal from "@/components/ui/UiModal.vue";
 import UiInput from "@/components/ui/UiInput.vue";
+import UiFormField from "@/components/ui/UiFormField.vue";
 import UiSearchInput from "@/components/ui/UiSearchInput.vue";
 import UiListPagination from "@/components/ui/UiListPagination.vue";
 import UiSelect from "@/components/ui/UiSelect.vue";
@@ -787,21 +788,18 @@ const formDirty = formSnapshot.dirty;
     >
       <form class="flex flex-col gap-3" :aria-busy="chSaving" @submit.prevent="submitChannel">
         <div class="grid grid-cols-2 gap-3">
-          <label class="flex flex-col gap-1">
-            <span class="text-sm font-medium text-ink"
-              >渠道 ID <span class="text-critical-ink">*</span></span
-            >
-            <UiInput
-              v-model="cId"
-              type="text"
-              :disabled="chSaving"
-              :invalid="!!errors.id"
-              size="sm"
-            />
-            <p v-if="errors.id" class="m-0 text-xs text-critical-ink">
-              {{ errors.id }}
-            </p>
-          </label>
+          <UiFormField id="notify-channel-id" label="渠道 ID" required :error="errors.id">
+            <template #default="{ controlAttrs }">
+              <UiInput
+                v-model="cId"
+                v-bind="controlAttrs"
+                type="text"
+                :disabled="chSaving"
+                :invalid="!!errors.id"
+                size="sm"
+              />
+            </template>
+          </UiFormField>
           <label class="flex flex-col gap-1">
             <span class="text-sm font-medium text-ink">类型</span>
             <UiSelect

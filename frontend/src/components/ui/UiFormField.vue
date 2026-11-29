@@ -37,7 +37,7 @@ const controlAttrs = computed(() => ({
   id,
   required: required || undefined,
   "aria-required": required || undefined,
-  "aria-invalid": error ? "true" : undefined,
+  "aria-invalid": error ? ("true" as const) : undefined,
   "aria-describedby": describedBy.value,
 }));
 </script>
