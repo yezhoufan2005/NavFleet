@@ -11,6 +11,7 @@
 | [ux-decisions](ux-decisions.md)                                       | 前端开发者   | 界面分区与导航为什么这样组织                     |
 | [ACCESSIBILITY](../ACCESSIBILITY.md)                                  | 所有人       | 无障碍目标、自动检查与人工复核入口               |
 | [accessibility-incomplete-review](accessibility-incomplete-review.md) | 前端开发者   | axe `incomplete` 结果的人工复核流程              |
+| [SECURITY](../SECURITY.md)                                            | 所有人       | 漏洞报告、安全边界与部署基线                     |
 | [ROADMAP](../ROADMAP.md)                                              | 所有人       | 现状、计划、明确不做                             |
 | [CHANGELOG](../CHANGELOG.md)                                          | 使用者       | 各版本变更                                       |
 | [deployment](../deploy/docs/deployment.md)                            | 运维         | 安装、升级、TLS、监控、排障                      |
