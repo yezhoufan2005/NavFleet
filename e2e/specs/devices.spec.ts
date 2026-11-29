@@ -73,7 +73,7 @@ test.describe("console devices", () => {
 
   test("the scene map opens framed on the whole scene", async ({ page }) => {
     // The devices map opens on 适应场景 (whole scene in frame), so the vehicle sits
-    // wherever it is rather than pinned to the centre; 定位车辆 is what centres it.
+    // wherever it is rather than pinned to the centre; 定位设备 is what centres it.
     await page.getByRole("button", { name: "ROS", exact: true }).click();
     await expect(page.getByRole("img", { name: "ROS 场景地图" })).toBeVisible();
     const framed = await markerOffsetFromCentre(page);
@@ -131,7 +131,7 @@ test.describe("console devices", () => {
     await expect(page.getByRole("img", { name: "ROS 场景地图" })).toBeVisible();
 
     // The map opens on 适应场景 by default (whole scene framed), so the vehicle is not
-    // at the centre until 定位车辆 is pressed — which also proves the restored surface's
+    // at the centre until 定位设备 is pressed — which also proves the restored surface's
     // map and its controls are live after the reload, not a frozen backdrop.
     expect(await markerOffsetFromCentre(page)).toBeGreaterThan(24);
     await page.getByRole("button", { name: "定位设备" }).click();
@@ -220,7 +220,7 @@ test.describe("console devices", () => {
     await expect(page.getByRole("link", { name: "实时" })).toBeVisible();
 
     // Selection still follows, so the map lands with that vehicle as its subject. The
-    // default view frames the whole scene, so 定位车辆 is what brings the remembered
+    // default view frames the whole scene, so 定位设备 is what brings the remembered
     // vehicle to the centre — and that it can proves the selection survived.
     await page.goBack();
     await page.getByRole("button", { name: "地图", exact: true }).click();

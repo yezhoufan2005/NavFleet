@@ -792,7 +792,7 @@ const cloudLabel = computed(() => (resolvedScene.value.pointCloudUrl ? "点云" 
 
     <div class="absolute top-2 right-2 flex gap-2">
       <button type="button" class="map-btn" @click="resetView">适应场景</button>
-      <!-- 定位车辆 / 跟随 are icon buttons (crosshair / navigation arrow); their text
+      <!-- 定位设备 / 跟随 are icon buttons (crosshair / navigation arrow); their text
            label moves to aria-label + title so the two read as a compact control pair. -->
       <button
         type="button"
@@ -1215,7 +1215,7 @@ const cloudLabel = computed(() => (resolvedScene.value.pointCloudUrl ? "点云" 
   color: var(--color-brand-ink);
   background: var(--color-brand-wash);
 }
-/* Icon-only variant (定位车辆 / 跟随): square, with the glyph centred. */
+/* Icon-only variant (定位设备 / 跟随): square, with the glyph centred. */
 .map-btn-icon {
   display: grid;
   place-items: center;

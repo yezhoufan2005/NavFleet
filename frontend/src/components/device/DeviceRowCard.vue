@@ -68,7 +68,7 @@ const orMissing = (value: string): string => (value === "--" || value === "" ? M
  *
  * The order is **column-major** for the 3×3 grid below (`grid-flow-col`, 3 rows): the left
  * column is 控制模式 / 融合定位 / 经纬度, the middle 挡位 / 速度 / 角速度, the right 编队 /
- * 车端任务 / 平台任务. 场景 is not here — the row's own 场景 column already carries it.
+ * 设备任务 / 平台任务. 场景 is not here — the row's own 场景 column already carries it.
  */
 const fields = computed<Field[]>(() => {
   const info = device.vehicleInfo;
@@ -106,9 +106,9 @@ const fields = computed<Field[]>(() => {
       value: formationNames.length ? formationNames.join("、") : "未编入编队",
     },
     {
-      // The 3×3 grid has no spare cell, so a reported task rides on 车端任务: its step joins the
+      // The 3×3 grid has no spare cell, so a reported task rides on 设备任务: its step joins the
       // status, and the id and route go in the hover text.
-      label: "车端任务",
+      label: "设备任务",
       value: [
         orMissing(formatEnum(device.taskStatus, taskStatusMap)),
         device.task ? formatTaskStep(device.task) : "",

@@ -126,12 +126,13 @@ const mountDetail = async (deviceId = "agv-01", tab?: string) => {
   return wrapper;
 };
 
-const seed = (patch: Record<string, unknown> = {}) =>
+const seed = (patch: Record<string, unknown> = {}, extra: Record<string, unknown> = {}) =>
   store.ingestPayload(
     {
       fleetName: "示范车队",
       topicPattern: "/fleet/{deviceId}/vehicle_info",
       devices: [device(patch)],
+      ...extra,
     },
     "api",
   );
@@ -163,7 +164,7 @@ describe("报码解读", () => {
     expect(section.text()).toContain("路径规划超时");
     expect(section.text()).toContain("目标点被占据");
     expect(section.text()).toContain("重新派发");
-    // The card reads the codebook, not the firmware string (车端上报 was dropped from it).
+    // The card reads the codebook, not the firmware string (设备上报 was dropped from it).
     expect(section.text()).not.toContain("路径规划超时，已触发急停");
   });
 
@@ -370,15 +371,43 @@ describe("遥测面板", () => {
     expect(wrapper.text()).toContain(formatStamp("2026-08-30T02:00:00.000Z"));
   });
 
-  it("says 未配置场景 rather than `--` when no scene is configured", async () => {
-    // `--` conflated "no scene" with "scene name not loaded yet". the previous console had this
-    // wording (`DashboardView.vue:87`) and the port dropped it.
-    seed({ sceneId: "" });
+  it("shows the runtime scene, configured default scene, formations and tags", async () => {
+    seed(
+      {
+        sceneId: "runtime-yard",
+        defaultSceneId: "default-yard",
+        formationIds: ["formation-a"],
+        tags: ["巡检", "夜班"],
+      },
+      {
+        formations: [
+          {
+            formationId: "formation-a",
+            formationName: "夜间巡检编队",
+            deviceIds: ["agv-01"],
+            sceneId: "runtime-yard",
+          },
+        ],
+      },
+    );
     const wrapper = await mountDetail();
+    const text = wrapper.text();
 
-    expect(wrapper.text()).toContain("未配置场景");
+    expect(text).toContain("当前场景");
+    expect(text).toContain("runtime-yard");
+    expect(text).toContain("默认场景");
+    expect(text).toContain("default-yard");
+    expect(text).toContain("夜间巡检编队");
+    expect(text).toContain("巡检、夜班");
   });
 
+  it("uses -- when no scene is configured", async () => {
+    seed({ sceneId: "", defaultSceneId: "" });
+    const wrapper = await mountDetail();
+
+    expect(wrapper.text()).toContain("当前场景");
+    expect(wrapper.text()).toContain("--");
+  });
   it("names the scene when its definition is known, and falls back to the id", async () => {
     seed();
     const wrapper = await mountDetail();

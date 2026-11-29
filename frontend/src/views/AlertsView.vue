@@ -50,13 +50,13 @@ import { ALERT_DISPOSITION_LABELS, type AlertDisposition, type Severity } from "
  * A snapshot-sourced alert can carry any string (`lib/fleet/fleetNormalize.ts` defaults it to
  * `"snapshot"`), so unknown values fall through to the raw value rather than being hidden.
  */
-// The three report-code sources read 车端报码: the title already says which channel (告警报码 / 预警报码 /
+// The three report-code sources read 设备报码: the title already says which channel (告警报码 / 预警报码 /
 // 提示报码), so naming the channel again here printed the same word twice on every row. What this
 // column adds is the other half: the vehicle reported it, or the platform's rule engine derived it.
 const SOURCE_LABELS: Record<string, string> = {
-  error_code: "车端报码",
-  warning_code: "车端报码",
-  info_code: "车端报码",
+  error_code: "设备报码",
+  warning_code: "设备报码",
+  info_code: "设备报码",
   "rule-engine": "规则引擎",
   snapshot: "快照",
 };
@@ -133,7 +133,7 @@ const effectiveDates = computed<{ from: string; to: string }>(() => ({
 /**
  * Handling-state filter (处置态): one of the four segments 全部 / 待处理 / 处理中 / 已忽略. Empty =
  * 全部. Lives in the URL like the other filters so a pasted link reproduces the view. Replaces the
- * old 显示已确认 checkbox, which could only hide/show one state.
+ * old 处置状态 checkbox, which could only hide/show one state.
  */
 const HANDLING_VALUES = ["unhandled", "investigating", "ignored"] as const;
 const handling = computed<AlertDisposition | "">(() => {
@@ -156,7 +156,7 @@ const DISPOSITION_CHIP: Record<AlertDisposition, string> = {
 /**
  * 消息 is a section with three tabs (information architecture): live alerts off the store (消息, this view at
  * `/alerts`), 消息史 — cleared alerts — (this same view at `/alerts/history`), and 消息规则 (a
- * separate view). Live and history share one filter bar; only 显示已确认 and the bulk-ack actions
+ * separate view). Live and history share one filter bar; only 处置状态 and the bulk-ack actions
  * are live-only, and the 起止时间 inputs are history-only. The tab is the route now — the former
  * `?view=history` toggle button is gone — so `/alert-history` redirects to `/alerts/history`.
  */
@@ -271,7 +271,7 @@ const severityOptions = computed(() => {
 /**
  * 设备 options.
  *
- * 消息 (live) tab: faceted against the *other* filters (严重度 / 搜索 / 显示已确认) — the dropdown only
+ * 消息 (live) tab: faceted against the *other* filters (严重度 / 搜索 / 处置状态) — the dropdown only
  * offers vehicles that still have a matching alert, so narrowing 严重度=预警 (or searching a code)
  * trims the device list to the vehicles that actually have such an alert — the same cascading 设备 页
  * does. A currently-selected device is always kept listed so it can be unticked even after its own
@@ -599,7 +599,7 @@ onMounted(() => {
         />
       </UiFilterField>
 
-      <!-- Handling-state segmented filter (replaces the old 显示已确认 checkbox). One segment
+      <!-- Handling-state segmented filter (replaces the old 处置状态 checkbox). One segment
            active at a time, 全部 clears the URL param. Shares `UiSegmented` with 报表 的「范围」so
            the two controls line up. -->
       <UiFilterField v-if="isLive" label="处置">

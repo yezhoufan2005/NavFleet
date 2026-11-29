@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * The modal shell for a create/edit form, factored out of the admin editors (车辆 / 编队 / 角色 /
+ * The modal shell for a create/edit form, factored out of the admin editors (设备 / 编队 / 角色 /
  * 用户组 / 用户 / 场景 / 报码字典 / 定时报表 / 外发) that each hand-rolled the same reka `Dialog`
  * scaffold — `DialogRoot/Portal/Overlay/Content/Title/Description` with a byte-identical content
  * class string. One component ends that drift; it mirrors `UiConfirmDialog` but on `Dialog`

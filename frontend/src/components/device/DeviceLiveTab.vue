@@ -10,7 +10,7 @@
  * The headline section is **报码解读**, and it is the first thing here for a reason:
  * the previous console printed `5102` and whatever string the firmware attached, so the number
  * meant nothing until someone who knew the vehicle explained it. The dictionary in
- * `lib/fleet` turns it into 含义 + 处理建议 + **车辆还能做什么** — that last
+ * `lib/fleet` turns it into 含义 + 处理建议 + **设备还能做什么** — that last
  * one is VDA 5050's model, and it is the part a dispatcher can act on.
  *
  * Every panel is always rendered, and a field the vehicle has no value for reads 缺失
@@ -137,7 +137,7 @@ const vehicleRows = computed<Row[]>(() => {
 /** The two task status enums; what the task *is* lives in the 当前任务 card at the top. */
 const taskRows = computed<Row[]>(() => [
   {
-    label: "车端任务",
+    label: "设备任务",
     value: orMissing(formatEnum(device.value?.taskStatus, taskStatusMap)),
     title: describeEnum(device.value?.taskStatus, taskStatusMap),
   },
@@ -187,12 +187,33 @@ const gpsRows = computed<Row[]>(() => {
 });
 
 const sceneRows = computed<Row[]>(() => {
-  const sceneId = device.value?.sceneId;
-  const definition = sceneId ? fleet.getSceneDefinition(sceneId) : null;
+  const currentSceneId = device.value?.sceneId;
+  const defaultSceneId = device.value?.defaultSceneId;
+  const sceneNameOf = (sceneId: string | undefined): string => {
+    if (!sceneId) return "--";
+    const definition = fleet.getSceneDefinition(sceneId);
+    return (definition?.sceneName as string) || sceneId;
+  };
+  const formationNames = (device.value?.formationIds ?? [])
+    .map((formationId) => fleet.state.formationsById[formationId]?.formationName || formationId)
+    .filter(Boolean);
+  const tags = device.value?.tags ?? [];
   return [
     {
       label: "当前场景",
-      value: sceneId ? (definition?.sceneName as string) || sceneId : "未配置场景",
+      value: sceneNameOf(currentSceneId),
+    },
+    {
+      label: "默认场景",
+      value: sceneNameOf(defaultSceneId),
+    },
+    {
+      label: "所属编队",
+      value: formationNames.length ? formationNames.join("、") : "--",
+    },
+    {
+      label: "标签",
+      value: tags.length ? tags.join("、") : "--",
     },
     {
       label: "最后上报",

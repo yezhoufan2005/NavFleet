@@ -413,7 +413,7 @@ describe("场景", () => {
     expect(wrapper.text()).toContain("x -10.0 – 60.0");
   });
 
-  it("列出在这个场景上的车辆 —— 地图坏了为什么要紧就在这里", async () => {
+  it("列出这个场景上的设备 —— 地图坏了为什么要紧就在这里", async () => {
     seedDevices();
     stubResources();
     const wrapper = await mountScenes([scene()]);

@@ -6,7 +6,7 @@ import { fleetApi } from "@/lib/fleet";
 import VehiclesView from "@/views/admin/VehiclesView.vue";
 
 /**
- * 部署 / 车辆 (split out of the 设备接入 onboarding page). The write path's validation is the
+ * 部署 / 设备 (split out of the 设备接入 onboarding page). The write path's validation is the
  * backend's job (tested there); here we cover the view: it lists the configured vehicles, a create
  * writes the *whole* array back (read-modify-write, like the codebook import), an empty id is
  * blocked client-side, and a delete PUTs the filtered array. Reka dialogs teleport to <body>.
@@ -74,7 +74,7 @@ describe("VehiclesView — create", () => {
     });
     const wrapper = await mountView();
 
-    await wrapper.get("button").trigger("click"); // 新增车辆 (header action)
+    await wrapper.get("button").trigger("click"); // 新增设备 (header action)
     const [idInput, nameInput] =
       document.body.querySelectorAll<HTMLInputElement>("input[type='text']");
     idInput!.value = "agv-9";

@@ -39,15 +39,15 @@
 ### Features
 
 - **ci:** 发布多平台镜像（arm64+amd64）+ 附 SBOM/provenance ([4595289](https://github.com/yezhoufan2005/NavFleet/commit/45952892973cd2c063c130bc703418d8cece3f11))
-- **observability:** Mongo 写入延迟直方图（Phase 18 收尾） ([0aac463](https://github.com/yezhoufan2005/NavFleet/commit/0aac46313bebe54a7e83ff35a81c710885a3ec7b))
-- **observability:** Mongo 写失败与 WS 广播背压指标（Phase 18） ([6f3df79](https://github.com/yezhoufan2005/NavFleet/commit/6f3df797d83655ad90e371257c83c8c79d435145))
-- **observability:** 补 Mongo 写入延迟直方图（Phase 18 运维盲区收尾） ([392b0c5](https://github.com/yezhoufan2005/NavFleet/commit/392b0c53276a7005562e7a002f3978cb74d0b93e))
-- **observability:** 补齐 Mongo 写失败与 WS 广播背压指标（Phase 18 运维盲区） ([3a30276](https://github.com/yezhoufan2005/NavFleet/commit/3a3027662c587650e0b60aaa3e873b3d32a0c4eb))
-- **onboarding:** 设备接入向导前端页（Phase 18 PR-2） ([7094ccd](https://github.com/yezhoufan2005/NavFleet/commit/7094ccd64450aa97204440f11320b9184608d7e9))
-- **onboarding:** 车辆/编队配置校验+写入 API（Phase 18 设备接入向导后端） ([d667caf](https://github.com/yezhoufan2005/NavFleet/commit/d667cafca1ec72e78b38c75d190adda700c95bca))
-- **onboarding:** 车辆/编队配置的校验 + 写入 API（Phase 18 设备接入向导后端） ([66d7c4d](https://github.com/yezhoufan2005/NavFleet/commit/66d7c4dae3431e1b7db769abeb12771d874ed46f))
-- **scenes:** 场景地图上传与管理前端页（Phase 18 PR-2） ([733a269](https://github.com/yezhoufan2005/NavFleet/commit/733a26982883813736f3bb553f5d1a6b9536d409))
-- **scenes:** 场景地图上传与管理后端（Phase 18 PR-1） ([67d8b94](https://github.com/yezhoufan2005/NavFleet/commit/67d8b940671997c3b53ce3434dddea7bfdad9280))
+- **observability:** Mongo 写入延迟直方图（运维指标收尾） ([0aac463](https://github.com/yezhoufan2005/NavFleet/commit/0aac46313bebe54a7e83ff35a81c710885a3ec7b))
+- **observability:** Mongo 写失败与 WS 广播背压指标 ([6f3df79](https://github.com/yezhoufan2005/NavFleet/commit/6f3df797d83655ad90e371257c83c8c79d435145))
+- **observability:** 补 Mongo 写入延迟直方图（运维指标收尾） ([392b0c5](https://github.com/yezhoufan2005/NavFleet/commit/392b0c53276a7005562e7a002f3978cb74d0b93e))
+- **observability:** 补齐 Mongo 写失败与 WS 广播背压指标（运维指标补齐） ([3a30276](https://github.com/yezhoufan2005/NavFleet/commit/3a3027662c587650e0b60aaa3e873b3d32a0c4eb))
+- **onboarding:** 设备接入向导前端页 ([7094ccd](https://github.com/yezhoufan2005/NavFleet/commit/7094ccd64450aa97204440f11320b9184608d7e9))
+- **onboarding:** 车辆/编队配置校验+写入 API（设备接入向导后端） ([d667caf](https://github.com/yezhoufan2005/NavFleet/commit/d667cafca1ec72e78b38c75d190adda700c95bca))
+- **onboarding:** 车辆/编队配置的校验 + 写入 API（设备接入向导后端） ([66d7c4d](https://github.com/yezhoufan2005/NavFleet/commit/66d7c4dae3431e1b7db769abeb12771d874ed46f))
+- **scenes:** 场景地图上传与管理前端页 ([733a269](https://github.com/yezhoufan2005/NavFleet/commit/733a26982883813736f3bb553f5d1a6b9536d409))
+- **scenes:** 场景地图上传与管理后端 ([67d8b94](https://github.com/yezhoufan2005/NavFleet/commit/67d8b940671997c3b53ce3434dddea7bfdad9280))
 
 ### Bug Fixes
 
@@ -86,7 +86,7 @@
 - **console:** 选中车标改成导航风格单一定位标 + 车名气泡 ([c44e9ae](https://github.com/yezhoufan2005/NavFleet/commit/c44e9aec3aa853d1b00df5fbeebc41430280d4ca))
 - **console:** 选中车标覆盖旧点 + 待处理项可滚动 + 提醒移到正上方 + 每页条数 ([1234e9d](https://github.com/yezhoufan2005/NavFleet/commit/1234e9d3ad409d06ca1be8de20740b41e4455a96))
 - **demo:** 演示数据大改——23 车/5 编队/5 场景，真实轨迹与单发布器可靠性 ([4538724](https://github.com/yezhoufan2005/NavFleet/commit/4538724030bf88a918c58554dfa933d511fc7116))
-- **deploy:** 安全头覆盖所有 location + Permissions-Policy（Phase 18） ([ba6ce38](https://github.com/yezhoufan2005/NavFleet/commit/ba6ce38b409a9913d3c041c8c9e3bc855a61ec1f))
+- **deploy:** 安全头覆盖所有 location + Permissions-Policy ([ba6ce38](https://github.com/yezhoufan2005/NavFleet/commit/ba6ce38b409a9913d3c041c8c9e3bc855a61ec1f))
 - **reports:** 报表支持「按月」分桶粒度 ([900eabb](https://github.com/yezhoufan2005/NavFleet/commit/900eabb667dc90884f1ba435e87df8464676408f))
 
 ### Bug Fixes
@@ -94,8 +94,8 @@
 - **backend:** 恢复设备时按当前花名册剪枝，修复设备列表 26≠23 ([b11e466](https://github.com/yezhoufan2005/NavFleet/commit/b11e4662e7bef5f5b81dc8237ae089ceafa148ed))
 - **backend:** 恢复设备时按当前花名册剪枝，去掉离线旧设备 ([a64c90b](https://github.com/yezhoufan2005/NavFleet/commit/a64c90bcc78736e58ee5bfe9d4b9c46ba4193a79))
 - **backend:** 打包时 bundle @navfleet/shared，修复生产镜像启动即崩 ([524d6f6](https://github.com/yezhoufan2005/NavFleet/commit/524d6f683e6aba1927268521317ef892d5479a2c))
-- **console:** 「清除已确认」按钮文案改为「清除已经确认」 ([80a71cb](https://github.com/yezhoufan2005/NavFleet/commit/80a71cba8394068b1eea2e75cb53d30dab6cbefc))
-- **console:** v1.5.0 收尾——滚动收敛/术语统一/报表聚合/控件底色 ([458e382](https://github.com/yezhoufan2005/NavFleet/commit/458e382ea9e5d80a255a4f344090c87f4ff39221))
+- **console:** 处置按钮文案统一 ([80a71cb](https://github.com/yezhoufan2005/NavFleet/commit/80a71cba8394068b1eea2e75cb53d30dab6cbefc))
+- **console:** 收尾——滚动收敛/术语统一/报表聚合/控件底色 ([458e382](https://github.com/yezhoufan2005/NavFleet/commit/458e382ea9e5d80a255a4f344090c87f4ff39221))
 - **console:** 下拉列表面板最多约 10 行、超出滚动 ([8c7bb42](https://github.com/yezhoufan2005/NavFleet/commit/8c7bb42e55634620b65f045253f097ac8e49f973))
 - **console:** 全站按钮清扫，操作按钮统一到 UiButton/UiSegmented/UiInput ([d3d7b86](https://github.com/yezhoufan2005/NavFleet/commit/d3d7b86b377f556a6fd97d37c9ed88cf24fe13a5))
 - **console:** 全站按钮清扫，操作控件统一到 UiButton/UiSegmented/UiInput ([920e612](https://github.com/yezhoufan2005/NavFleet/commit/920e612cef3797525fb696a949673cb78cd94947))
@@ -118,12 +118,12 @@
 
 ### Features
 
-- **auth:** kiosk 账号——长效只读大屏凭据（Phase 17C-1） ([3861f5d](https://github.com/yezhoufan2005/NavFleet/commit/3861f5d697e17bfcb2fba2287754fade57484447))
-- **console:** 大屏值班页——KPI 带 + 地图 + 滚动告警，强制新鲜度指示（Phase 17C-2，17C 收口） ([d83b2cd](https://github.com/yezhoufan2005/NavFleet/commit/d83b2cd5c079fb3bfad97072b76480f757e5f399))
-- **reports:** 定时邮件报表，盘上 reports.json + 复用 16D 邮件渠道（Phase 17B-2） ([9e9f6bc](https://github.com/yezhoufan2005/NavFleet/commit/9e9f6bc8e5d716474cdd8f7dcd8d01ba0f6c555c))
-- **reports:** 报表页 + CSV 导出，消费 17A 聚合端点（Phase 17B-1） ([62ecb7a](https://github.com/yezhoufan2005/NavFleet/commit/62ecb7a11a5fbe21b7fe200cae7a8fee6f21d513))
-- **reports:** 服务端可用率/电量时序聚合（$dateTrunc 降采样，Phase 17A-2） ([ca9a1ad](https://github.com/yezhoufan2005/NavFleet/commit/ca9a1ad14debff2787b3658c794484573c111e69))
-- **reports:** 服务端告警统计聚合，摆脱 /alerts 的 500 条上限（Phase 17A-1） ([81a0aaa](https://github.com/yezhoufan2005/NavFleet/commit/81a0aaac85c9fbf50eae4fe6870a3a68f29f536c))
+- **auth:** kiosk 账号——长效只读大屏凭据 ([3861f5d](https://github.com/yezhoufan2005/NavFleet/commit/3861f5d697e17bfcb2fba2287754fade57484447))
+- **console:** 大屏值班页——KPI 带 + 地图 + 滚动告警，强制新鲜度指示（值班大屏收口） ([d83b2cd](https://github.com/yezhoufan2005/NavFleet/commit/d83b2cd5c079fb3bfad97072b76480f757e5f399))
+- **reports:** 定时邮件报表，盘上 reports.json + 复用 16D 邮件渠道 ([9e9f6bc](https://github.com/yezhoufan2005/NavFleet/commit/9e9f6bc8e5d716474cdd8f7dcd8d01ba0f6c555c))
+- **reports:** 报表页 + CSV 导出，消费 17A 聚合端点 ([62ecb7a](https://github.com/yezhoufan2005/NavFleet/commit/62ecb7a11a5fbe21b7fe200cae7a8fee6f21d513))
+- **reports:** 服务端可用率/电量时序聚合（$dateTrunc 降采样） ([ca9a1ad](https://github.com/yezhoufan2005/NavFleet/commit/ca9a1ad14debff2787b3658c794484573c111e69))
+- **reports:** 服务端告警统计聚合，摆脱 /alerts 的 500 条上限 ([81a0aaa](https://github.com/yezhoufan2005/NavFleet/commit/81a0aaac85c9fbf50eae4fe6870a3a68f29f536c))
 
 ### Bug Fixes
 
@@ -133,19 +133,19 @@
 
 ### Features
 
-- **alerts:** 告警史页——已清除告警列表与就地统计（Phase 16B） ([3d2db8c](https://github.com/yezhoufan2005/NavFleet/commit/3d2db8c49121c53f678195db387efc57f4aecb98))
-- **alerts:** 告警确认落库 + operator 确认能力（Phase 16A） ([dcbf6af](https://github.com/yezhoufan2005/NavFleet/commit/dcbf6afadd31961d8598b5b858b34600f737dffd))
-- **alerts:** 规则引擎收敛到 @navfleet/shared 并可配置（Phase 16C-1） ([63992eb](https://github.com/yezhoufan2005/NavFleet/commit/63992ebe29c8d18b27ee07eec97422a1f5c5d427))
-- **codebook:** 报码字典可配置——部署侧覆盖内置表 + 管理页导入导出（Phase 16C-2） ([7ec9bc2](https://github.com/yezhoufan2005/NavFleet/commit/7ec9bc2d479a6046a50b8f5143f96d10e05a7544))
-- **notify:** 只读外发页 + 发送指标/Grafana 面板（Phase 16D-2b） ([9bf76f9](https://github.com/yezhoufan2005/NavFleet/commit/9bf76f9b4293997a6047d3de8d0b7c9fa5cbefc1))
-- **notify:** 告警外发骨架——HTTP 渠道 + 分级路由 + 发送记录（Phase 16D-1） ([777d069](https://github.com/yezhoufan2005/NavFleet/commit/777d0695c329ac5b0f04c7f66a600599a82bd915))
-- **notify:** 邮件渠道 + 收件方用户组 + 汇总/静默/去重/升级策略（Phase 16D-2a） ([7b51d46](https://github.com/yezhoufan2005/NavFleet/commit/7b51d466d3c864fc30cc2908b3c0983fcf8b0dce))
+- **alerts:** 告警史页——已清除告警列表与就地统计 ([3d2db8c](https://github.com/yezhoufan2005/NavFleet/commit/3d2db8c49121c53f678195db387efc57f4aecb98))
+- **alerts:** 消息处置落库 + operator 处置能力 ([dcbf6af](https://github.com/yezhoufan2005/NavFleet/commit/dcbf6afadd31961d8598b5b858b34600f737dffd))
+- **alerts:** 规则引擎收敛到 @navfleet/shared 并可配置 ([63992eb](https://github.com/yezhoufan2005/NavFleet/commit/63992ebe29c8d18b27ee07eec97422a1f5c5d427))
+- **codebook:** 报码字典可配置——部署侧覆盖内置表 + 管理页导入导出 ([7ec9bc2](https://github.com/yezhoufan2005/NavFleet/commit/7ec9bc2d479a6046a50b8f5143f96d10e05a7544))
+- **notify:** 只读外发页 + 发送指标/Grafana 面板 ([9bf76f9](https://github.com/yezhoufan2005/NavFleet/commit/9bf76f9b4293997a6047d3de8d0b7c9fa5cbefc1))
+- **notify:** 告警外发骨架——HTTP 渠道 + 分级路由 + 发送记录 ([777d069](https://github.com/yezhoufan2005/NavFleet/commit/777d0695c329ac5b0f04c7f66a600599a82bd915))
+- **notify:** 邮件渠道 + 收件方用户组 + 汇总/静默/去重/升级策略 ([7b51d46](https://github.com/yezhoufan2005/NavFleet/commit/7b51d466d3c864fc30cc2908b3c0983fcf8b0dce))
 
 ## [1.2.0](https://github.com/yezhoufan2005/NavFleet/compare/v1.1.0...v1.2.0) (2026-09-18)
 
 ### Features
 
-- **console:** 用户 / 审计 / 会话管理页 + 个人中心（Phase 15E-2，收口 1.2.0） ([bf9a9ba](https://github.com/yezhoufan2005/NavFleet/commit/bf9a9ba85eb217df182965038a7d99294e2bd553))
+- **console:** 用户 / 审计 / 会话管理页 + 个人中心（收口） ([bf9a9ba](https://github.com/yezhoufan2005/NavFleet/commit/bf9a9ba85eb217df182965038a7d99294e2bd553))
 
 ## [1.1.0](https://github.com/yezhoufan2005/NavFleet/compare/v1.0.3...v1.1.0) (2026-09-09)
 
@@ -164,17 +164,17 @@
 - **frontend:** 冻结的控制台把历史页 limit 从 1000 降到 500 ([3341442](https://github.com/yezhoufan2005/NavFleet/commit/33414423712460a3fb0822af0a3af6f9ea527857))
 - **scripts:** --help 的 sed 范围写错，末尾多印四行代码 ([f04b077](https://github.com/yezhoufan2005/NavFleet/commit/f04b077a3812dd0a0f2f303c0fc9d15364e84128))
 - **shared:** MapProfile 的词表改成真的，并删掉一个只是第二个名字的类型 ([bba0e9d](https://github.com/yezhoufan2005/NavFleet/commit/bba0e9df011cc0e77009a50964bf34505ad8e29d))
-- 全仓审计第一批 —— 五个真 bug，两个 normalize 实现的一致性 ([90d1f95](https://github.com/yezhoufan2005/NavFleet/commit/90d1f95000ea5fe17fad113f76f5976fc315eacf))
+- 全仓审计第一批 —— 五个缺陷与两套归一化实现的一致性 ([90d1f95](https://github.com/yezhoufan2005/NavFleet/commit/90d1f95000ea5fe17fad113f76f5976fc315eacf))
 
 ## [1.0.3](https://github.com/yezhoufan2005/NavFleet/compare/v1.0.2...v1.0.3) (2026-09-02)
 
 ### Bug Fixes
 
-- **backend:** P0-b / P0-d —— 摄入队列封顶，设备内存加准入与淘汰 ([29da46d](https://github.com/yezhoufan2005/NavFleet/commit/29da46d5cbbec3b4e2c6bb418bc829ff964aaf6f))
-- **backend:** P0-c / P0-e / 优雅关闭 —— 三处会丢数据的路径 ([980dcd5](https://github.com/yezhoufan2005/NavFleet/commit/980dcd5e167d4f2701a5195877edb37455825113))
+- **backend:** 摄入队列封顶，设备内存加准入与淘汰 ([29da46d](https://github.com/yezhoufan2005/NavFleet/commit/29da46d5cbbec3b4e2c6bb418bc829ff964aaf6f))
+- **backend:** 优雅关闭和三处会丢数据的路径修复 ([980dcd5](https://github.com/yezhoufan2005/NavFleet/commit/980dcd5e167d4f2701a5195877edb37455825113))
 - **backend:** 那条测试里的 NUL 是我写坏的，不是我想测的 ([482a47e](https://github.com/yezhoufan2005/NavFleet/commit/482a47e6a1aaa1849a929ef589bca6ce7eac8efc))
-- **fleet-core:** 两处把「缺失」当成值的回退（parity 9.1 / 9.19） ([474e130](https://github.com/yezhoufan2005/NavFleet/commit/474e130a1f3823b4f352a22ff92531784f61a4a4))
-- **fleet-core:** 删掉 dataDefaults 的两个永久空常量（parity 8.7） ([1b04514](https://github.com/yezhoufan2005/NavFleet/commit/1b0451407afaa77571af4e9e7e0472beebb4ed77))
+- **fleet-core:** 两处把「缺失」当成值的回退 ([474e130](https://github.com/yezhoufan2005/NavFleet/commit/474e130a1f3823b4f352a22ff92531784f61a4a4))
+- **fleet-core:** 删掉 dataDefaults 的两个永久空常量 ([1b04514](https://github.com/yezhoufan2005/NavFleet/commit/1b0451407afaa77571af4e9e7e0472beebb4ed77))
 
 ## [1.0.2](https://github.com/yezhoufan2005/NavFleet/compare/v1.0.1...v1.0.2) (2026-08-30)
 

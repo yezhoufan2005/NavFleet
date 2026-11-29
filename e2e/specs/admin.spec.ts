@@ -64,7 +64,7 @@ test.describe("console admin", () => {
   test("部署 is its own section, reached from the primary nav and split into tabs", async ({
     page,
   }) => {
-    // information architecture: 车辆 / 编队 / 场景 / 报码字典 are tabs of a top-level 部署 section.
+    // information architecture: 设备 / 编队 / 场景 / 报码字典 are tabs of a top-level 部署 section.
     await page.goto("/");
     await page
       .getByRole("navigation", { name: "主导航" })
