@@ -18,6 +18,7 @@ import { fleetApi } from "@/lib/fleet";
 import type { DeviceConfig } from "@navfleet/shared";
 import PageHeader from "@/components/PageHeader.vue";
 import UiLoading from "@/components/ui/UiLoading.vue";
+import UiErrorState from "@/components/ui/UiErrorState.vue";
 import UiBusyRegion from "@/components/ui/UiBusyRegion.vue";
 import AppSectionTabs from "@/components/shell/AppSectionTabs.vue";
 import UiButton from "@/components/ui/UiButton.vue";
@@ -253,9 +254,7 @@ const formDirty = formSnapshot.dirty;
     <AppSectionTabs />
 
     <UiLoading v-if="status === 'loading'" label="正在加载设备配置" :columns="6" action />
-    <p v-else-if="status === 'error'" class="text-sm text-critical-ink" role="alert">
-      无法加载设备配置
-    </p>
+    <UiErrorState v-else-if="status === 'error'">无法加载设备配置</UiErrorState>
 
     <UiBusyRegion v-else :busy="refreshing" content-class="flex flex-col gap-4">
       <p class="m-0 text-xs text-ink-subtle">{{ countLabel }}</p>

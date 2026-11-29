@@ -26,6 +26,7 @@ import {
 } from "@navfleet/shared";
 import PageHeader from "@/components/PageHeader.vue";
 import UiLoading from "@/components/ui/UiLoading.vue";
+import UiErrorState from "@/components/ui/UiErrorState.vue";
 import UiBusyRegion from "@/components/ui/UiBusyRegion.vue";
 import AppSectionTabs from "@/components/shell/AppSectionTabs.vue";
 import UiButton from "@/components/ui/UiButton.vue";
@@ -216,9 +217,7 @@ const formDirty = formSnapshot.dirty;
     <AppSectionTabs />
 
     <UiLoading v-if="status === 'loading'" label="正在加载角色" :columns="3" action />
-    <p v-else-if="status === 'error'" class="text-sm text-critical-ink" role="alert">
-      无法加载角色
-    </p>
+    <UiErrorState v-else-if="status === 'error'">无法加载角色</UiErrorState>
 
     <UiBusyRegion v-else :busy="refreshing" content-class="flex flex-col gap-4">
       <p v-if="!roles.length" class="text-sm text-ink-muted" role="status">还没有角色</p>

@@ -11,6 +11,7 @@ import { useRoute, useRouter } from "vue-router";
 import { fleetApi, type AuditRecord } from "@/lib/fleet";
 import PageHeader from "@/components/PageHeader.vue";
 import UiLoading from "@/components/ui/UiLoading.vue";
+import UiErrorState from "@/components/ui/UiErrorState.vue";
 import UiBusyRegion from "@/components/ui/UiBusyRegion.vue";
 import AppSectionTabs from "@/components/shell/AppSectionTabs.vue";
 import UiInput from "@/components/ui/UiInput.vue";
@@ -164,9 +165,7 @@ const formatTime = (iso: string): string =>
     </UiFilterBar>
 
     <UiLoading v-if="status === 'loading'" label="正在加载审计日志" :columns="5" />
-    <p v-else-if="status === 'error'" class="text-sm text-critical-ink" role="alert">
-      无法加载审计日志
-    </p>
+    <UiErrorState v-else-if="status === 'error'">无法加载审计日志</UiErrorState>
     <UiBusyRegion v-else :busy="refreshing" content-class="flex flex-col gap-4">
       <UiEmptyState v-if="entries.length === 0"> 没有符合当前筛选条件的审计记录 </UiEmptyState>
       <template v-else>

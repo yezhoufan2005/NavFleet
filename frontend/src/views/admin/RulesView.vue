@@ -26,6 +26,7 @@ import UiButton from "@/components/ui/UiButton.vue";
 import UiInput from "@/components/ui/UiInput.vue";
 import RuleSection from "@/components/admin/RuleSection.vue";
 import UiLoading from "@/components/ui/UiLoading.vue";
+import UiErrorState from "@/components/ui/UiErrorState.vue";
 import UiBusyRegion from "@/components/ui/UiBusyRegion.vue";
 import type { RuleScopeModel } from "@/components/admin/RuleSection.vue";
 import { useFleetStore } from "@/stores/fleet";
@@ -265,9 +266,7 @@ onBeforeUnmount(() => window.removeEventListener("beforeunload", warnBeforeUnloa
       :columns="1"
       label="正在加载消息规则"
     />
-    <p v-else-if="status === 'error'" class="text-sm text-critical-ink" role="alert">
-      无法加载消息规则
-    </p>
+    <UiErrorState v-else-if="status === 'error'">无法加载消息规则</UiErrorState>
 
     <UiBusyRegion v-else :busy="refreshing">
       <form class="flex flex-col gap-5" :aria-busy="saving" @submit.prevent="submit">

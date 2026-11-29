@@ -18,6 +18,7 @@ import { fleetApi, type AdminUser } from "@/lib/fleet";
 import { canGrantCapabilities, type RbacGroup, type RbacRole } from "@navfleet/shared";
 import PageHeader from "@/components/PageHeader.vue";
 import UiLoading from "@/components/ui/UiLoading.vue";
+import UiErrorState from "@/components/ui/UiErrorState.vue";
 import UiBusyRegion from "@/components/ui/UiBusyRegion.vue";
 import AppSectionTabs from "@/components/shell/AppSectionTabs.vue";
 import UiButton from "@/components/ui/UiButton.vue";
@@ -227,9 +228,7 @@ const formDirty = formSnapshot.dirty;
     <AppSectionTabs />
 
     <UiLoading v-if="status === 'loading'" label="正在加载用户组" :columns="4" action />
-    <p v-else-if="status === 'error'" class="text-sm text-critical-ink" role="alert">
-      无法加载用户组
-    </p>
+    <UiErrorState v-else-if="status === 'error'">无法加载用户组</UiErrorState>
 
     <UiBusyRegion v-else :busy="refreshing" content-class="flex flex-col gap-4">
       <p v-if="!groups.length" class="text-sm text-ink-muted" role="status">还没有用户组</p>

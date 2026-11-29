@@ -30,6 +30,7 @@ import { computed, onMounted, ref, nextTick, watch } from "vue";
 import { useDirtySnapshot } from "@/composables/useDirtySnapshot";
 import PageHeader from "@/components/PageHeader.vue";
 import UiLoading from "@/components/ui/UiLoading.vue";
+import UiErrorState from "@/components/ui/UiErrorState.vue";
 import UiBusyRegion from "@/components/ui/UiBusyRegion.vue";
 import AppSectionTabs from "@/components/shell/AppSectionTabs.vue";
 import UiButton from "@/components/ui/UiButton.vue";
@@ -489,9 +490,7 @@ const formDirty = formSnapshot.dirty;
       label="正在加载场景配置"
     />
 
-    <p v-else-if="status === 'error'" class="text-sm text-critical-ink" role="alert">
-      场景列表加载失败，请稍后重试
-    </p>
+    <UiErrorState v-else-if="status === 'error'">场景列表加载失败，请稍后重试</UiErrorState>
 
     <UiBusyRegion v-else :busy="refreshing" content-class="flex flex-col gap-4">
       <p v-if="!scenes.length" class="text-sm text-ink-muted">

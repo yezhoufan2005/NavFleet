@@ -15,6 +15,7 @@ import { fleetApi, type AdminUser, type SessionRecordView } from "@/lib/fleet";
 import type { UserRole } from "@navfleet/shared";
 import PageHeader from "@/components/PageHeader.vue";
 import UiLoading from "@/components/ui/UiLoading.vue";
+import UiErrorState from "@/components/ui/UiErrorState.vue";
 import UiBusyRegion from "@/components/ui/UiBusyRegion.vue";
 import AppSectionTabs from "@/components/shell/AppSectionTabs.vue";
 import UiButton from "@/components/ui/UiButton.vue";
@@ -384,9 +385,7 @@ const formDirty = formSnapshot.dirty;
     <AppSectionTabs />
 
     <UiLoading v-if="status === 'loading'" label="正在加载用户" :columns="5" action />
-    <p v-else-if="status === 'error'" class="text-sm text-critical-ink" role="alert">
-      无法加载用户列表
-    </p>
+    <UiErrorState v-else-if="status === 'error'">无法加载用户列表</UiErrorState>
     <UiBusyRegion v-else :busy="refreshing" content-class="flex flex-col gap-4">
       <p v-if="users.length" class="m-0 text-xs text-ink-subtle">共 {{ users.length }} 条记录</p>
       <div :class="tableClasses.wrapper" tabindex="0" role="region" aria-label="用户列表">

@@ -42,6 +42,7 @@ import {
 } from "@navfleet/shared";
 import PageHeader from "@/components/PageHeader.vue";
 import UiLoading from "@/components/ui/UiLoading.vue";
+import UiErrorState from "@/components/ui/UiErrorState.vue";
 import UiBusyRegion from "@/components/ui/UiBusyRegion.vue";
 import AppSectionTabs from "@/components/shell/AppSectionTabs.vue";
 import UiButton from "@/components/ui/UiButton.vue";
@@ -670,9 +671,7 @@ const formDirty = formSnapshot.dirty;
       </UiFilterField>
     </UiFilterBar>
     <UiLoading v-if="status === 'loading'" label="正在加载发送记录" :columns="9" />
-    <p v-else-if="status === 'error'" class="text-sm text-critical-ink" role="alert">
-      无法加载外发记录
-    </p>
+    <UiErrorState v-else-if="status === 'error'">无法加载外发记录</UiErrorState>
     <UiBusyRegion v-else :busy="refreshing" content-class="flex flex-col gap-4">
       <UiEmptyState v-if="visibleRecords.length === 0">
         没有符合当前筛选条件的发送记录

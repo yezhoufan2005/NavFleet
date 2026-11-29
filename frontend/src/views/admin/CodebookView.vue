@@ -19,6 +19,7 @@ import { computed, onMounted, ref, nextTick, watch } from "vue";
 import { useDirtySnapshot } from "@/composables/useDirtySnapshot";
 import PageHeader from "@/components/PageHeader.vue";
 import UiLoading from "@/components/ui/UiLoading.vue";
+import UiErrorState from "@/components/ui/UiErrorState.vue";
 import AppSectionTabs from "@/components/shell/AppSectionTabs.vue";
 import UiButton from "@/components/ui/UiButton.vue";
 import UiConfirmDialog from "@/components/ui/UiConfirmDialog.vue";
@@ -406,9 +407,7 @@ const formDirty = formSnapshot.dirty;
 
     <UiLoading v-if="status === 'loading'" label="正在加载报码字典" :columns="6" :rows="8" />
 
-    <p v-else-if="status === 'error'" class="text-sm text-critical-ink" role="alert">
-      报码字典加载失败，请稍后重试
-    </p>
+    <UiErrorState v-else-if="status === 'error'">报码字典加载失败，请稍后重试</UiErrorState>
 
     <template v-else>
       <p class="m-0 text-xs text-ink-subtle">{{ overrideHint }}</p>
