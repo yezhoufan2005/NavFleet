@@ -22,7 +22,7 @@
   },
   "devDependencies": {
     "@eslint/js": "*",
-    "@vitest/coverage-v8": "^5.1.1",
+    "@vitest/coverage-v8": "^5.1.2",
     "eslint": "*",
     "eslint-config-prettier": "*",
     "prettier": "*",
