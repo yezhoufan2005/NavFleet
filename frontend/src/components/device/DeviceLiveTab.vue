@@ -187,12 +187,33 @@ const gpsRows = computed<Row[]>(() => {
 });
 
 const sceneRows = computed<Row[]>(() => {
-  const sceneId = device.value?.sceneId;
-  const definition = sceneId ? fleet.getSceneDefinition(sceneId) : null;
+  const currentSceneId = device.value?.sceneId;
+  const defaultSceneId = device.value?.defaultSceneId;
+  const sceneNameOf = (sceneId: string | undefined): string => {
+    if (!sceneId) return "--";
+    const definition = fleet.getSceneDefinition(sceneId);
+    return (definition?.sceneName as string) || sceneId;
+  };
+  const formationNames = (device.value?.formationIds ?? [])
+    .map((formationId) => fleet.state.formationsById[formationId]?.formationName || formationId)
+    .filter(Boolean);
+  const tags = device.value?.tags ?? [];
   return [
     {
       label: "当前场景",
-      value: sceneId ? (definition?.sceneName as string) || sceneId : "未配置场景",
+      value: sceneNameOf(currentSceneId),
+    },
+    {
+      label: "默认场景",
+      value: sceneNameOf(defaultSceneId),
+    },
+    {
+      label: "所属编队",
+      value: formationNames.length ? formationNames.join("、") : "--",
+    },
+    {
+      label: "标签",
+      value: tags.length ? tags.join("、") : "--",
     },
     {
       label: "最后上报",
