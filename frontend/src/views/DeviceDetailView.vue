@@ -3,14 +3,14 @@
  * 设备详情 — a route, not a nav section, and the frame its four tabs share.
  *
  * Reached from the list, the map or an alert. It is where the audit of the old front end
- * found the worst task flow in v1.0.0: diagnosing one vehicle took six steps and still
+ * found the worst task flow in the previous console: diagnosing one vehicle took six steps and still
  * did not answer the question, because live telemetry and history lived on different
  * pages and each made you pick the device again. Here they are one page over an
  * already-chosen device.
  *
  * ## Why tabs, and why they are real routes
  *
- * `docs/frontend-ia.md` puts 实时 / 曲线 / 回放 / 消息史 here rather than in the nav,
+ * the current route structure puts 实时 / 曲线 / 回放 / 消息史 here rather than in the nav,
  * because a separate page made you choose the same vehicle twice. They are answers to
  * different questions asked at different times — right now / lately / that afternoon /
  * has this happened before — so stacking them into one scroll would bury the first.

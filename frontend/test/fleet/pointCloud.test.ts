@@ -13,7 +13,7 @@ import {
 import type { PointCloudPalette } from "@/lib/fleet/pointCloud";
 
 /**
- * The point-cloud pipeline had no tests at all in v1.0.0 — it was 375 lines of
+ * The point-cloud pipeline had no tests at all in the previous console — it was 375 lines of
  * binary parsing and pixel arithmetic inside the frontend, and the only way to find
  * out whether it worked was to look at a map.
  *
@@ -403,7 +403,7 @@ describe("paintOccupancy", () => {
   });
 
   it("uses the palette it is given rather than a hardcoded pair", () => {
-    // FIXED: v1.0.0 wrote rgb(182,237,255) / rgb(108,132,148) into the loop —
+    // FIXED: the previous console wrote rgb(182,237,255) / rgb(108,132,148) into the loop —
     // values chosen for a dark canvas — so the light theme drew its backdrop for
     // the wrong background, and no CSS could undo it once it was a PNG.
     const pixels = paintOccupancy(gridOf([CELL_FLOOR]), palette);
@@ -444,7 +444,7 @@ describe("paintOccupancy", () => {
     expect([...opaque].filter((_, index) => index % 4 === 3)).toEqual([90, 220]);
   });
 
-  it("keeps v1.0.0's alphas when the palette omits them", () => {
+  it("keeps the previous console's alphas when the palette omits them", () => {
     const legacy = paintOccupancy(gridOf([CELL_OBSTACLE], [0]), palette);
     expect(legacy[3]).toBe(164);
   });

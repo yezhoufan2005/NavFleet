@@ -2,7 +2,7 @@
 /**
  * 系统 / 状态 — the page that answers "whose fault is it".
  *
- * `docs/frontend-ia.md` sends the old settings page's connection diagnostics here
+ * the current route structure sends the old settings page's connection diagnostics here
  * (personal preferences went to the user menu instead). The reason this is worth a
  * page rather than a tooltip on the top bar's status dot: that dot reports **one**
  * link, and an operator seeing 重连中 cannot tell which of three things broke.
@@ -260,7 +260,7 @@ const refreshStored = (): void => {
 onMounted(refreshStored);
 
 // Returning to the tab re-runs the health probe and re-scans stored keys, so the page is fresh
-// without a click — the manual 重新检查 button was dropped (1.6.2) now that this is the only way
+// without a click — the manual 重新检查 button was dropped  now that this is the only way
 // the page refreshes, matching the other pages that converged on focus-refresh. No form here, so
 // nothing to guard against.
 useAutoRefresh(() => {

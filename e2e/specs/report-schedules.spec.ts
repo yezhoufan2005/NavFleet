@@ -1,7 +1,7 @@
 import { expect, signIn, test } from "../support/fixtures";
 
 /**
- * 定时报表 (1.6.1; a tab of the 报表 section since 1.6.2) in a real browser. The schedule editor's
+ * 定时报表 (a tab of the 报表 section since ) in a real browser. The schedule editor's
  * create/edit/delete + whole-file write is unit-tested against mocked data; what only a browser
  * answers is that the route resolves through the real backend (`GET /reports/config` returns the
  * schedule config) and renders the editor. We sign in as admin (who holds `reports:write`) and only

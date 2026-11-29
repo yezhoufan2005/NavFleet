@@ -1,7 +1,7 @@
 /**
  * The resilient WebSocket link, on its own and without Vue.
  *
- * In v1.0.0 this lived inside the fleet store — about 130 lines of timers and
+ * In the previous console this lived inside the fleet store — about 130 lines of timers and
  * reconnect bookkeeping wrapped in a `defineStore`, with **no tests at all**. It is
  * pulled out here for one concrete reason: everything interesting about it happens
  * on a timer, and testing a timer-driven state machine through a Pinia store means
@@ -17,7 +17,7 @@
  *    ping/pong is what detects this (browsers cannot observe protocol-level ping
  *    frames, which is why the backend answers `{type:"ping"}` explicitly).
  * 3. **A connect that never completes** — a socket stuck at CONNECTING. This one is
- *    a **fix, not a port**: v1.0.0 had no open timeout, and its heartbeat began only
+ *    a **fix, not a port**: the previous console had no open timeout, and its heartbeat began only
  *    on `open`, so a hung connect fired no `close`, armed no pong timer, and
  *    advanced no backoff. One such attempt therefore ended automatic recovery *for
  *    the rest of the session* — the console sat on "正在重连" and never tried again.

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * 用户 / 角色 — custom RBAC roles (admin, 1.6.1; split out of the old 角色与用户组 page in 1.6.2).
+ * 用户 / 角色 — custom RBAC roles (admin, ; split out of the old 角色与用户组 page in ).
  *
  * A **custom role** is a named capability subset. A user's effective capabilities are their
  * base-role preset ∪ every capability carried by a role in a group they belong to (see the

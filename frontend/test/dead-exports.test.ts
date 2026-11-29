@@ -5,7 +5,7 @@ import { join, relative, resolve } from "node:path";
 /**
  * **Every export must have a non-test consumer.**
  *
- * This is the generalisation of the v1.0.0 parity pass, and it is the one artefact from
+ * This is the generalisation of the previous console parity pass, and it is the one artefact from
  * it worth more than the fixes themselves. Reading 340 checklist rows by hand turned up
  * about thirty lost capabilities, and the single most reliable way to find them was not
  * reading the old UI — it was noticing that a symbol had been **declared and never

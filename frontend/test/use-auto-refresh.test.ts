@@ -4,7 +4,7 @@ import { enableAutoUnmount, mount } from "@vue/test-utils";
 import { useAutoRefresh } from "@/composables/useAutoRefresh";
 
 /**
- * useAutoRefresh — re-fetch on tab focus/visibility instead of a manual 刷新 button (1.6.1).
+ * useAutoRefresh — re-fetch on tab focus/visibility instead of a manual 刷新 button .
  * We drive the real `visibilitychange` / `focus` events and assert when `refresh` runs.
  */
 enableAutoUnmount(afterEach);

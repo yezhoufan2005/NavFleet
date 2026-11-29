@@ -96,7 +96,7 @@ export const readStoredState = (): StoredEntry[] =>
  * **categories**, and deliberately left theme / map mode / device layout / sound
  * preferences alone. The port replaced that with one 全清 button, which is not the same
  * capability with a nicer label — it is a strictly more destructive action offered in
- * place of a narrower one. Per-key clearing is finer than v1.0.0's categories rather than
+ * place of a narrower one. Per-key clearing is finer than the previous console's categories rather than
  * a reconstruction of them, because the inventory here is *discovered*, and a category
  * list would be exactly the hand-kept thing this file's header argues against.
  *

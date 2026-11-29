@@ -201,7 +201,7 @@ describe("large fleet rendering", () => {
     const nodesPerDevice = wrapper.get("tbody").element.querySelectorAll("*").length / rows.length;
 
     // Measured, not assumed: 10 nodes per row — the `tr`, its six `td`, the status
-    // cell's wrapper span and its dot, and the device link. v1.0.0's list of buttons
+    // cell's wrapper span and its dot, and the device link. the previous console's list of buttons
     // was 8, so the table costs two nodes a row more and buys sortable columns later.
     //
     // Only the **ceiling** is asserted, which is that study's choice and still the right

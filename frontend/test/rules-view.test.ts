@@ -9,7 +9,7 @@ import UiMultiSelect from "@/components/ui/UiMultiSelect.vue";
 import { __resetNotifications, useNotifications } from "@/composables/useNotifications";
 
 /**
- * 消息规则 编辑页 (1.6.1). `fleetApi` is mocked; the page is one whole-config form (read-modify
+ * 消息规则 编辑页 . `fleetApi` is mocked; the page is one whole-config form (read-modify
  * -write the fixed { lowBattery, offline } shape). 设备/编队 scope are multi-selects (fed from the
  * fleet store) and 标签 is free text, so tests emit on the selects / set the tag inputs and assert
  * the payload `putAlertRules` receives — numbers parsed, empty scope dropped, invalid input blocked.

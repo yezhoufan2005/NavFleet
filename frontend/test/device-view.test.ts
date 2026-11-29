@@ -86,7 +86,7 @@ describe("an explicit choice", () => {
   });
 
   it("ignores a stored value it does not recognise", () => {
-    // Including v1.0.0's `gps`/`scene`, which belonged to the *surface* preference —
+    // Including the previous console's `gps`/`scene`, which belonged to the *surface* preference —
     // a value from the wrong concept must not decide the layout.
     localStorage.setItem(DEVICE_LAYOUT_STORAGE_KEY, "scene");
     __resetDeviceView();
@@ -107,7 +107,7 @@ describe("the map surface", () => {
     expect(useDeviceView(ref(2)).surface.value).toBe("scene");
   });
 
-  it("keeps v1.0.0's key, so the switch to this console does not reset it", () => {
+  it("keeps the previous console's key, so the switch to this console does not reset it", () => {
     // The old frontend wrote this key on the origin the console will inherit.
     localStorage.setItem(MAP_SURFACE_STORAGE_KEY, "scene");
     __resetDeviceView();

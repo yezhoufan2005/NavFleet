@@ -87,7 +87,7 @@ const signIn = (role: UserRole = "operator"): void => {
   const auth = useAuth();
   auth.state.status = "authenticated";
   auth.state.user = { username: "op", role };
-  // Ack visibility is capability-based (1.6.1): seed the role's preset so operator/admin can ack.
+  // Ack visibility is capability-based : seed the role's preset so operator/admin can ack.
   auth.state.capabilities = [...capabilitiesForRole(role)];
 };
 
@@ -96,7 +96,7 @@ const mountAlerts = async (query = "") => {
     history: createMemoryHistory(),
     routes: [
       { path: "/alerts", component: AlertsView },
-      // 消息史 is a sibling route now (1.6.2 IA): AlertsView reads live-vs-history off the path.
+      // 消息史 is a sibling route now (information architecture): AlertsView reads live-vs-history off the path.
       { path: "/alerts/history", component: AlertsView },
       { path: "/devices/:deviceId", component: { template: "<i />" } },
     ],

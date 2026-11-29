@@ -6,7 +6,7 @@
  * per-tab convenience, and a view from days ago is more confusing than a fresh
  * fit-to-scene.
  *
- * **Reads come from memory, writes are coalesced.** v1.0.0 did a synchronous
+ * **Reads come from memory, writes are coalesced.** the previous console did a synchronous
  * `getItem` + `JSON.parse` *and* a `JSON.stringify` + `setItem` on every save — and
  * `saveViewportState` is called from the wheel handler, so a trackpad gesture meant
  * 60–120 synchronous storage round-trips per second on the main thread, inside an

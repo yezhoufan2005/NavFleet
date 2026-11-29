@@ -9,7 +9,7 @@ import GroupsView from "@/views/admin/GroupsView.vue";
 import { __resetNotifications, useNotifications } from "@/composables/useNotifications";
 
 /**
- * 用户 / 用户组 管理页 (1.6.1; split out of 角色与用户组 in 1.6.2). The group editor reads the role
+ * 用户 / 用户组 管理页 (split out of 角色与用户组 in ). The group editor reads the role
  * and user lists to populate its pickers; `fleetApi` is mocked and the dialog teleports to the body.
  */
 enableAutoUnmount(afterEach);

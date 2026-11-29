@@ -5,7 +5,7 @@
  * ## Why this exists at all
  *
  * The alternative is rendering the empty state, and that says **"there is no data"** —
- * a different and wrong message while a request is still in flight. v1.0.0 drew this
+ * a different and wrong message while a request is still in flight. the previous console drew this
  * distinction and the port lost it: `frontend` had zero `*keleton*` files while
  * `stores/fleet.ts:106` still claimed "Views render skeletons while it is set", which
  * made the comment assert a fact the code had stopped providing.
@@ -76,7 +76,7 @@ const { rows = 1, variant = "line" } = defineProps<{
 
 /*
  * Sized to the line box of 总览's stat value — `text-3xl font-semibold`, so
- * 30px × 1.2 = 36px (`ramp.css:109-110`). v1.0.0's was 27px against its own 20px × 1.35
+ * 30px × 1.2 = 36px (`ramp.css:109-110`). the previous console's was 27px against its own 20px × 1.35
  * scale; copying that number over would have reserved 9px too little and reintroduced
  * exactly the jump this variant exists to prevent (measured at 13px per card before the
  * original existed). **Keep this in step with `--text-3xl` if that scale changes.**

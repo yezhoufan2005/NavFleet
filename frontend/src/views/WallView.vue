@@ -4,7 +4,7 @@
  *
  * Nobody "navigates to the wall display": a screen is mounted, pointed at this
  * address once with a kiosk credential, and left for months. Everything
- * about it follows from that (`docs/frontend-ia.md` §4):
+ * about it follows from that (the current route structure §4):
  *
  * - **No shell.** `meta.bare` (see the router) keeps the sidebar, top bar and session
  *   menu off the screen, and the whole page is `pointer-events: none` — a wall is

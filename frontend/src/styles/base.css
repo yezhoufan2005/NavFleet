@@ -36,10 +36,8 @@
     overflow: hidden;
   }
 
-  /* A visible focus ring everywhere, because the v1.0.0 frontend has almost none
-     — only the skip link, the login inputs and the settings radios had one
-     (frontend-parity.md 9.9). Starting from a global rule means a component has
-     to opt out deliberately rather than forget. */
+  /* A visible focus ring everywhere, so a component has to opt out deliberately rather than
+     forget. The global rule covers keyboard navigation across the shell and all page controls. */
   :focus-visible {
     outline: 2px solid var(--color-border-focus);
     outline-offset: 2px;
@@ -80,8 +78,7 @@
     background-clip: content-box;
   }
 
-  /* Motion is opt-in. The v1.0.0 frontend only guarded the skeleton animation;
-     hover transforms ran regardless. */
+  /* Motion is opt-in. Reduced-motion users should not receive skeleton animation or hover transitions. */
   @media (prefers-reduced-motion: reduce) {
     *,
     *::before,

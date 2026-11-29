@@ -6,7 +6,7 @@
  * redacted, a `configured` badge says whether each channel's endpoint env is set) and the send log
  * (a filterable table, from `GET /notify/log`).
  *
- * Write (`notify:write`, 1.6.1): 编辑 / 删除 on the same cards and 新建渠道 in the header, over the
+ * Write (`notify:write`, ): 编辑 / 删除 on the same cards and 新建渠道 in the header, over the
  * *raw* config (`GET /notify/config/raw` → `PUT /notify/config`). Both views are one notify.json,
  * so the page shows the channels once rather than as a read list plus an editor table.
  *

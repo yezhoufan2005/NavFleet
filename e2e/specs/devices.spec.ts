@@ -54,7 +54,7 @@ test.describe("console devices", () => {
   test("the map is the body of the page, not a panel in the top third of it", async ({ page }) => {
     /*
      * Measured, because this page's whole argument is that a site map has to be big: the
-     * ROADMAP criticises v1.0.0 for showing one at «roughly 40% of the viewport». The map
+     * ROADMAP criticises the previous console for showing one at «roughly 40% of the viewport». The map
      * claimed `flex-1` of a parent that had no height, so it fell back to its intrinsic
      * size — 279px inside an 852px `main`, i.e. 33%, with 570px of empty page beneath.
      * jsdom computes no layout, so only a real browser can hold this line.
@@ -103,7 +103,7 @@ test.describe("console devices", () => {
     const map = page.locator(".map-surface");
 
     await expect(map).toContainText(SEEDED_SCENE.sceneName);
-    // The count comes from the overlay's own `stats.laneletCount`, which v1.0.0
+    // The count comes from the overlay's own `stats.laneletCount`, which the previous console
     // carried and never rendered. It is what tells you the overlay loaded *fully*
     // rather than merely loaded. (The 路网 legend is also the layer's on/off toggle.)
     await expect(map.getByText(/路网 · \d+ 段/)).toBeVisible();
@@ -234,7 +234,7 @@ test.describe("console devices", () => {
   test("the detail page explains a report code instead of printing its number", async ({
     page,
   }) => {
-    // The seeded fleet has a faulted vehicle carrying 5102. v1.0.0 showed the number
+    // The seeded fleet has a faulted vehicle carrying 5102. the previous console showed the number
     // and the firmware's string; this page has to say what it means, what causes it,
     // what to do, and — the part a dispatcher acts on — what the vehicle can still do.
     // Resolved and asserted in `support/seed.ts`: the guard that used to sit here

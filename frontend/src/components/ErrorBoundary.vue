@@ -2,7 +2,7 @@
 /**
  * Catches a render error from the view below and replaces *only* that view.
  *
- * Ported from the v1.0.0 frontend. The shape is unchanged because it was right:
+ * Ported from the previous console frontend. The shape is unchanged because it was right:
  * `onErrorCaptured` returning `false` stops propagation, so one broken page cannot
  * blank the whole console, and the navigation stays usable so the operator can go
  * somewhere that works.

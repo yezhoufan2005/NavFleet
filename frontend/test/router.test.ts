@@ -61,7 +61,7 @@ describe("route table", () => {
         name: "device-alerts",
         title: "消息史",
       },
-      // 消息 is a section (1.6.2 IA): 消息 (live) and 消息史 both render AlertsView, 消息规则 is
+      // 消息 is a section (information architecture): 消息 (live) and 消息史 both render AlertsView, 消息规则 is
       // RulesView folded in from 管理. Live is the `""` child, sharing the parent's path.
       { path: "/alerts", name: undefined, title: "消息" },
       { path: "/alerts", name: "alerts", title: undefined },
@@ -70,7 +70,7 @@ describe("route table", () => {
       // Old top-level paths, kept as redirects so shared bookmarks still land.
       { path: "/alert-history", name: undefined, title: undefined },
       { path: "/admin/rules", name: undefined, title: undefined },
-      // 报表 is a section (1.6.2 IA): 报表 (live) is the `""` child, 定时报表 is the schedule
+      // 报表 is a section (information architecture): 报表 (live) is the `""` child, 定时报表 is the schedule
       // editor folded in from 管理.
       { path: "/reports", name: undefined, title: "报表" },
       { path: "/reports", name: "reports", title: undefined },
@@ -80,7 +80,7 @@ describe("route table", () => {
         title: "定时报表",
       },
       { path: "/admin/reports", name: undefined, title: undefined },
-      // 用户 promoted to a top-level section (1.6.2 IA): 用户 / 角色 / 用户组 are tabs behind real
+      // 用户 promoted to a top-level section (information architecture): 用户 / 角色 / 用户组 are tabs behind real
       // child routes. The first tab is the `""` child (renders at /access), so it shares the
       // parent's path and carries no title of its own — its breadcrumb is the section's 用户.
       { path: "/access", name: undefined, title: "用户" },
@@ -90,7 +90,7 @@ describe("route table", () => {
       // The 管理 deep links the two pages used to live at, kept as redirects for old bookmarks.
       { path: "/admin/users", name: undefined, title: undefined },
       { path: "/admin/roles", name: undefined, title: undefined },
-      // 部署 — deployment config (1.6.2 IA): 车辆 / 编队 / 场景 / 报码字典, each gated on its own
+      // 部署 — deployment config (information architecture): 车辆 / 编队 / 场景 / 报码字典, each gated on its own
       // capability. 车辆 is the `""` child (shares /deploy), so the nav item stays lit on all tabs;
       // the section admits any-of the four write capabilities.
       { path: "/deploy", name: undefined, title: "部署" },
@@ -101,7 +101,7 @@ describe("route table", () => {
       { path: "/admin/onboarding", name: undefined, title: undefined },
       { path: "/admin/scenes", name: undefined, title: undefined },
       { path: "/admin/codebook", name: undefined, title: undefined },
-      // 系统 — the operations section (1.6.2 IA), successor to the emptied-out 管理 hub: 系统状态 /
+      // 系统 — the operations section (information architecture), successor to the emptied-out 管理 hub: 系统状态 /
       // 审计 / 外发. 系统状态 is the `""` child (shares /system), so the nav item stays lit on all
       // tabs. The old 管理 paths are kept as redirects.
       { path: "/system", name: undefined, title: "系统" },
@@ -181,7 +181,7 @@ describe("primary navigation", () => {
     const auth = useAuth();
     auth.state.status = "authenticated";
     auth.state.user = { username: "tester", role };
-    // Nav visibility is now capability-based (1.6.1): seed the role's preset capabilities so the
+    // Nav visibility is now capability-based : seed the role's preset capabilities so the
     // 管理 entry (any admin-area capability) shows for admin and hides for viewer/operator.
     auth.state.capabilities = [...capabilitiesForRole(role)];
     const router = createAppRouter(createMemoryHistory());
@@ -207,7 +207,7 @@ describe("primary navigation", () => {
     expect(link(wrapper, "设备")?.classes().join(" ")).toContain(ACTIVE);
   });
 
-  it("keeps 用户 lit on any of its tabs (1.6.2 IA)", async () => {
+  it("keeps 用户 lit on any of its tabs (information architecture)", async () => {
     // The section item stays the highlight while you switch between 用户 / 角色 / 用户组,
     // for the same nested-record reason 设备 does.
     for (const path of ["/access", "/access/roles", "/access/groups"]) {
@@ -216,7 +216,7 @@ describe("primary navigation", () => {
     }
   });
 
-  it("keeps 部署 lit on any of its tabs (1.6.2 IA)", async () => {
+  it("keeps 部署 lit on any of its tabs (information architecture)", async () => {
     for (const path of ["/deploy", "/deploy/scenes", "/deploy/codebook"]) {
       const wrapper = await mountNav(path);
       expect(link(wrapper, "部署")?.classes().join(" "), path).toContain(ACTIVE);

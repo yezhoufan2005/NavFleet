@@ -2,7 +2,7 @@
 /**
  * 总览 — the default landing page, and the biggest single bet in the new IA.
  *
- * v1.0.0 landed on a full-width map. The research says that is the wrong first
+ * the previous console landed on a full-width map. The research says that is the wrong first
  * screen: supervisors running forty or more units stop looking at live positions
  * within the first week, because "where is everyone" is not the question a shift
  * starts with. **"Which few need me right now" is.** So the page is built around one
@@ -599,7 +599,7 @@ const alertRows = computed(() =>
                       >{{ formation.onlineCount }} / {{ formation.deviceCount }}</span
                     >
                   </span>
-                  <!-- Configured per formation and shown nowhere in v1.0.0. Truncated on
+                  <!-- Configured per formation and shown nowhere in the previous console. Truncated on
                      purpose: a description that wraps to two lines would make one row
                      taller than the three the panel is sized for. -->
                   <span

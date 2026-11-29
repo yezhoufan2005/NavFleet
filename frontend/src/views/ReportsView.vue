@@ -446,7 +446,7 @@ const exportBatteryCsv = (): void => {
   URL.revokeObjectURL(url);
 };
 
-/** 消息统计导出，与在线率对等（1.6.1）——聚合报表用长表装下页面显示的一切。 */
+/** 消息统计导出，与在线率对等（）——聚合报表用长表装下页面显示的一切。 */
 const exportAlertsCsv = (): void => {
   if (!alertStats.value) return;
   const csv = buildAlertStatsCsv(alertStats.value, nameOf);

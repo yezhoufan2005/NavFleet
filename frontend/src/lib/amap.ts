@@ -5,7 +5,7 @@
  * promise-returning loader with the usual single-flight guard. Two things about it
  * are worth reading before changing:
  *
- * **The script's own state is tracked, not inferred from events.** v1.0.0 handled
+ * **The script's own state is tracked, not inferred from events.** the previous console handled
  * "a loader tag already exists" by attaching `load`/`error` listeners to it — which
  * works only if the script has not finished yet. If it *had* finished, neither event
  * would ever fire again and the returned promise never settled: the GPS map sat on
@@ -48,7 +48,7 @@ export const hasAmapConfig = (): boolean => Boolean(AMAP_KEY && AMAP_SECURITY_JS
 
 export const getAmapConfigError = (): string => {
   // Naming the file that actually needs editing, and `.env.example` beside it —
-  // v1.0.0 pointed at `frontend/.env`, which is the wrong project for this console.
+  // the previous console pointed at `frontend/.env`, which is the wrong project for this console.
   if (!AMAP_KEY) {
     return "未配置高德地图 Key，请在 frontend/.env 中填写 VITE_AMAP_KEY（见 .env.example）";
   }

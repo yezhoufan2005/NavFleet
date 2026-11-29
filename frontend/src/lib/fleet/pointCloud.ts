@@ -13,7 +13,7 @@ export type { PcdFieldDescriptor, PcdHeader };
 /**
  * Point-cloud rasterization, minus the canvas.
  *
- * Split out of the v1.0.0 frontend's `utils/point-cloud.ts` so that the part with
+ * Split out of the previous console frontend's `utils/point-cloud.ts` so that the part with
  * all the arithmetic in it can be tested and shared: a binary PCD header parser, a
  * geometry derivation with three layers of fallback, a z-band classifier, and the
  * loop that turns points into an occupancy grid. None of it touches the DOM, which
@@ -259,7 +259,7 @@ export const buildOccupancyGrid = (
 /**
  * The two colours the backdrop is drawn in, and how opaque each may get.
  *
- * A parameter rather than a constant, and that is **a fix, not a port**: v1.0.0
+ * A parameter rather than a constant, and that is **a fix, not a port**: the previous console
  * wrote `rgb(182,237,255)` and `rgb(108,132,148)` straight into the pixel loop —
  * values picked for a dark canvas. On the light theme the backdrop was therefore
  * drawn for the wrong background, and no amount of CSS could correct it because by
@@ -277,7 +277,7 @@ export const buildOccupancyGrid = (
 export interface PointCloudPalette {
   obstacle: readonly [number, number, number];
   floor: readonly [number, number, number];
-  /** Defaults are v1.0.0's values, so an omitted `alpha` reproduces its output. */
+  /** Defaults are the previous console's values, so an omitted `alpha` reproduces its output. */
   alpha?: {
     /** Obstacles never fade below this, however low the reported intensity. */
     obstacleMin?: number;

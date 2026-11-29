@@ -42,7 +42,7 @@ import { ALERT_DISPOSITION_LABELS, type AlertDisposition, type Severity } from "
  * The four `source` values the normalizer produces, in words.
  *
  * `source` has been computed and carried on every alert and read by nothing in
- * this front end — v1.0.0 rendered it in the row footer
+ * this front end — the previous console rendered it in the row footer
  * (`frontend/src/views/AlertsView.vue:16-21,226`). It answers a question the title cannot:
  * whether a row came off a vehicle's own report code or was derived by the rule engine,
  * which decides whether the vehicle or the platform is the thing to look at.
@@ -154,7 +154,7 @@ const DISPOSITION_CHIP: Record<AlertDisposition, string> = {
 };
 
 /**
- * 消息 is a section with three tabs (1.6.2 IA): live alerts off the store (消息, this view at
+ * 消息 is a section with three tabs (information architecture): live alerts off the store (消息, this view at
  * `/alerts`), 消息史 — cleared alerts — (this same view at `/alerts/history`), and 消息规则 (a
  * separate view). Live and history share one filter bar; only 显示已确认 and the bulk-ack actions
  * are live-only, and the 起止时间 inputs are history-only. The tab is the route now — the former
@@ -756,7 +756,7 @@ onMounted(() => {
  * on a runtime severity, and Tailwind only sees literal strings. Every value is a token,
  * so this follows the theme — no `dark:` here and there should not be.
  *
- * v1.0.0 tinted only the border (`alert-drawer.css:126-136`). Kept as a border tint here
+ * the previous console tinted only the border (`alert-drawer.css:126-136`). Kept as a border tint here
  * too rather than promoted to a background: the row already sits on `surface-raised`
  * inside a list of siblings, and a filled row at three severities turns the page into a
  * colour chart. The border is enough to group them at a glance.

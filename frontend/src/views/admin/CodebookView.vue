@@ -6,7 +6,7 @@
  * reference table with the deployment's `codebook.json` layered over it. This page shows that
  * merged table and lets an admin change it two ways, both writing `PUT /api/v1/codebook`
  * (admin-only, audited, whole-table replace — the config volume must be writable):
- * - **row-level** (1.6.1): 新建 / 编辑 / 删除 a single code through a form, then the whole table
+ * - **row-level** : 新建 / 编辑 / 删除 a single code through a form, then the whole table
  *   is re-sent. The quick path for a one-off correction.
  * - **file**: export the current table as a starting point, edit the JSON, import it back.
  *   The bulk path.
@@ -178,7 +178,7 @@ const overrideHint = computed(() =>
   entries.value.length ? `共 ${entries.value.length} 条报码` : "",
 );
 
-// ── Row-level editing (codebook:write, 1.6.1) ─────────────────────────────────────
+// ── Row-level editing (codebook:write, ) ─────────────────────────────────────
 const INPUT_BASE =
   "h-9 w-full rounded-sm border bg-surface px-2 text-sm text-ink placeholder:text-ink-subtle";
 /** The raw field's classes, with the border turning red when that field is in error. */

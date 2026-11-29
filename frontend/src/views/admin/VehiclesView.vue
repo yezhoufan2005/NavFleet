@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * 部署 / 车辆 — the vehicle-override editor (admin; split out of the 设备接入 onboarding page in
- * 1.6.2). Turns hand-editing `config-runtime/vehicles.json` on the server into a UI operation:
+ * ). Turns hand-editing `config-runtime/vehicles.json` on the server into a UI operation:
  * edit → validate → PUT → the backend writes atomically and hot-reloads. Writing config is
  * operator-domain, **not** vehicle control — the read-only red line (no command dispatch) holds.
  *

@@ -5,7 +5,7 @@ import type { MaybeRefOrGetter } from "vue";
  * How the devices page is being looked at: list or map, and which map.
  *
  * Two independent preferences live here because there are two independent questions,
- * and an earlier note conflated them — it said the v1.0.0 `gps|scene` toggle was not
+ * and an earlier note conflated them — it said the previous console `gps|scene` toggle was not
  * ported because the devices layout needs three states. That was wrong: the three-state
  * one is about **layout** (list vs map), and `gps|scene` is about **which map surface**.
  * Both are needed, so both are here.
@@ -37,7 +37,7 @@ import type { MaybeRefOrGetter } from "vue";
  *
  * ## Surface: the old key on purpose
  *
- * The surface preference keeps v1.0.0's `navfleet:map-mode` key and its exact value
+ * The surface preference keeps the previous console's `navfleet:map-mode` key and its exact value
  * set. `localStorage` is per-origin and the two frontends run on different ports
  * today, so nothing is shared yet — but the console takes over the old
  * frontend's origin, and at that point reusing the key means an operator's choice

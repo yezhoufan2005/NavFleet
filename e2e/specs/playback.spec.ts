@@ -18,7 +18,7 @@ test.describe("console playback", () => {
   });
 
   test("opens straight from a URL and has already loaded the window", async ({ page }) => {
-    // Two v1.0.0 dead ends in one assertion: the page opened empty, and getting here
+    // Two the previous console dead ends in one assertion: the page opened empty, and getting here
     // meant picking a vehicle you had just been looking at.
     await page.goto(PLAYBACK_URL);
 
@@ -48,7 +48,7 @@ test.describe("console playback", () => {
         exact: true,
       }),
     ).toBeVisible({ timeout: 20_000 });
-    // Back to 播放 on arrival — v1.0.0 stayed on 暂停 until the following tick.
+    // Back to 播放 on arrival — the previous console stayed on 暂停 until the following tick.
     await expect(page.getByRole("button", { name: "播放" })).toBeVisible();
   });
 

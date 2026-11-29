@@ -248,7 +248,7 @@ describe("fleetApi", () => {
     expect(calls.at(-1)?.url).toBe("/api/v1/notify/config");
   });
 
-  it("reads the raw editable config and writes it back whole-file (1.6.1)", async () => {
+  it("reads the raw editable config and writes it back whole-file ", async () => {
     stubFetch(200, { config: { channels: [] } });
     await expect(fleetApi.getNotifyConfigRaw()).resolves.toEqual({
       config: { channels: [] },
@@ -275,7 +275,7 @@ describe("fleetApi", () => {
     expect(JSON.parse(call.init.body as string)).toEqual(config);
   });
 
-  it("reads and writes the alert-rules config (1.6.1)", async () => {
+  it("reads and writes the alert-rules config ", async () => {
     stubFetch(200, { config: { lowBattery: {}, offline: {} } });
     await fleetApi.getAlertRules();
     expect(calls.at(-1)?.url).toBe("/api/v1/rules/config");
@@ -292,7 +292,7 @@ describe("fleetApi", () => {
     expect(JSON.parse(call.init.body as string)).toEqual(rules);
   });
 
-  it("reads and writes the scheduled-report config (1.6.1)", async () => {
+  it("reads and writes the scheduled-report config ", async () => {
     stubFetch(200, { config: { schedules: [] } });
     await fleetApi.getReportsConfig();
     expect(calls.at(-1)?.url).toBe("/api/v1/reports/config");
@@ -436,7 +436,7 @@ describe("场景地图管理", () => {
   });
 });
 
-describe("fleetApi — RBAC roles & groups (1.6.1)", () => {
+describe("fleetApi — RBAC roles & groups ", () => {
   it("reads roles and groups from the versioned prefix", async () => {
     stubFetch(200, { roles: [] });
     await fleetApi.getRbacRoles();

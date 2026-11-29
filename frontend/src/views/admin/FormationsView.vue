@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * 部署 / 编队 — the formation editor (admin; split out of the 设备接入 onboarding page in 1.6.2).
+ * 部署 / 编队 — the formation editor (admin; split out of the 设备接入 onboarding page in ).
  * A formation binds a set of configured vehicles under one id; the console reads `formations.json`
  * and writes the whole array back (edit → validate → PUT → atomic write + hot-reload). Writing
  * config is operator-domain, not vehicle control — the read-only red line holds.

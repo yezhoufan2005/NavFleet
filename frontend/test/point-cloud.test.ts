@@ -156,7 +156,7 @@ describe("the cache", () => {
   });
 
   it("stops growing at its limit", async () => {
-    // FIXED: v1.0.0 never evicted. Each entry is a whole scene as a base64 PNG, so a
+    // FIXED: the previous console never evicted. Each entry is a whole scene as a base64 PNG, so a
     // console left open across a shift's worth of scenes — doubled by themes — grew a
     // set of multi-megabyte strings that nothing could reclaim.
     for (let index = 0; index < BACKDROP_CACHE_LIMIT + 3; index += 1) {

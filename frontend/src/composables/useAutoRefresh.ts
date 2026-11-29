@@ -2,7 +2,7 @@ import { onBeforeUnmount, onMounted } from "vue";
 
 /**
  * Re-fetch a page's data when the operator comes back to it, instead of making them press a
- * 刷新 button (1.6.1). Fires the given `refresh` when the tab becomes visible again or the window
+ * 刷新 button . Fires the given `refresh` when the tab becomes visible again or the window
  * regains focus — the moments a long-open admin page (审计 / 用户 / 外发) is most likely stale.
  *
  * Deliberately event-driven, not an interval: a ticking poll would re-order or blank rows out from

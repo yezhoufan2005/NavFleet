@@ -10,7 +10,7 @@ import OverviewView from "@/views/OverviewView.vue";
 import { useFleetStore } from "@/stores/fleet";
 
 /**
- * The overview page, which is the one page in the new IA with no v1.0.0 counterpart.
+ * The overview page, which is the one page in the new IA with no the previous console counterpart.
  *
  * Its whole claim is "which few need me right now", so the cases below are mostly
  * about ordering and about not crying wolf: a healthy fleet has to say so in one line
@@ -80,7 +80,7 @@ describe("the counts", () => {
         [
           device(),
           device({ deviceId: "agv-02", online: false }),
-          // No fix: it counts against GPS coverage, which is the number v1.0.0's
+          // No fix: it counts against GPS coverage, which is the number the previous console's
           // backend computed and no frontend ever read.
           device({ deviceId: "agv-03", gps: null }),
         ],
@@ -385,7 +385,7 @@ describe("who needs attention", () => {
   });
   it("reserves the stat values rather than letting the cards resize", async () => {
     // A placeholder of the wrong height does not remove the layout jump, it moves it to
-    // the moment the data lands — 13px per card in v1.0.0 before this existed. The
+    // the moment the data lands — 13px per card in the previous console before this existed. The
     // `value` variant is pinned to the same line box as the number it stands in for.
     const wrapper = await mountPage();
     expect(wrapper.find(".skeleton").exists()).toBe(false);
@@ -497,7 +497,7 @@ describe("freshness", () => {
 });
 
 describe("formations", () => {
-  it("shows the description that v1.0.0 carried and never rendered", async () => {
+  it("shows the description that the previous console carried and never rendered", async () => {
     store.ingestPayload(
       snapshot([device()], {
         formations: [

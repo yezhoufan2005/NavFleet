@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * 定时报表 — the scheduled-report editor (admin, 1.6.1; a tab of the 报表 section since 1.6.2),
+ * 定时报表 — the scheduled-report editor (admin, ; a tab of the 报表 section since ),
  * the console face of `reports.json`.
  *
  * A schedule mails a periodic report (24h / 7d / 30d look-back) at a wall-clock time — every day,

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * 消息规则 — the alert-rule editor (admin, 1.6.1; a tab of the 消息 section since 1.6.2), the
+ * 消息规则 — the alert-rule editor (admin, ; a tab of the 消息 section since ), the
  * console face of `rules.json`.
  *
  * The rules config is a fixed shape — a low-battery rule and an offline rule — so this is one

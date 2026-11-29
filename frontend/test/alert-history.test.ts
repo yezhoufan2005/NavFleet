@@ -111,7 +111,7 @@ describe("the record list pagination (点 5)", () => {
   });
 });
 
-describe("the onset window (server-side, 1.6.1)", () => {
+describe("the onset window (server-side, )", () => {
   it("passes from/to as day-boundary ISO bounds to the endpoint", async () => {
     const spy = vi.spyOn(fleetApi, "getAlerts").mockResolvedValue({ items: [] });
     await mountPanel("?from=2026-03-01&to=2026-03-02");

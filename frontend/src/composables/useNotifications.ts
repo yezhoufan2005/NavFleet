@@ -3,7 +3,7 @@ import { reactive } from "vue";
 /**
  * Toast queue.
  *
- * Ported from the v1.0.0 frontend with its behaviour intact — the dedupe key in
+ * Ported from the previous console frontend with its behaviour intact — the dedupe key in
  * particular, which is what keeps a looping failure (a reconnect that fails every
  * two seconds) from stacking forty identical toasts. It is the one piece of the
  * old shell that needed no redesign.

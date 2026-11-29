@@ -399,7 +399,7 @@ describe("what else the scene map draws", () => {
 describe("the GPS map without credentials", () => {
   it("explains what to configure instead of showing an empty map", async () => {
     const amap = await import("@/lib/amap");
-    // A blank grey map here is worse than a sentence, and v1.0.0's sentence named the
+    // A blank grey map here is worse than a sentence, and the previous console's sentence named the
     // wrong project's file.
     //
     // The absent state is **stubbed**, not inherited from the ambient environment. This
@@ -755,7 +755,7 @@ describe("the devices page", () => {
   it("opens the selected vehicle from the map's own list", async () => {
     // The map panel's rows select rather than navigate — that is their job, the map has
     // to be told what to centre on. But detail still has to be reachable from the map
-    // (`frontend-ia.md`: from the list, the map or an alert), so the selection carries
+    // (the current route structure: from the list, the map or an alert), so the selection carries
     // one link.
     seed(3);
     const wrapper = await mountPage();
@@ -979,7 +979,7 @@ describe("what the device list has to answer at a glance", () => {
   });
 
   it("marks the rows that need attention, and fades the ones that are gone", async () => {
-    // v1.0.0 tinted critical/warning rows and dropped offline ones to .74; the port kept
+    // the previous console tinted critical/warning rows and dropped offline ones to .74; the port kept
     // only the status dot. A dot answers "what state is this row in" once you are
     // already reading the row — the row treatment is what gets the answer to you before
     // you read anything, which is the entire job of a list you scan.
@@ -1439,7 +1439,7 @@ describe("the visual encodings the port flattened", () => {
     // `.ros-marker-core`'s screen box is read by two specs. The pulse is a *sibling*
     // circle, because SVG siblings do not affect each other's bounding boxes — and a
     // `transform` animation on any ancestor group would scale the core too, which is
-    // precisely what a verbatim port of v1.0.0's keyframe would have done.
+    // precisely what a verbatim port of the previous console's keyframe would have done.
     const wrapper = await mountScene();
     const marker = wrapper.get(".ros-marker.fusion");
 
@@ -1471,7 +1471,7 @@ describe("the visual encodings the port flattened", () => {
   });
 
   it("gives a lanelet-only scene its own ground", async () => {
-    // `--color-ros-lanelet-bg` was a token with no consumer: v1.0.0 switched the world
+    // `--color-ros-lanelet-bg` was a token with no consumer: the previous console switched the world
     // rect's fill when a scene had lane lines and no backdrop, and the port kept the token
     // and dropped the switch. Lane lines over a faint tint are hard to place.
     const plain = await mountScene();
@@ -1693,7 +1693,7 @@ describe("the formation filter that was declared and never built", () => {
   });
 
   it("keeps the GPS map on the whole fleet while the list narrows", async () => {
-    // The asymmetry v1.0.0 had and the port flattened: the GPS map answers "where is the
+    // The asymmetry the previous console had and the port flattened: the GPS map answers "where is the
     // fleet", so a filter must not make vehicles vanish from it — a half-empty site map
     // reads as "those vehicles are gone". `DashboardView.vue:303` passed the unfiltered
     // set for the same reason.
@@ -1715,7 +1715,7 @@ describe("the point-cloud palette", () => {
     expect(palette.value.alpha?.obstacleMin).toBe(220);
   });
 
-  it("falls back to v1.0.0's values when no stylesheet has loaded", () => {
+  it("falls back to the previous console's values when no stylesheet has loaded", () => {
     document.documentElement.style.removeProperty("--color-ros-cloud-obstacle");
     const { palette } = usePointCloudPalette();
 

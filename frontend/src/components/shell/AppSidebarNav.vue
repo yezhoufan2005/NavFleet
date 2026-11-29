@@ -20,7 +20,7 @@
  *    tie with the idle ones — both are single-class selectors, so which wins is
  *    decided by Tailwind's output order rather than by anything written here. The
  *    two class sets below are mutually exclusive instead, which needs no `!`.
- * 2. **The active state must not transition its colours.** In v1.0.0 the nav pill
+ * 2. **The active state must not transition its colours.** In the previous console the nav pill
  *    animated `background` and `color` on different curves, so for ~160ms the
  *    outgoing item rendered muted ink on the brand fill — a real 1.38:1 pair that
  *    turned up as an intermittently red axe audit (see ROADMAP, 2026-08-29). The
@@ -45,7 +45,7 @@ const { labelled = true } = defineProps<{
 const { can } = useAuth();
 
 /**
- * Nav entries the current user may see (1.6.1 RBAC). A section with `capabilities` is shown only
+ * Nav entries the current user may see (RBAC). A section with `capabilities` is shown only
  * when the user holds ANY of them — the 管理 entry needs any admin-area capability. Hiding the
  * entry is UX; the route guard is the real gate, so a user typing `/admin` who holds none is still
  * bounced. An entry with no `capabilities` is shown to everyone authenticated.
@@ -62,7 +62,7 @@ const fleet = useFleetStore();
 /**
  * The alert count, and the worst severity behind it.
  *
- * v1.0.0 had a badge here (`frontend/src/App.vue:123-126`) and the port dropped it, so an
+ * the previous console had a badge here (`frontend/src/App.vue:123-126`) and the port dropped it, so an
  * operator on 设备 / 报表 / 管理 could not see that anything was waiting — the capability
  * lost is **"knowing whether to switch pages without switching pages"**, which is the
  * whole reason a nav badge exists.
@@ -181,7 +181,7 @@ const BADGE_TONE_CLASS: Record<string, string> = {
           inline pill beside a centred icon would not fit.
 
           `aria-hidden` on the digits with the real sentence on a `sr-only` span: a screen
-          reader reading "告警 3" learns nothing, and that is exactly what v1.0.0's bare
+          reader reading "告警 3" learns nothing, and that is exactly what the previous console's bare
           number did.
         -->
         <template v-if="section.routeName === 'alerts' && alertBadge">

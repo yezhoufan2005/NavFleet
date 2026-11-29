@@ -5,7 +5,7 @@ import { useAuth } from "@/composables/useAuth";
 import { createAuthGuard } from "./guards";
 
 /**
- * Capabilities that grant access to admin-domain surfaces (1.6.1 RBAC). Holding ANY of them admits
+ * Capabilities that grant access to admin-domain surfaces (RBAC). Holding ANY of them admits
  * the 系统 section and its 系统状态 tab (which has no dedicated capability of its own); each other
  * admin page gates on its own. `alerts:ack` / `debug:ingest` are absent — they gate no admin page.
  */
@@ -22,7 +22,7 @@ export const ADMIN_AREA_CAPABILITIES: readonly Capability[] = [
 ];
 
 /**
- * Capabilities that grant access to the 部署 section (1.6.2 IA). Its four tabs each gate on one of
+ * Capabilities that grant access to the 部署 section (information architecture). Its four tabs each gate on one of
  * these; holding ANY shows the 部署 nav entry and admits the section (which then redirects to the
  * first tab the caller holds).
  */
@@ -36,7 +36,7 @@ export const DEPLOY_CAPABILITIES: readonly Capability[] = [
 /**
  * Application router.
  *
- * Two departures from the v1.0.0 frontend, both decided in `docs/frontend-ia.md`:
+ * Two departures from the previous console frontend, both reflected in the current route structure:
  *
  * 1. **Web history, not hash** (decision 3). The reason is not tidiness: outbound
  *    sends alert notifications whose links must open one specific alert, and the
@@ -70,17 +70,17 @@ declare module "vue-router" {
      */
     fullWidth?: boolean;
     /**
-     * Capability required on this route (1.6.1 RBAC). Absent = any authenticated user (viewer+).
+     * Capability required on this route (RBAC). Absent = any authenticated user (viewer+).
      * The auth guard bounces an authenticated user who lacks it to the landing page.
      */
     capability?: Capability;
     /**
-     * Capabilities, any-of (1.6.1 RBAC): admitted if the user holds ANY of them. Used for the 管理
+     * Capabilities, any-of (RBAC): admitted if the user holds ANY of them. Used for the 管理
      * area shell (parent, landing, 系统状态), which admits anyone holding any ADMIN_AREA_CAPABILITIES.
      */
     capabilities?: readonly Capability[];
     /**
-     * The tab strip for a section, declared on its **parent** route (1.6.2 IA). `AppSectionTabs`
+     * The tab strip for a section, declared on its **parent** route (information architecture). `AppSectionTabs`
      * reads it off the matched ancestor and renders one link per entry the user may see. Kept here
      * rather than derived from `children`, because a normalized matched record does not expose them.
      */
@@ -170,7 +170,7 @@ const routes: RouteRecordRaw[] = [
     ],
   },
   {
-    // 消息 — a section with three tabs (1.6.2 IA): 消息 (live) and 消息史 (cleared) both render
+    // 消息 — a section with three tabs (information architecture): 消息 (live) and 消息史 (cleared) both render
     // AlertsView (it reads live-vs-history off the path), and 消息规则 is RulesView, folded in from
     // 管理. `AppSectionTabs` reads the strip off this parent's `meta.tabs`; the 消息规则 tab is gated
     // on rules:write, so a viewer sees only 消息 / 消息史. 消息 (live) is the `""` child, so the nav
@@ -215,7 +215,7 @@ const routes: RouteRecordRaw[] = [
   },
   { path: "/admin/rules", redirect: { name: "alerts-rules" } },
   {
-    // 报表 — a section (1.6.2 IA): 报表 (the live KPI/charts/CSV page) and 定时报表 (the schedule
+    // 报表 — a section (information architecture): 报表 (the live KPI/charts/CSV page) and 定时报表 (the schedule
     // editor, folded in from 管理). `AppSectionTabs` reads the strip off this parent; 定时报表 is
     // gated on reports:write, so a viewer sees only one tab (the strip then hides itself). 报表 is
     // the `""` child, so the nav item stays lit on both tabs, as with /devices.
@@ -248,7 +248,7 @@ const routes: RouteRecordRaw[] = [
   // The 管理 deep link 定时报表 used to live at, kept as a redirect so shared bookmarks land.
   { path: "/admin/reports", redirect: { name: "reports-schedules" } },
   {
-    // 用户 — access control, promoted to a top-level section (1.6.2 IA). Its pages (用户 / 角色 /
+    // 用户 — access control, promoted to a top-level section (information architecture). Its pages (用户 / 角色 /
     // 用户组) were cards under 管理; they are now tabs of one section, addressed by real child routes
     // so a pasted link, Back/Forward and `router-link-active` all work. `AppSectionTabs` reads the
     // strip off this parent's `meta.tabs`. The first tab is the `""` child (renders at /access), so
@@ -303,7 +303,7 @@ const routes: RouteRecordRaw[] = [
   { path: "/admin/users", redirect: { name: "access-users" } },
   { path: "/admin/roles", redirect: { name: "access-roles" } },
   {
-    // 部署 — deployment config, a top-level section (1.6.2 IA): 车辆 / 编队 / 场景 / 报码字典, folded
+    // 部署 — deployment config, a top-level section (information architecture): 车辆 / 编队 / 场景 / 报码字典, folded
     // out of 管理. Its tabs each gate on their own capability (vehicles / formations / scenes /
     // codebook :write); the section admits anyone holding ANY of them (meta.capabilities). 车辆 is
     // the `""` child (renders at /deploy, so the nav item stays lit on every tab, as with /devices)
@@ -376,7 +376,7 @@ const routes: RouteRecordRaw[] = [
   { path: "/admin/scenes", redirect: { name: "deploy-scenes" } },
   { path: "/admin/codebook", redirect: { name: "deploy-codebook" } },
   {
-    // 系统 — the operations section (1.6.2 IA), successor to the old 管理 hub: 系统状态 / 审计 /
+    // 系统 — the operations section (information architecture), successor to the old 管理 hub: 系统状态 / 审计 /
     // 外发. The hub went empty once 用户 / 部署 / 消息(消息规则) / 报表(定时报表) split out into their
     // own sections, so it is replaced by this one rather than kept as a landing with nothing on it.
     // 系统状态 has no dedicated capability (it is the "whose fault is it" diagnostics page), so it —
@@ -477,7 +477,7 @@ export interface NavSection {
   routeName: string;
   label: string;
   icon: NavIconName;
-  /** Capabilities that may see this entry, any-of (1.6.1 RBAC). Absent = everyone authenticated. */
+  /** Capabilities that may see this entry, any-of (RBAC). Absent = everyone authenticated. */
   capabilities?: readonly Capability[];
 }
 

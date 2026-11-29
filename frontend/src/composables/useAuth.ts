@@ -23,12 +23,12 @@ import { notify } from "@/composables/useNotifications";
  * visible to JavaScript, which is why every call passes `credentials: "include"`
  * and none of them sets an `Authorization` header.
  *
- * ## What changed from the v1.0.0 port
+ * ## What changed from the previous console port
  *
  * The old refresh was `void request("/api/auth/refresh", …)` on a plain
  * `setInterval`: the response was ignored, a failure did nothing at all, and the
- * timer kept firing into a session that was already gone. `frontend-parity.md`
- * 9.23 files that as a defect, and `frontend-ia.md` §4 explains why it matters
+ * timer kept firing into a session that was already gone. `the earlier parity audit`
+ * 9.23 files that as a defect, and the current route structure §4 explains why it matters
  * most for the wall display: a screen mounted for three months goes stale after
  * one silently failed refresh, and **shows no sign that it has**.
  *
@@ -66,7 +66,7 @@ interface AuthState {
   status: AuthStatus;
   user: PublicUser | null;
   /**
-   * Effective capabilities of the signed-in user (1.6.1 RBAC), as the backend resolved them
+   * Effective capabilities of the signed-in user (RBAC), as the backend resolved them
    * (base role preset ∪ group grants). Kept a sibling of `user`, not folded into it, so `user`
    * stays the minimal `PublicUser` contract. Empty when anonymous or when the body omits it.
    */
@@ -482,7 +482,7 @@ export const useAuth = () => {
     return ((await response.json()) as { items?: AccountActivity[] }).items ?? [];
   };
 
-  /** Whether the signed-in user holds a capability (1.6.1 RBAC). False when anonymous. */
+  /** Whether the signed-in user holds a capability (RBAC). False when anonymous. */
   const can = (capability: Capability): boolean => state.capabilities.includes(capability);
 
   return {

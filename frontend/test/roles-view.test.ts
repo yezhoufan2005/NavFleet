@@ -9,7 +9,7 @@ import RolesView from "@/views/admin/RolesView.vue";
 import { __resetNotifications, useNotifications } from "@/composables/useNotifications";
 
 /**
- * 用户 / 角色 管理页 (1.6.1; split out of 角色与用户组 in 1.6.2). `fleetApi` is mocked; the dialogs
+ * 用户 / 角色 管理页 (split out of 角色与用户组 in ). `fleetApi` is mocked; the dialogs
  * teleport to `document.body` (reka-ui portals), so dialog assertions query the document.
  */
 enableAutoUnmount(afterEach);

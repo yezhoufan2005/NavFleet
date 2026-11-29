@@ -8,7 +8,7 @@ import { useAuth, __resetAuth } from "@/composables/useAuth";
 import { __resetNotifications } from "@/composables/useNotifications";
 
 /**
- * 定时报表 编辑页 (1.6.1). `fleetApi` is mocked; the editor is a table + create/edit dialog over a
+ * 定时报表 编辑页 . `fleetApi` is mocked; the editor is a table + create/edit dialog over a
  * variable-length schedule list (like 外发), so tests drive the reka-ui dialog (teleported to
  * `document.body`) and assert the whole-file payload `putReportsConfig` receives.
  */

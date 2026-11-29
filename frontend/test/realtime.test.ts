@@ -208,7 +208,7 @@ describe("heartbeat", () => {
 
 describe("the connect that never completes", () => {
   it("gives up on a socket stuck at CONNECTING and keeps the chain moving", () => {
-    // FIXED: v1.0.0 had no open timeout and started its heartbeat only on `open`,
+    // FIXED: the previous console had no open timeout and started its heartbeat only on `open`,
     // so a hung connect fired no `close`, armed no pong timer and advanced no
     // backoff. One of these ended automatic recovery for the rest of the session.
     const link = makeLink();

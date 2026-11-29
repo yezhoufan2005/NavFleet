@@ -5,7 +5,7 @@ import { PLAYBACK_SPEEDS, delayFor, useHistoryPlayback } from "@/composables/use
 import type { HistorySample, TrailPoint } from "@/composables/useHistoryPlayback";
 
 /**
- * Playback, and mostly the trail — because the trail is where v1.0.0's one confirmed
+ * Playback, and mostly the trail — because the trail is where the previous console's one confirmed
  * frontend performance defect was: the whole prefix re-extracted on every tick, with a
  * fresh object literal each time, against a 5000-sample ceiling.
  *
@@ -180,7 +180,7 @@ describe("the trail", () => {
 
 describe("the work it does", () => {
   it("extracts each sample's pose once per track, not once per tick", async () => {
-    // FIXED: v1.0.0 re-extracted the whole prefix every tick. Playing 200 samples
+    // FIXED: the previous console re-extracted the whole prefix every tick. Playing 200 samples
     // meant ~20,000 extractions; against the endpoint's 5000 ceiling, ~12.5 million.
     const { api } = mountPlayback();
     const length = 200;

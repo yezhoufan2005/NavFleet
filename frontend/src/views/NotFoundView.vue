@@ -7,7 +7,7 @@
  * the actual cause — which is usually a stale bookmark or a truncated link, both of
  * which the person can fix once they can see the address.
  *
- * The address is `route.fullPath` as-is. v1.0.0 printed it with a `#` in front
+ * The address is `route.fullPath` as-is. the previous console printed it with a `#` in front
  * because it used hash routing; now that the router uses real paths, prefixing one
  * would print an address that does not exist.
  */

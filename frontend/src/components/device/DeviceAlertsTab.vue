@@ -2,7 +2,7 @@
 /**
  * 消息史 — this vehicle's messages as a day-by-day chronology.
  *
- * The fourth tab `docs/frontend-ia.md` asks for at L3, and the first consumer of
+ * The fourth tab the current route structure asks for at L3, and the first consumer of
  * `/api/v1/alerts` anywhere in the console.
  *
  * ## Grouped by day, collapsed on arrival

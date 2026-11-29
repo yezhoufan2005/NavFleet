@@ -285,7 +285,7 @@ export const batteryCsv = (report: AvailabilityReport, nameOf: DeviceNameOf): st
   );
 
 /**
- * 消息统计（`/reports/alerts`）导出为 CSV，补齐与可用率导出的对等能力（1.6.1）。
+ * 消息统计（`/reports/alerts`）导出为 CSV，补齐与可用率导出的对等能力（）。
  *
  * 报表是聚合而非逐行明细，所以用长表（分组/项/数值）把页面显示的一切都装进一个文件：严重度分布、
  * 设备 Top-N、按天频次，加上顶部 KPI（总数 / 认领率·忽略率·自动恢复率 / 持续时长）。处置三率为 null

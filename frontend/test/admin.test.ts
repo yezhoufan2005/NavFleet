@@ -258,7 +258,7 @@ describe("系统状态", () => {
 
   it("回到标签页时自动重新探测，且不再有手动「重新检查」按钮", async () => {
     // The probe is a re-fetch, so returning to the tab re-runs it — the manual button was
-    // dropped (1.6.2) now that focus-refresh is the one way the page refreshes.
+    // dropped  now that focus-refresh is the one way the page refreshes.
     const wrapper = await mountStatus(readyBody({ store: true, mongo: true, mqtt: true }));
     const fetchMock = vi.mocked(globalThis.fetch);
     const before = fetchMock.mock.calls.length;

@@ -11,7 +11,7 @@ import type { Capability, PublicUser } from "@navfleet/shared";
  * visitor never sees a route's component either way. This guard exists so that a
  * future change to the shell cannot quietly turn a deep link into an open door.
  *
- * Ported from the v1.0.0 frontend. Two things about it are load-bearing and worth
+ * Ported from the previous console frontend. Two things about it are load-bearing and worth
  * keeping in mind before editing:
  *
  * - The landing route is allowed through unconditionally. It is also the redirect
@@ -24,7 +24,7 @@ export interface AuthGuardState {
   status: AuthStatus;
   /** The signed-in user. Optional/null keeps anonymous and older callers valid. */
   user?: PublicUser | null;
-  /** Effective capabilities (1.6.1 RBAC), for the capability gate. Absent/empty = none held. */
+  /** Effective capabilities (RBAC), for the capability gate. Absent/empty = none held. */
   capabilities?: readonly Capability[];
 }
 
@@ -109,7 +109,7 @@ export const createAuthGuard = (state: AuthGuardState, options: { timeoutMs?: nu
       console.warn("[router] 会话状态在超时前仍未确定，放行导航", to.fullPath);
     }
 
-    // Capability gate (1.6.1 RBAC). `meta.capability` requires that one capability; `meta.capabilities`
+    // Capability gate (RBAC). `meta.capability` requires that one capability; `meta.capabilities`
     // requires ANY of them (the 管理 area shell — parent / landing / 系统状态). An authenticated user
     // who lacks it is bounced to the landing page (same fallback as anonymous, unconditionally
     // allowed, so no redirect loop). Defence in depth behind the nav hiding the entry.

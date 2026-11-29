@@ -8,7 +8,7 @@ import { SEEDED_ALERTING } from "../support/seed";
  * survives a reload, and an acknowledgement that survives one — the latter now because it is
  * written to the backend, not because a localStorage entry outlived the tab.
  *
- * The equivalence question ("does it do what v1.0.0 did") is answered by the shared
+ * The equivalence question ("does it do what the previous console did") is answered by the shared
  * `alerts.spec.ts` staying green on the old frontend plus the console's own unit
  * tests; what a browser adds is the round trip through the server.
  */
@@ -60,7 +60,7 @@ test.describe("console alerts", () => {
 
   test("narrows by severity and puts that in the URL", async ({ page }) => {
     // The point of filter-state-in-the-URL: a supervisor can send this link to
-    // whoever is on shift. In v1.0.0 the same view could only be described in words.
+    // whoever is on shift. In the previous console the same view could only be described in words.
     // 严重度 is a multi-select now: open it and tick 告警.
     await page.getByRole("button", { name: "严重度筛选" }).click();
     await page.getByRole("checkbox", { name: "告警", exact: true }).click();
@@ -131,7 +131,7 @@ test.describe("console alerts", () => {
       .getByRole("link", { name: /^消息/ });
 
     // The digits are `aria-hidden`; the sentence beside them is what a screen reader
-    // gets, and it is the half v1.0.0's bare number was missing.
+    // gets, and it is the half the previous console's bare number was missing.
     await expect(alerts).toContainText(/待处理 \d+ 条/);
     await expect(alerts).toContainText("最高");
   });

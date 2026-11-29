@@ -6,7 +6,7 @@ import { useNotifications, __resetNotifications } from "@/composables/useNotific
 import { acceptLastSocket, openedSockets } from "./setup";
 
 /**
- * The data layer, ported from the 746-line v1.0.0 store. Nothing in that store had a
+ * The data layer, ported from the 746-line the previous console store. Nothing in that store had a
  * test; these cover the parts a page reads directly, plus the three bootstrap
  * outcomes — because "the backend is down" and "the backend answered with something
  * we cannot read" send whoever is on shift to different places.
@@ -191,7 +191,7 @@ describe("derived views", () => {
   });
 
   it("draws every vehicle standing in the scene, not only the selected one", () => {
-    // v1.0.0 returned nothing at all without a formation selected, so the scene map
+    // the previous console returned nothing at all without a formation selected, so the scene map
     // of a six-vehicle site showed one vehicle and no hint the others existed.
     withFormation();
     store.selectDevice("agv-01");
@@ -459,7 +459,7 @@ describe("bootstrap", () => {
   });
 
   it("says something different when the backend answers with a snapshot it cannot read", async () => {
-    // v1.0.0 reported this as "检查服务状态", sending whoever is on shift to look at
+    // the previous console reported this as "检查服务状态", sending whoever is on shift to look at
     // a service that had answered promptly.
     vi.spyOn(fleetApi, "getSnapshot").mockResolvedValue(
       "nonsense" as unknown as Awaited<ReturnType<typeof fleetApi.getSnapshot>>,

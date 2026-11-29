@@ -5,7 +5,7 @@
  * there). What is left here is the canvas — `createImageData` / `putImageData` /
  * `toDataURL` — plus the cache, which is where this file's own two fixes live.
  *
- * **Fix 1: the palette is an argument, and it is in the cache key.** v1.0.0 wrote
+ * **Fix 1: the palette is an argument, and it is in the cache key.** the previous console wrote
  * the obstacle and floor colours inline (values chosen for a dark canvas) and keyed
  * the cache on the scene alone. Making the palette injectable without keying on it
  * would be worse than leaving it hardcoded: switching themes would serve the PNG
@@ -13,7 +13,7 @@
  * failed. The colours themselves are chosen by the caller, which takes them from
  * the map tokens, picked with the map on screen to judge them against.
  *
- * **Fix 2: the cache is bounded.** v1.0.0 never evicted an entry; the only `delete`
+ * **Fix 2: the cache is bounded.** the previous console never evicted an entry; the only `delete`
  * was the error path. Each entry holds a full-scene PNG as a base64 data URL, so a
  * console left open across a shift's worth of scenes — now multiplied by themes —
  * grew a set of multi-megabyte strings that nothing could reclaim.
