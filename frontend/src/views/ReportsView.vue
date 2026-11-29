@@ -721,7 +721,7 @@ const exportAlertsCsv = (): void => {
           class="m-0 rounded-md border border-border bg-surface-raised p-4 text-sm text-critical-ink"
           role="alert"
         >
-          在线率加载失败：{{ availError }}
+          {{ availError }}
         </p>
         <!-- Loading placeholder matches the two charts' footprint (h-[272px] each) so switching
              devices never collapses the card — the 「消息分析」 heading below stays put. -->
@@ -856,7 +856,7 @@ const exportAlertsCsv = (): void => {
           class="m-0 rounded-md border border-border bg-surface-raised p-4 text-sm text-critical-ink"
           role="alert"
         >
-          消息统计加载失败：{{ alertError }}
+          {{ alertError }}
         </p>
         <div v-else class="grid gap-4 lg:grid-cols-3">
           <div class="rounded-md border border-border bg-surface-raised p-4">
