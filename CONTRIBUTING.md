@@ -8,7 +8,7 @@ REST/WebSocket → Vue）。范围严格锁定**只读监控**：不做控制下
 > 并热重载。写配置文件不等于给车发指令，红线未破。
 
 > **房规**（注释、界面用词、文档写作、前后端写法、包边界、测试、提交）在 [docs/conventions.md](docs/conventions.md)，
-> 领域名词在 [docs/glossary.md](docs/glossary.md)，全部文档的索引在 [docs/README.md](docs/README.md)。本文只讲流程。
+> 领域名词在 [docs/glossary.md](docs/glossary.md)，全部文档的索引在 [docs/index.md](docs/index.md)。本文只讲流程。
 
 ## 仓库结构（npm workspaces monorepo）
 
@@ -17,7 +17,7 @@ navfleet/
 ├── package.json          # workspace 根：统一脚本 + 预提交钩子
 ├── packages/shared/      # @navfleet/shared —— 领域类型单一来源（前后端共用）
 ├── backend/              # navfleet-backend —— Node + TS，Express/ws/mqtt/mongodb
-├── frontend/        # navfleet-frontend —— 控制台
+├── frontend/             # navfleet-frontend —— 控制台
 ├── e2e/                  # Playwright + axe-core（唯一不在 workspaces 里的源码树）
 ├── config-runtime/       # 运行时配置（车辆/编队/场景/地图资源）
 └── deploy/               # Docker Compose + nginx + mosquitto + 运维文档
@@ -75,7 +75,7 @@ npm run e2e                     # Playwright 端到端（自动拉起 backend + 
                                 # 无需 MongoDB / MQTT；首次先 npx playwright install chromium）
 
 npm run dev:backend             # 后端 dev（tsx watch）
-npm run dev:frontend             # 控制台 dev（vite，:7070）
+npm run dev:frontend            # 控制台 dev（vite，:7070）
 npm run sim -- live             # 演示车队实时上报（需本机 broker；先 catchup 才有历史）
 npm run screenshots             # 逐页截图到 docs/screenshots/（独立 Playwright 配置，不进 CI）
 ```
