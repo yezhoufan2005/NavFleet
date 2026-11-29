@@ -10,7 +10,6 @@ import UiMultiSelect from "@/components/ui/UiMultiSelect.vue";
 import NotificationHost from "@/components/NotificationHost.vue";
 import { useFleetStore } from "@/stores/fleet";
 import { useAuth, __resetAuth } from "@/composables/useAuth";
-import { ALERT_ACK_STORAGE_KEY, useAlertAck, __resetAlertAck } from "@/composables/useAlertAck";
 import { useNotifications, __resetNotifications } from "@/composables/useNotifications";
 
 /**
@@ -18,10 +17,10 @@ import { useNotifications, __resetNotifications } from "@/composables/useNotific
  * missing rather than wrong: filter state in the URL, a toggle that says it is one,
  * an empty state that is announced, and a row that reaches the vehicle.
  *
- * Acknowledgement is server-backed: `fleetApi.ack/unackAlert` are mocked,
- * the confirm control is operator+ only, and the overlay the view reads lives in the fleet
- * store (seeded from the backend, kept live by WS). These tests sign in as `operator` by
- * default so the control is present; the viewer case has its own test.
+ * Disposition is server-backed: the disposition writes are mocked, the handling controls are
+ * operator+ only, and the overlay the view reads lives in the fleet store (seeded from the
+ * backend, kept live through WebSocket events). These tests sign in as `operator` by default so
+ * the control is present; the viewer case has its own test.
  */
 enableAutoUnmount(afterEach);
 
@@ -88,7 +87,7 @@ const signIn = (role: UserRole = "operator"): void => {
   const auth = useAuth();
   auth.state.status = "authenticated";
   auth.state.user = { username: "op", role };
-  // Ack visibility is capability-based (1.6.1): seed the role's preset so operator/admin can ack.
+  // Ack visibility is capability-based : seed the role's preset so operator/admin can ack.
   auth.state.capabilities = [...capabilitiesForRole(role)];
 };
 
@@ -97,7 +96,7 @@ const mountAlerts = async (query = "") => {
     history: createMemoryHistory(),
     routes: [
       { path: "/alerts", component: AlertsView },
-      // 消息史 is a sibling route now (1.6.2 IA): AlertsView reads live-vs-history off the path.
+      // 消息史 is a sibling route now (information architecture): AlertsView reads live-vs-history off the path.
       { path: "/alerts/history", component: AlertsView },
       { path: "/devices/:deviceId", component: { template: "<i />" } },
     ],
@@ -150,8 +149,6 @@ const criticalRef = (): { deviceId: string; id: string } => {
 
 beforeEach(() => {
   setActivePinia(createPinia());
-  localStorage.clear();
-  __resetAlertAck();
   __resetAuth();
   __resetNotifications();
   vi.spyOn(fleetApi, "getScenes").mockResolvedValue({ items: [] });
@@ -201,9 +198,8 @@ describe("the list", () => {
     expect(wrapper.find("a[href='/devices/agv-01']").exists()).toBe(true);
   });
 
-  it("no longer warns that acknowledgement is browser-only", async () => {
-    // The limitation the page used to state out loud is gone: acknowledgement is
-    // server-backed now, so the sentence would be a lie.
+  it("does not claim that disposition is browser-only", async () => {
+    // The handling state is server-backed, so the page must not describe it as browser-local.
     seedMixed();
     const wrapper = await mountAlerts();
     expect(wrapper.text()).not.toContain("只保存在本浏览器");
@@ -612,6 +608,38 @@ describe("handling (server-backed)", () => {
     ).toBe(true);
   });
 
+  it("sends each alert's disposition version when ignoring the filtered set", async () => {
+    seedMixed();
+    const [critical, warning, notice] = store.groupedAlerts.critical.concat(
+      store.groupedAlerts.warning,
+      store.groupedAlerts.notice,
+    );
+    const wrapper = await mountAlerts();
+    store.applyDisposition(`${critical!.deviceId}:${critical!.id}`, {
+      claimedBy: "operator-a",
+      claimedAt: "2026-01-01T00:00:00.000Z",
+      ignoredBy: null,
+      ignoredAt: null,
+      version: 4,
+    });
+    store.applyDisposition(`${warning!.deviceId}:${warning!.id}`, {
+      claimedBy: "operator-b",
+      claimedAt: "2026-01-01T00:00:00.000Z",
+      ignoredBy: null,
+      ignoredAt: null,
+      version: 9,
+    });
+
+    await wrapper
+      .findAll("button")
+      .find((button) => button.text().includes("忽略当前筛选"))!
+      .trigger("click");
+    await flushPromises();
+
+    expect(ackSpy).toHaveBeenCalledWith(critical!.deviceId, critical!.id, undefined, 4);
+    expect(ackSpy).toHaveBeenCalledWith(warning!.deviceId, warning!.id, undefined, 9);
+    expect(ackSpy).toHaveBeenCalledWith(notice!.deviceId, notice!.id, undefined, undefined);
+  });
   it("collapses a whole-batch ignore failure into a single error toast", async () => {
     // A bulk ignore fans out with `Promise.all`; if the backend is down, every ref fails.
     seedMixed();
@@ -836,7 +864,7 @@ describe("selecting rows to ignore (忽略选中)", () => {
     await flushPromises();
 
     // Exactly the ticked occurrence was written, and the button is gone (selection cleared).
-    expect(ackSpy).toHaveBeenCalledWith(ref.deviceId, ref.id);
+    expect(ackSpy).toHaveBeenCalledWith(ref.deviceId, ref.id, undefined, undefined);
     expect(wrapper.findAll("button").some((b) => b.text().includes("忽略选中"))).toBe(false);
   });
 
@@ -903,50 +931,5 @@ describe("the 消息史 tab", () => {
     const days = (Date.parse(to) - Date.parse(from)) / 86_400_000;
     expect(days).toBeGreaterThanOrEqual(9);
     expect(days).toBeLessThanOrEqual(11);
-  });
-});
-
-describe("useAlertAck — the bulk ignore + legacy migration layer", () => {
-  it("reports only the refs a bulk call actually changed", async () => {
-    seedMixed();
-    const ack = useAlertAck();
-    const [critical, warning] = [
-      criticalRef(),
-      {
-        deviceId: store.groupedAlerts.warning[0]!.deviceId,
-        id: store.groupedAlerts.warning[0]!.id,
-      },
-    ];
-    await ack.acknowledgeMany([critical]);
-
-    const changed = await ack.acknowledgeMany([critical, warning]);
-    // The already-ignored critical is not re-reported; only the warning changed.
-    expect(changed).toEqual([warning]);
-  });
-
-  it("migrates still-active localStorage acks, then drops the key", async () => {
-    seedMixed();
-    const ref = criticalRef();
-    localStorage.setItem(ALERT_ACK_STORAGE_KEY, JSON.stringify([ref.id, "long-gone"]));
-    // The migration only runs where the caller can actually confirm (apiReady + operator).
-    store.state.realtime.apiReady = true;
-    const ack = useAlertAck();
-
-    await ack.migrateLegacyAcks([ref]);
-    await flushPromises();
-
-    expect(ackSpy).toHaveBeenCalledWith(ref.deviceId, ref.id);
-    // The cleared "long-gone" id was not active, so it was dropped, not pushed.
-    expect(ackSpy).toHaveBeenCalledTimes(1);
-    expect(localStorage.getItem(ALERT_ACK_STORAGE_KEY)).toBeNull();
-  });
-
-  it("clears the legacy key even when there is nothing to migrate", async () => {
-    localStorage.setItem(ALERT_ACK_STORAGE_KEY, JSON.stringify([]));
-    const ack = useAlertAck();
-
-    await ack.migrateLegacyAcks([]);
-
-    expect(localStorage.getItem(ALERT_ACK_STORAGE_KEY)).toBeNull();
   });
 });

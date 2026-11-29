@@ -13,7 +13,7 @@
  * backdrop. Everything reactive is injected as refs so this stays a pure state
  * machine over the viewport.
  *
- * **Ported from v1.0.0 deliberately unchanged in behaviour.** Four of the comments
+ * **Ported from the previous console deliberately unchanged in behaviour.** Four of the comments
  * below record defects that each took multiple attempts to locate — the placeholder
  * panel size, the moving world anchor, the 22.22x default close-up, the off-centre
  * focus. Rewriting this file would mean rediscovering all of them. The only changes

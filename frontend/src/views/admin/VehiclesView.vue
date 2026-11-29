@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * 部署 / 车辆 — the vehicle-override editor (admin; split out of the 设备接入 onboarding page in
- * 1.6.2). Turns hand-editing `config-runtime/vehicles.json` on the server into a UI operation:
+ * ). Turns hand-editing `config-runtime/vehicles.json` on the server into a UI operation:
  * edit → validate → PUT → the backend writes atomically and hot-reloads. Writing config is
  * operator-domain, **not** vehicle control — the read-only red line (no command dispatch) holds.
  *
@@ -18,10 +18,12 @@ import { fleetApi } from "@/lib/fleet";
 import type { DeviceConfig } from "@navfleet/shared";
 import PageHeader from "@/components/PageHeader.vue";
 import UiLoading from "@/components/ui/UiLoading.vue";
+import UiErrorState from "@/components/ui/UiErrorState.vue";
 import UiBusyRegion from "@/components/ui/UiBusyRegion.vue";
 import AppSectionTabs from "@/components/shell/AppSectionTabs.vue";
 import UiButton from "@/components/ui/UiButton.vue";
 import UiInput from "@/components/ui/UiInput.vue";
+import UiFormField from "@/components/ui/UiFormField.vue";
 import UiSelect from "@/components/ui/UiSelect.vue";
 import UiConfirmDialog from "@/components/ui/UiConfirmDialog.vue";
 import UiModal from "@/components/ui/UiModal.vue";
@@ -252,9 +254,7 @@ const formDirty = formSnapshot.dirty;
     <AppSectionTabs />
 
     <UiLoading v-if="status === 'loading'" label="正在加载设备配置" :columns="6" action />
-    <p v-else-if="status === 'error'" class="text-sm text-critical-ink" role="alert">
-      无法加载设备配置
-    </p>
+    <UiErrorState v-else-if="status === 'error'">无法加载设备配置</UiErrorState>
 
     <UiBusyRegion v-else :busy="refreshing" content-class="flex flex-col gap-4">
       <p class="m-0 text-xs text-ink-subtle">{{ countLabel }}</p>
@@ -347,38 +347,34 @@ const formDirty = formSnapshot.dirty;
     "
   >
     <form class="flex flex-col gap-3" :aria-busy="saving" @submit.prevent="submit">
-      <label class="flex flex-col gap-1">
-        <span class="flex items-center gap-1"
-          ><span class="text-sm font-medium text-ink"
-            >设备 ID <span class="text-critical-ink">*</span></span
-          ><UiHelpTip :text="FIELD_HELP.vehicle.deviceId"
-        /></span>
-        <UiInput
-          v-model="fDeviceId"
-          type="text"
-          :disabled="mode === 'edit' || saving"
-          :invalid="!!errors.deviceId"
-          size="sm"
-        />
-        <p v-if="errors.deviceId" class="m-0 text-xs text-critical-ink">
-          {{ errors.deviceId }}
-        </p>
-      </label>
-      <label class="flex flex-col gap-1">
-        <span class="text-sm font-medium text-ink"
-          >名称 <span class="text-critical-ink">*</span></span
-        >
-        <UiInput
-          v-model="fDeviceName"
-          type="text"
-          :disabled="saving"
-          :invalid="!!errors.deviceName"
-          size="sm"
-        />
-        <p v-if="errors.deviceName" class="m-0 text-xs text-critical-ink">
-          {{ errors.deviceName }}
-        </p>
-      </label>
+      <UiFormField id="vehicle-device-id" label="设备 ID" required :error="errors.deviceId">
+        <template #label>
+          <span>设备 ID</span>
+          <UiHelpTip :text="FIELD_HELP.vehicle.deviceId" />
+        </template>
+        <template #default="{ controlAttrs }">
+          <UiInput
+            v-model="fDeviceId"
+            v-bind="controlAttrs"
+            type="text"
+            :disabled="mode === 'edit' || saving"
+            :invalid="!!errors.deviceId"
+            size="sm"
+          />
+        </template>
+      </UiFormField>
+      <UiFormField id="vehicle-name" label="名称" required :error="errors.deviceName">
+        <template #default="{ controlAttrs }">
+          <UiInput
+            v-model="fDeviceName"
+            v-bind="controlAttrs"
+            type="text"
+            :disabled="saving"
+            :invalid="!!errors.deviceName"
+            size="sm"
+          />
+        </template>
+      </UiFormField>
       <label class="flex flex-col gap-1">
         <span class="flex items-center gap-1"
           ><span class="text-sm font-medium text-ink">默认场景</span
@@ -416,23 +412,23 @@ const formDirty = formSnapshot.dirty;
             size="sm"
           />
         </label>
-        <label class="flex flex-col gap-1">
-          <span class="flex items-center gap-1"
-            ><span class="text-sm font-medium text-ink">额定载重（kg）</span
-            ><UiHelpTip :text="FIELD_HELP.vehicle.maxLoadKg"
-          /></span>
-          <UiInput
-            v-model="fMaxLoadKg"
-            type="number"
-            min="0"
-            :disabled="saving"
-            :invalid="!!errors.maxLoadKg"
-            size="sm"
-          />
-          <p v-if="errors.maxLoadKg" class="m-0 text-xs text-critical-ink">
-            {{ errors.maxLoadKg }}
-          </p>
-        </label>
+        <UiFormField id="vehicle-max-load" label="额定载重（kg）" :error="errors.maxLoadKg">
+          <template #label>
+            <span>额定载重（kg）</span>
+            <UiHelpTip :text="FIELD_HELP.vehicle.maxLoadKg" />
+          </template>
+          <template #default="{ controlAttrs }">
+            <UiInput
+              v-model="fMaxLoadKg"
+              v-bind="controlAttrs"
+              type="number"
+              min="0"
+              :disabled="saving"
+              :invalid="!!errors.maxLoadKg"
+              size="sm"
+            />
+          </template>
+        </UiFormField>
         <label class="flex flex-col gap-1">
           <span class="text-sm font-medium text-ink">投产日期</span>
           <UiInput v-model="fCommissionedAt" type="date" :disabled="saving" size="sm" />

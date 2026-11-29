@@ -111,7 +111,7 @@ describe("the record list pagination (点 5)", () => {
   });
 });
 
-describe("the onset window (server-side, 1.6.1)", () => {
+describe("the onset window (server-side, )", () => {
   it("passes from/to as day-boundary ISO bounds to the endpoint", async () => {
     const spy = vi.spyOn(fleetApi, "getAlerts").mockResolvedValue({ items: [] });
     await mountPanel("?from=2026-03-01&to=2026-03-02");
@@ -168,19 +168,19 @@ describe("the statistics", () => {
   it("summarises count, ack rate and duration", async () => {
     vi.spyOn(fleetApi, "getAlerts").mockResolvedValue({
       items: [
-        record({ ignoredBy: "op", clearedAt: "2026-03-01T01:00:00.000Z" }), // 1h, acked
+        record({ ignoredBy: "op", clearedAt: "2026-03-01T01:00:00.000Z" }), // 1h, ignored
         record({
           eventKey: "agv-02:e1",
           deviceId: "agv-02",
           ignoredBy: null,
           clearedAt: "2026-03-01T03:00:00.000Z",
-        }), // 3h, not acked
+        }), // 3h, unhandled
       ],
     });
     const wrapper = await mountPanel();
     const text = wrapper.text();
     expect(text).toContain("已清除");
-    expect(text).toContain("50%"); // 1 of 2 acknowledged
+    expect(text).toContain("50%"); // 1 of 2 ignored
     expect(text).toContain("2小时0分"); // mean of 1h and 3h
   });
 

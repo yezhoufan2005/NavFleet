@@ -4,12 +4,12 @@ import { computed, onBeforeUnmount, readonly, ref, watch } from "vue";
  * Timeline playback for the history tab: the sample cursor, play/pause, the speed
  * multiplier, and the trail that grows behind the cursor.
  *
- * Ported from v1.0.0's `useHistoryPlayback`, with the trail moved *in* — because the
+ * Ported from the previous console's `useHistoryPlayback`, with the trail moved *in* — because the
  * trail is where the one confirmed frontend performance defect was.
  *
  * ## The O(N²) it replaces
  *
- * v1.0.0 computed the trail in the view as "every pose from index 0 up to the
+ * the previous console computed the trail in the view as "every pose from index 0 up to the
  * cursor", recomputed from scratch on every tick:
  *
  * ```js
@@ -38,7 +38,7 @@ import { computed, onBeforeUnmount, readonly, ref, watch } from "vue";
  * The map still serialises the whole trail to an SVG `d` string once a frame, so that
  * part stays O(n) per tick. It is inherent to redrawing a growing polyline through a
  * `path` element, and at the few hundred points the history endpoint actually returns
- * it is string building, not parsing — the cost v1.0.0 paid was in the pose extraction
+ * it is string building, not parsing — the cost the previous console paid was in the pose extraction
  * and the per-point allocation, and those are what moved.
  *
  * The tests assert the *algorithmic* property — how many times `poseOf` is called —
@@ -126,7 +126,7 @@ export const useHistoryPlayback = (options: UseHistoryPlaybackOptions) => {
       return;
     }
     cursor.value += 1;
-    // Stop on arrival rather than on the following tick. v1.0.0 waited for the next
+    // Stop on arrival rather than on the following tick. the previous console waited for the next
     // one, so the button stayed on "pause" for up to 600ms after the track had ended.
     if (cursor.value >= samples.value.length - 1) stopPlayback();
   };

@@ -8,7 +8,7 @@ import { formatNumber, formatStamp } from "@/lib/fleet/formatters";
  * the vacuous-100% one, running in the other direction.
  *
  * Several assertions below pin behaviour that is **wrong** and is filed as a
- * defect (frontend-parity.md 9.1): `Number(null) === 0`, so a missing reading
+ * defect (the earlier parity audit 9.1): `Number(null) === 0`, so a missing reading
  * renders as `0.00` rather than a placeholder, and `createDefaultDevice`
  * initialises soc/speed/omega/x/y/yaw/limit to exactly that. A device with no
  * telemetry therefore reads as "speed 0, battery 0" instead of "no data".

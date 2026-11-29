@@ -370,7 +370,7 @@ describe("availabilityCsv", () => {
   });
 });
 
-describe("buildAlertStatsCsv (1.6.1 export parity)", () => {
+describe("buildAlertStatsCsv (CSV export)", () => {
   const alertReport = (over: Partial<AlertStatsReport> = {}): AlertStatsReport => ({
     total: 5,
     bySeverity: { critical: 2, warning: 2, notice: 1 },

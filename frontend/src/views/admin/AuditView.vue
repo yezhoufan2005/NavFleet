@@ -8,9 +8,10 @@
  */
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { fleetApi, type AuditRecord } from "@/lib/fleet";
+import { fleetApi, formatDateTime, type AuditRecord } from "@/lib/fleet";
 import PageHeader from "@/components/PageHeader.vue";
 import UiLoading from "@/components/ui/UiLoading.vue";
+import UiErrorState from "@/components/ui/UiErrorState.vue";
 import UiBusyRegion from "@/components/ui/UiBusyRegion.vue";
 import AppSectionTabs from "@/components/shell/AppSectionTabs.vue";
 import UiInput from "@/components/ui/UiInput.vue";
@@ -26,6 +27,7 @@ import { useLatestRequest } from "@/composables/useLatestRequest";
 import { useAutoRefresh } from "@/composables/useAutoRefresh";
 import { useListPagination } from "@/composables/useListPagination";
 import { ACTION_LABELS, actionLabel, auditObject } from "@/lib/auditLog";
+import { dateInputDaysAgo, dateInputToday, localDayBounds } from "@/lib/dateRange";
 
 const route = useRoute();
 const router = useRouter();
@@ -51,14 +53,8 @@ const action = ref<string[]>(readParamList("action"));
 // 审计列表默认只查最近 10 天，和 消息史 一致：未显式指定起始时，从今天往前推 10 天、结束默认今天，
 // 筛选框里直接显示这个默认窗口（而非空白），清空某一端即解除该侧边界。
 const AUDIT_DEFAULT_DAYS = 10;
-const asDateInput = (at: Date): string => {
-  const pad = (n: number): string => String(n).padStart(2, "0");
-  return `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`;
-};
-const from = ref(
-  readParam("from") || asDateInput(new Date(Date.now() - AUDIT_DEFAULT_DAYS * 86_400_000)),
-);
-const to = ref(readParam("to") || asDateInput(new Date()));
+const from = ref(readParam("from") || dateInputDaysAgo(AUDIT_DEFAULT_DAYS));
+const to = ref(readParam("to") || dateInputToday());
 
 const entries = ref<AuditRecord[]>([]);
 /** The server's row cap when it cut the list (older matches exist), else null. */
@@ -90,10 +86,7 @@ const load = async (): Promise<void> => {
     const result = await fleetApi.getAuditLog({
       actor: actor.value || undefined,
       action: action.value.length ? action.value.join(",") : undefined,
-      // The date inputs give local calendar days; sent bare, the backend read them as UTC midnight,
-      // so in UTC+8 the 止 day was cut off at 08:00. Same local bounds as 消息史 and 报表.
-      from: from.value ? new Date(`${from.value}T00:00:00`).toISOString() : undefined,
-      to: to.value ? new Date(`${to.value}T23:59:59.999`).toISOString() : undefined,
+      ...localDayBounds(from.value, to.value),
     });
     if (!isCurrent()) return;
     entries.value = result.entries;
@@ -142,8 +135,7 @@ onBeforeUnmount(() => {
   clearTimeout(actorTimer);
 });
 
-const formatTime = (iso: string): string =>
-  new Date(iso).toLocaleString("zh-CN", { hour12: false });
+const formatTime = (iso: string): string => formatDateTime(iso);
 </script>
 
 <template>
@@ -172,9 +164,7 @@ const formatTime = (iso: string): string =>
     </UiFilterBar>
 
     <UiLoading v-if="status === 'loading'" label="正在加载审计日志" :columns="5" />
-    <p v-else-if="status === 'error'" class="text-sm text-critical-ink" role="alert">
-      无法加载审计日志
-    </p>
+    <UiErrorState v-else-if="status === 'error'">无法加载审计日志</UiErrorState>
     <UiBusyRegion v-else :busy="refreshing" content-class="flex flex-col gap-4">
       <UiEmptyState v-if="entries.length === 0"> 没有符合当前筛选条件的审计记录 </UiEmptyState>
       <template v-else>

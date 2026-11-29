@@ -638,7 +638,7 @@ export const fleetApi = {
     );
   },
 
-  // ── RBAC custom roles + user groups (admin, 1.6.1) ──────────────────────────
+  // ── RBAC custom roles + user groups (admin, ) ──────────────────────────
   /** Health of the configuration in effect: which config file (if any) is held back and why. */
   getConfigStatus(): Promise<ConfigStatus> {
     return requestJson<ConfigStatus>("/api/v1/config/status");
@@ -737,7 +737,7 @@ export const fleetApi = {
     return requestJson<{ config: NotifyConfig }>("/api/v1/notify/config", jsonBody("PUT", config));
   },
 
-  // ── Alert rules (admin, 1.6.1) ──────────────────────────────────────────────
+  // ── Alert rules (admin, ) ──────────────────────────────────────────────
   // The effective rules (built-in defaults ⊕ rules.json) for the editor, and a validate-first
   // whole-file write. Retuning thresholds is deployment-domain config, not vehicle control; a
   // refused write surfaces as `error.message` = `invalid_rules` for the view to map.
@@ -752,7 +752,7 @@ export const fleetApi = {
     );
   },
 
-  // ── Scheduled reports (admin, 1.6.1) ────────────────────────────────────────
+  // ── Scheduled reports (admin, ) ────────────────────────────────────────
   // The scheduled-report config (reports.json) for the editor, and a validate-first whole-file
   // write. SMTP secrets stay in env (the schedule records only the `smtpEnv` variable name); a
   // refused write surfaces as `error.message` = `invalid_reports` for the view to map.

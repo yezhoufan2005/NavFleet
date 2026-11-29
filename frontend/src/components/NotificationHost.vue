@@ -2,7 +2,7 @@
 /**
  * Toast host.
  *
- * Two live-region layers, both from the v1.0.0 version and both intentional: the
+ * Two live-region layers, both from the previous console version and both intentional: the
  * container is `aria-live="polite"` so a toast that appears while a screen reader
  * is idle gets announced, and each toast is a `role="status"` so one that replaces
  * another is announced as its own message rather than as a diff of the list.
@@ -11,7 +11,7 @@
  * an assertive region interrupts mid-sentence. Anything that genuinely must
  * interrupt belongs in a dialog, not here.
  *
- * Positioned top-centre. v1.0.0 used top-right (over the session menu) and the port
+ * Positioned top-centre. the previous console used top-right (over the session menu) and the port
  * moved it bottom-right, but a toast in the bottom-right corner sat over the content an
  * operator was working in. Top-centre clears both the session menu (top-right) and the
  * working area, and the toast slides down from the top edge and retracts back up — a

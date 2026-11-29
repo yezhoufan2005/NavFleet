@@ -6,7 +6,7 @@ import { useNotifications, __resetNotifications } from "@/composables/useNotific
 import { acceptLastSocket, openedSockets } from "./setup";
 
 /**
- * The data layer, ported from the 746-line v1.0.0 store. Nothing in that store had a
+ * The data layer, ported from the 746-line the previous console store. Nothing in that store had a
  * test; these cover the parts a page reads directly, plus the three bootstrap
  * outcomes — because "the backend is down" and "the backend answered with something
  * we cannot read" send whoever is on shift to different places.
@@ -191,7 +191,7 @@ describe("derived views", () => {
   });
 
   it("draws every vehicle standing in the scene, not only the selected one", () => {
-    // v1.0.0 returned nothing at all without a formation selected, so the scene map
+    // the previous console returned nothing at all without a formation selected, so the scene map
     // of a six-vehicle site showed one vehicle and no hint the others existed.
     withFormation();
     store.selectDevice("agv-01");
@@ -459,7 +459,7 @@ describe("bootstrap", () => {
   });
 
   it("says something different when the backend answers with a snapshot it cannot read", async () => {
-    // v1.0.0 reported this as "检查服务状态", sending whoever is on shift to look at
+    // the previous console reported this as "检查服务状态", sending whoever is on shift to look at
     // a service that had answered promptly.
     vi.spyOn(fleetApi, "getSnapshot").mockResolvedValue(
       "nonsense" as unknown as Awaited<ReturnType<typeof fleetApi.getSnapshot>>,
@@ -507,7 +507,7 @@ describe("bootstrap", () => {
     expect(openedSockets).toHaveLength(0);
   });
 
-  it("seeds the acknowledgement overlay from the active alerts", async () => {
+  it("seeds the disposition overlay from the active alerts", async () => {
     vi.spyOn(fleetApi, "getAlerts").mockResolvedValue({
       items: [
         {
@@ -533,56 +533,65 @@ describe("bootstrap", () => {
     });
 
     // Seeded on demand (the alerts view calls this on mount), not from bootstrap.
-    await store.seedAckState();
+    await store.seedDispositions();
 
-    expect(store.isAlertAcked("agv-01", "err-1")).toBe(true);
-    expect(store.getAck("agv-01", "err-1")?.ackedBy).toBe("operator-a");
-    expect(store.isAlertAcked("agv-01", "warn-1")).toBe(false);
+    expect(isIgnored("agv-01", "err-1")).toBe(true);
+    expect(store.getDispositionEntry("agv-01", "err-1")?.ignoredBy).toBe("operator-a");
+    expect(isIgnored("agv-01", "warn-1")).toBe(false);
   });
 
-  const ackedRow = (alertId: string, ackedBy: string) => ({
+  const isIgnored = (deviceId: string, alertId: string): boolean =>
+    store.getDisposition(deviceId, alertId) === "ignored";
+
+  const disposedRow = (alertId: string, ignoredBy: string) => ({
     eventKey: `agv-01:${alertId}`,
     deviceId: "agv-01",
     alertId,
     severity: "critical" as const,
     active: true,
-    ignoredBy: ackedBy,
+    ignoredBy,
     ignoredAt: "2026-01-01T00:00:00.000Z",
   });
 
   it("does not let a seed overwrite a confirmation that arrived while it was in flight", async () => {
-    let answer!: (value: { items: ReturnType<typeof ackedRow>[] }) => void;
+    let answer!: (value: { items: ReturnType<typeof disposedRow>[] }) => void;
     vi.spyOn(fleetApi, "getAlerts").mockReturnValue(
       new Promise((resolve) => {
         answer = resolve;
       }),
     );
-    const seeding = store.seedAckState();
+    const seeding = store.seedDispositions();
     // A live event lands before the read answers, and the read predates it.
-    store.applyAck("agv-01:err-2", {
-      ackedBy: "operator-b",
-      ackedAt: "2026-01-01T00:01:00.000Z",
+    store.applyDisposition("agv-01:err-2", {
+      claimedBy: null,
+      claimedAt: null,
+      ignoredBy: "operator-b",
+      ignoredAt: "2026-01-01T00:01:00.000Z",
+      version: 1,
     });
-    answer({ items: [ackedRow("err-1", "operator-a")] });
+    answer({ items: [disposedRow("err-1", "operator-a")] });
     await seeding;
 
-    expect(store.getAck("agv-01", "err-2")?.ackedBy).toBe("operator-b");
-    expect(store.getAck("agv-01", "err-1")?.ackedBy).toBe("operator-a");
+    expect(store.getDispositionEntry("agv-01", "err-2")?.ignoredBy).toBe("operator-b");
+    expect(store.getDispositionEntry("agv-01", "err-1")?.ignoredBy).toBe("operator-a");
   });
 
   it("merges rather than replaces when the server capped the list", async () => {
-    store.applyAck("agv-01:beyond-cap", {
-      ackedBy: "operator-b",
-      ackedAt: "2026-01-01T00:00:00.000Z",
+    store.applyDisposition("agv-01:beyond-cap", {
+      claimedBy: null,
+      claimedAt: null,
+      ignoredBy: "operator-b",
+      ignoredAt: "2026-01-01T00:01:00.000Z",
+      version: 1,
     });
     vi.spyOn(fleetApi, "getAlerts").mockResolvedValue({
-      items: [ackedRow("err-1", "operator-a")],
+      items: [disposedRow("err-1", "operator-a")],
       truncated: true,
     });
-    await store.seedAckState();
+    await store.seedDispositions();
 
-    expect(store.isAlertAcked("agv-01", "beyond-cap")).toBe(true);
-    expect(store.isAlertAcked("agv-01", "err-1")).toBe(true);
+    expect(isIgnored("agv-01", "beyond-cap")).toBe(true);
+    expect(isIgnored("agv-01", "err-1")).toBe(true);
   });
 });
 
@@ -660,7 +669,7 @@ describe("what arrives over the socket", () => {
     }
   });
 
-  it("re-reads the acknowledgements once the link is back", async () => {
+  it("re-reads dispositions once the link is back", async () => {
     const socket = await live();
     const getAlerts = vi.spyOn(fleetApi, "getAlerts").mockResolvedValue({ items: [] });
     vi.useFakeTimers();
@@ -671,7 +680,7 @@ describe("what arrives over the socket", () => {
     } finally {
       vi.useRealTimers();
     }
-    // Confirmations made by others while it was down never arrived as events.
+    // Dispositions made by others while it was down never arrived as events.
     expect(getAlerts).toHaveBeenCalledWith({ status: "active" });
   });
 

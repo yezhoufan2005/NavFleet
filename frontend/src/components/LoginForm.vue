@@ -12,7 +12,7 @@
  * `getByRole("navigation")).toHaveCount(0)` a real assertion about the session
  * rather than about CSS.
  *
- * Differences from v1.0.0, all small and all deliberate:
+ * Differences from the previous console, all small and all deliberate:
  *
  * - The empty-field submit says something. The old form returned silently from its
  *   handler, so on a browser that had not enforced `required` the button appeared

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * 定时报表 — the scheduled-report editor (admin, 1.6.1; a tab of the 报表 section since 1.6.2),
+ * 定时报表 — the scheduled-report editor (admin, ; a tab of the 报表 section since ),
  * the console face of `reports.json`.
  *
  * A schedule mails a periodic report (24h / 7d / 30d look-back) at a wall-clock time — every day,
@@ -29,10 +29,12 @@ import {
 } from "@navfleet/shared";
 import PageHeader from "@/components/PageHeader.vue";
 import UiLoading from "@/components/ui/UiLoading.vue";
+import UiErrorState from "@/components/ui/UiErrorState.vue";
 import UiBusyRegion from "@/components/ui/UiBusyRegion.vue";
 import AppSectionTabs from "@/components/shell/AppSectionTabs.vue";
 import UiButton from "@/components/ui/UiButton.vue";
 import UiInput from "@/components/ui/UiInput.vue";
+import UiFormField from "@/components/ui/UiFormField.vue";
 import UiConfirmDialog from "@/components/ui/UiConfirmDialog.vue";
 import UiModal from "@/components/ui/UiModal.vue";
 import UiSelect from "@/components/ui/UiSelect.vue";
@@ -277,9 +279,7 @@ const formDirty = formSnapshot.dirty;
     <AppSectionTabs />
 
     <UiLoading v-if="status === 'loading'" label="正在加载定时报表" :columns="5" action />
-    <p v-else-if="status === 'error'" class="text-sm text-critical-ink" role="alert">
-      无法加载定时报表配置
-    </p>
+    <UiErrorState v-else-if="status === 'error'">无法加载定时报表配置</UiErrorState>
 
     <UiBusyRegion v-else :busy="refreshing" content-class="flex flex-col gap-4">
       <p class="m-0 text-2xs text-ink-subtle">报表按周期生成并邮件推送</p>
@@ -355,21 +355,18 @@ const formDirty = formSnapshot.dirty;
     >
       <form class="flex flex-col gap-3" :aria-busy="saving" @submit.prevent="submit">
         <div class="grid grid-cols-2 gap-3">
-          <label class="flex flex-col gap-1">
-            <span class="text-sm font-medium text-ink"
-              >报表 ID <span class="text-critical-ink">*</span></span
-            >
-            <UiInput
-              v-model="sId"
-              type="text"
-              :disabled="saving"
-              :invalid="!!errors.id"
-              size="sm"
-            />
-            <p v-if="errors.id" class="m-0 text-xs text-critical-ink">
-              {{ errors.id }}
-            </p>
-          </label>
+          <UiFormField id="schedule-id" label="报表 ID" required :error="errors.id">
+            <template #default="{ controlAttrs }">
+              <UiInput
+                v-model="sId"
+                v-bind="controlAttrs"
+                type="text"
+                :disabled="saving"
+                :invalid="!!errors.id"
+                size="sm"
+              />
+            </template>
+          </UiFormField>
           <label class="flex flex-col gap-1">
             <span class="flex items-center gap-1"
               ><span class="text-sm font-medium text-ink">回看窗口</span
@@ -384,25 +381,24 @@ const formDirty = formSnapshot.dirty;
           </label>
         </div>
         <div class="grid grid-cols-2 gap-3">
-          <label class="flex flex-col gap-1">
-            <span class="flex items-center gap-1"
-              ><span class="text-sm font-medium text-ink"
-                >发送时刻 <span class="text-critical-ink">*</span></span
-              ><UiHelpTip :text="FIELD_HELP.reportSchedule.time"
-            /></span>
-            <UiInput
-              v-model="sTime"
-              type="text"
-              placeholder="08:00"
-              :disabled="saving"
-              :invalid="!!errors.time"
-              size="sm"
-              class="font-mono"
-            />
-            <p v-if="errors.time" class="m-0 text-xs text-critical-ink">
-              {{ errors.time }}
-            </p>
-          </label>
+          <UiFormField id="schedule-time" label="发送时刻" required :error="errors.time">
+            <template #label>
+              <span>发送时刻</span>
+              <UiHelpTip :text="FIELD_HELP.reportSchedule.time" />
+            </template>
+            <template #default="{ controlAttrs }">
+              <UiInput
+                v-model="sTime"
+                v-bind="controlAttrs"
+                type="text"
+                placeholder="08:00"
+                :disabled="saving"
+                :invalid="!!errors.time"
+                size="sm"
+                class="font-mono"
+              />
+            </template>
+          </UiFormField>
           <label class="flex flex-col gap-1">
             <span class="flex items-center gap-1"
               ><span class="text-sm font-medium text-ink">发送频率</span
@@ -420,44 +416,43 @@ const formDirty = formSnapshot.dirty;
           <input v-model="sEnabled" type="checkbox" class="size-4" :disabled="saving" />
           启用该报表
         </label>
-        <label class="flex flex-col gap-1">
-          <span class="flex items-center gap-1"
-            ><span class="text-sm font-medium text-ink"
-              >SMTP 环境变量名 <span class="text-critical-ink">*</span></span
-            ><UiHelpTip :text="FIELD_HELP.reportSchedule.smtpEnv"
-          /></span>
-          <UiInput
-            v-model="sSmtpEnv"
-            type="text"
-            placeholder="如 REPORTS_SMTP_URL"
-            :disabled="saving"
-            :invalid="!!errors.smtpEnv"
-            size="sm"
-            class="font-mono"
-          />
-          <p v-if="errors.smtpEnv" class="m-0 text-xs text-critical-ink">
-            {{ errors.smtpEnv }}
-          </p>
-          <span class="text-2xs text-ink-subtle"
-            >装 SMTP 连接串的环境变量名；连接串本身不落配置文件</span
-          >
-        </label>
-        <label class="flex flex-col gap-1">
-          <span class="text-sm font-medium text-ink"
-            >发件人地址 <span class="text-critical-ink">*</span></span
-          >
-          <UiInput
-            v-model="sFrom"
-            type="text"
-            placeholder="reports@example.com"
-            :disabled="saving"
-            :invalid="!!errors.from"
-            size="sm"
-          />
-          <p v-if="errors.from" class="m-0 text-xs text-critical-ink">
-            {{ errors.from }}
-          </p>
-        </label>
+        <UiFormField
+          id="schedule-smtp-env"
+          label="SMTP 环境变量名"
+          required
+          :error="errors.smtpEnv"
+          help="装 SMTP 连接串的环境变量名；连接串本身不落配置文件"
+        >
+          <template #label>
+            <span>SMTP 环境变量名</span>
+            <UiHelpTip :text="FIELD_HELP.reportSchedule.smtpEnv" />
+          </template>
+          <template #default="{ controlAttrs }">
+            <UiInput
+              v-model="sSmtpEnv"
+              v-bind="controlAttrs"
+              type="text"
+              placeholder="如 REPORTS_SMTP_URL"
+              :disabled="saving"
+              :invalid="!!errors.smtpEnv"
+              size="sm"
+              class="font-mono"
+            />
+          </template>
+        </UiFormField>
+        <UiFormField id="schedule-from" label="发件人地址" required :error="errors.from">
+          <template #default="{ controlAttrs }">
+            <UiInput
+              v-model="sFrom"
+              v-bind="controlAttrs"
+              type="text"
+              placeholder="reports@example.com"
+              :disabled="saving"
+              :invalid="!!errors.from"
+              size="sm"
+            />
+          </template>
+        </UiFormField>
         <label class="flex flex-col gap-1">
           <span class="flex items-center gap-1"
             ><span class="text-sm font-medium text-ink">收件人</span

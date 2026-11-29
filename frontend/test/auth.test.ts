@@ -8,13 +8,13 @@ import {
 import { useNotifications, __resetNotifications } from "@/composables/useNotifications";
 
 /**
- * The session, including the part v1.0.0 got wrong.
+ * The session, including the part the previous console got wrong.
  *
- * The refresh cases are the reason this file is long. In v1.0.0 the refresh call
+ * The refresh cases are the reason this file is long. In the previous console the refresh call
  * was `void request(...)` with the response discarded, so *every* one of the
  * outcomes below — expired token, backend restarting, network gone — produced
  * exactly the same behaviour: nothing at all, and a console that kept showing
- * stale data with no indication. `frontend-parity.md` 9.23.
+ * stale data with no indication. `the earlier parity audit` 9.23.
  */
 const jsonResponse = (body: unknown, status = 200): Response =>
   new Response(JSON.stringify(body), {
@@ -51,7 +51,7 @@ describe("fetchMe", () => {
     expect(auth.state.user).toEqual(ADMIN);
   });
 
-  it("stores the effective capabilities and exposes them via can() (1.6.1)", async () => {
+  it("stores the effective capabilities and exposes them via can() ", async () => {
     // A viewer whose group grants alerts:ack; an unknown capability is filtered out rather than
     // failing the whole session (forward-compatible with a backend that adds one).
     fetchMock.mockResolvedValue(
@@ -98,7 +98,7 @@ describe("fetchMe", () => {
   });
 
   it("distinguishes an unreachable backend from a missing session", async () => {
-    // v1.0.0 rendered both as "you are logged out", which sends someone to retype
+    // the previous console rendered both as "you are logged out", which sends someone to retype
     // a password that was never the problem.
     vi.useFakeTimers();
     fetchMock.mockRejectedValue(new TypeError("Failed to fetch"));

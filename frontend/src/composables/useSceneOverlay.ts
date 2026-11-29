@@ -12,7 +12,7 @@
  * scene you have already left can never overwrite the current one — nor raise a toast
  * about a scene that is no longer on screen.
  *
- * **The palette is watched along with the scene**, which the v1.0.0 version had no
+ * **The palette is watched along with the scene**, which the previous console version had no
  * reason to do because its colours were hardcoded. Rasterizing bakes the colours
  * into a PNG, so a theme switch has to produce a new one — and the cache in
  * `pointCloudBackdrop.ts` keys on the palette so that it does.

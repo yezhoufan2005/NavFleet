@@ -11,14 +11,16 @@
  */
 import { computed, onMounted, ref, watch, nextTick } from "vue";
 import { useDirtySnapshot } from "@/composables/useDirtySnapshot";
-import { fleetApi, type AdminUser, type SessionRecordView } from "@/lib/fleet";
+import { fleetApi, formatDateTime, type AdminUser, type SessionRecordView } from "@/lib/fleet";
 import type { UserRole } from "@navfleet/shared";
 import PageHeader from "@/components/PageHeader.vue";
 import UiLoading from "@/components/ui/UiLoading.vue";
+import UiErrorState from "@/components/ui/UiErrorState.vue";
 import UiBusyRegion from "@/components/ui/UiBusyRegion.vue";
 import AppSectionTabs from "@/components/shell/AppSectionTabs.vue";
 import UiButton from "@/components/ui/UiButton.vue";
 import UiInput from "@/components/ui/UiInput.vue";
+import UiFormField from "@/components/ui/UiFormField.vue";
 import UiSelect from "@/components/ui/UiSelect.vue";
 import UiConfirmDialog from "@/components/ui/UiConfirmDialog.vue";
 import UiModal from "@/components/ui/UiModal.vue";
@@ -27,6 +29,7 @@ import { makeMessageFor } from "@/lib/errorMessages";
 import { ROLE_LABELS } from "@/lib/accessLabels";
 import { notify } from "@/composables/useNotifications";
 import { useAutoRefresh } from "@/composables/useAutoRefresh";
+import { useLatestRequest } from "@/composables/useLatestRequest";
 import { useFieldErrors } from "@/composables/useFieldErrors";
 import { useAuth } from "@/composables/useAuth";
 import { vOverflowTitle } from "@/directives/overflowTitle";
@@ -315,13 +318,20 @@ useAutoRefresh(() => void load(), {
   enabled: () => mode.value === null && confirm.value === null && sessionsFor.value === null,
 });
 
+// Switching rows quickly leaves two requests in flight; only the newest may land, or user A's
+// sessions would show under user B.
+const sessionsRequest = useLatestRequest();
 const loadSessions = async (username: string): Promise<void> => {
+  const isCurrent = sessionsRequest.begin();
   sessionsStatus.value = "loading";
+  sessionList.value = [];
   try {
     const result = await fleetApi.getUserSessions(username);
+    if (!isCurrent()) return;
     sessionList.value = result.sessions;
     sessionsStatus.value = "ready";
   } catch {
+    if (!isCurrent()) return;
     sessionsStatus.value = "error";
   }
 };
@@ -329,14 +339,14 @@ const loadSessions = async (username: string): Promise<void> => {
 const toggleSessions = (username: string): void => {
   if (sessionsFor.value === username) {
     sessionsFor.value = null;
+    sessionsRequest.begin();
     return;
   }
   sessionsFor.value = username;
   void loadSessions(username);
 };
 
-const formatTime = (iso: string | null): string =>
-  iso ? new Date(iso).toLocaleString("zh-CN", { hour12: false }) : "—";
+const formatTime = (iso: string | null): string => (iso ? formatDateTime(iso) : "--");
 
 // Unsaved-changes guard for the dialog: snapshot the form once it is filled, so Esc / a backdrop
 // click asks before discarding edits (see UiModal `dirty`).
@@ -374,9 +384,7 @@ const formDirty = formSnapshot.dirty;
     <AppSectionTabs />
 
     <UiLoading v-if="status === 'loading'" label="正在加载用户" :columns="5" action />
-    <p v-else-if="status === 'error'" class="text-sm text-critical-ink" role="alert">
-      无法加载用户列表
-    </p>
+    <UiErrorState v-else-if="status === 'error'">无法加载用户列表</UiErrorState>
     <UiBusyRegion v-else :busy="refreshing" content-class="flex flex-col gap-4">
       <p v-if="users.length" class="m-0 text-xs text-ink-subtle">共 {{ users.length }} 条记录</p>
       <div :class="tableClasses.wrapper" tabindex="0" role="region" aria-label="用户列表">
@@ -561,39 +569,44 @@ const formDirty = formSnapshot.dirty;
       "
     >
       <form class="flex flex-col gap-3" :aria-busy="saving" @submit.prevent="submitForm">
-        <label v-if="mode === 'create'" class="flex flex-col gap-1">
-          <span class="text-sm font-medium text-ink"
-            >用户名 <span class="text-critical-ink">*</span></span
-          >
-          <UiInput
-            v-model="fUsername"
-            type="text"
-            :disabled="saving"
-            :invalid="!!errors.username"
-            size="sm"
-          />
-          <p v-if="errors.username" class="m-0 text-xs text-critical-ink">
-            {{ errors.username }}
-          </p>
-        </label>
-        <label v-if="mode === 'create' || mode === 'reset'" class="flex flex-col gap-1">
-          <span class="text-sm font-medium text-ink">
-            {{ mode === "reset" ? "新密码" : "密码" }}
-            <span class="text-critical-ink">*</span>
-          </span>
-          <UiInput
-            v-model="fPassword"
-            type="password"
-            autocomplete="new-password"
-            placeholder="至少 8 位，含字母与数字"
-            :disabled="saving"
-            :invalid="!!errors.password"
-            size="sm"
-          />
-          <p v-if="errors.password" class="m-0 text-xs text-critical-ink">
-            {{ errors.password }}
-          </p>
-        </label>
+        <UiFormField
+          v-if="mode === 'create'"
+          id="user-username"
+          label="用户名"
+          required
+          :error="errors.username"
+        >
+          <template #default="{ controlAttrs }">
+            <UiInput
+              v-model="fUsername"
+              v-bind="controlAttrs"
+              type="text"
+              :disabled="saving"
+              :invalid="!!errors.username"
+              size="sm"
+            />
+          </template>
+        </UiFormField>
+        <UiFormField
+          v-if="mode === 'create' || mode === 'reset'"
+          id="user-password"
+          :label="mode === 'reset' ? '新密码' : '密码'"
+          required
+          :error="errors.password"
+        >
+          <template #default="{ controlAttrs }">
+            <UiInput
+              v-model="fPassword"
+              v-bind="controlAttrs"
+              type="password"
+              autocomplete="new-password"
+              placeholder="至少 8 位，含字母与数字"
+              :disabled="saving"
+              :invalid="!!errors.password"
+              size="sm"
+            />
+          </template>
+        </UiFormField>
         <label v-if="mode === 'create' || mode === 'edit'" class="flex flex-col gap-1">
           <span class="text-sm font-medium text-ink">角色</span>
           <UiSelect v-model="fRole" :options="roleOptions" aria-label="角色" />

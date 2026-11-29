@@ -122,7 +122,7 @@ describe("createAuthGuard", () => {
     await expect(pending).resolves.toBe(true);
   });
 
-  // ── Capability gate (1.6.1 RBAC) ────────────────────────────────────────────
+  // ── Capability gate (RBAC) ────────────────────────────────────────────
   const codebookOnly: RouteMeta = { capability: "codebook:write" };
   const adminArea: RouteMeta = { capabilities: ["users:manage", "audit:read"] };
 

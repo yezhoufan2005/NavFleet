@@ -3,14 +3,14 @@
  * 设备 — one collection with two projections: a list and a map.
  *
  * Both show the same set. Which one opens first is decided by fleet size with a
- * 40-unit threshold (`docs/frontend-ia.md` §5.1), and the threshold only decides the
+ * 40-unit threshold (the current route structure §5.1), and the threshold only decides the
  * *first* visit: switching views is remembered and wins over the automatic guess, so
  * getting the threshold wrong costs one click rather than a permanently awkward
  * default. See `useDeviceView` for why that needs three stored states and not a
  * boolean.
  *
  * The map is the page body rather than a panel in a grid — that is the substantive
- * IA change here. In v1.0.0 the map was one cell of a crowded dashboard, roughly
+ * IA change here. In the previous console the map was one cell of a crowded dashboard, roughly
  * 40% of the viewport; a site map that small is a picture of a map rather than a
  * usable one.
  */
@@ -18,6 +18,7 @@ import { computed, ref, watch } from "vue";
 import { storeToRefs } from "pinia";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 import PageHeader from "@/components/PageHeader.vue";
+import FleetUnavailable from "@/components/FleetUnavailable.vue";
 import UiButton from "@/components/ui/UiButton.vue";
 import UiSkeleton from "@/components/ui/UiSkeleton.vue";
 import GpsMap from "@/components/map/GpsMap.vue";
@@ -113,7 +114,7 @@ const rows = computed(() =>
       tone: getDeviceTone(device),
       label: deviceToneLabels[getDeviceTone(device)],
       sceneLabel: sceneLabelOf(device.sceneId),
-      // Two columns v1.0.0 had and the port dropped. Without them "谁快没电了、谁的数据
+      // Two columns the previous console had and the port dropped. Without them "谁快没电了、谁的数据
       // 停了" needs one detail page per vehicle instead of one glance at the list.
       stamp: formatStamp(device.stamp),
       soc: formatSoc(device.vehicleInfo?.soc),
@@ -452,6 +453,8 @@ watch(
       <UiSkeleton :rows="5" variant="card" />
     </div>
 
+    <FleetUnavailable v-else-if="fleet.dataState === 'unavailable'" />
+
     <div
       v-else-if="!devices.length"
       class="grid place-content-center gap-2 rounded-md border border-border bg-surface-raised p-4 text-center"
@@ -542,7 +545,7 @@ watch(
 
           Clicking a row above *selects* — that is this panel's job, because the map has
           to be told which vehicle to centre on. But the detail page has to be reachable
-          from the map too (`frontend-ia.md`: from the list, the map or an alert), so the
+          from the map too (the current route structure: from the list, the map or an alert), so the
           selected vehicle gets one link rather than every row getting a second control.
           清除轨迹 only appears when there is a trail to clear — a permanently disabled
           button teaches people to stop reading the toolbar.
@@ -841,7 +844,7 @@ watch(
  * one wins depend on stylesheet order, which is not something a template should be
  * betting on.
  *
- * **What these rules restore.** v1.0.0 tinted the whole row for critical and
+ * **What these rules restore.** the previous console tinted the whole row for critical and
  * warning (`device-list.css:35-41`, a drop shadow on a card) and faded offline ones to
  * `.74` (`:43-45`); the port kept only the status dot. A dot answers "what is this
  * row's state" once you are already reading the row — the row treatment is what makes
@@ -870,7 +873,7 @@ watch(
 /* Tone rows: a wash + inset edge in the tone colour. notice carries the same treatment as
    warning/critical, in blue — 提示 became a pending-exception state worth surfacing before you
    read the row, so it earns the row treatment the dot alone cannot give. (This reverses
-   v1.0.0's "notice gets nothing".) */
+   the previous console's "notice gets nothing".) */
 .device-row[data-tone="critical"] {
   --row-tone: var(--color-critical);
   --row-wash: var(--color-critical-wash);

@@ -9,7 +9,7 @@ import { notify } from "@/composables/useNotifications";
  * false and the rejection handler does not `preventDefault`, so the browser still
  * prints the error with its stack. The toast is additional, not a replacement.
  *
- * Ported from the v1.0.0 frontend unchanged — it was already right. Note that it
+ * Ported from the previous console frontend unchanged — it was already right. Note that it
  * deliberately adds no `console.error` of its own: the browser's own reporting
  * already carries the stack, and the Playwright suite treats any `console.error`
  * as a test failure, so a duplicate line here would turn every reported error

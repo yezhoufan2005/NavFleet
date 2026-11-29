@@ -10,7 +10,7 @@ import { expectAccessible } from "../support/axe";
  * since a11y is not a parity question. What it *does* share is the standard: WCAG
  * 2.1 A + AA, serious and critical only.
  *
- * Two things here go beyond what the v1.0.0 pass does, both because the navigation review
+ * Two things here go beyond what the previous console pass does, both because the navigation review
  * asked for them and both because they found real defects the first time they ran:
  *
  * - **Four viewports**, not one. The old pass only ever audited 1440×900, which
@@ -46,7 +46,7 @@ const ROUTES: readonly { path: string; heading: string | RegExp }[] = [
   // badge per map resource. Both are heavy diagnostic/config surfaces worth auditing on their own.
   { path: "/system", heading: "系统" },
   { path: "/deploy/scenes", heading: "部署" },
-  // 用户: its own top-level section (1.6.2 IA), and the first surface to carry the secondary
+  // 用户: its own top-level section (information architecture), and the first surface to carry the secondary
   // tab strip — a second `nav` landmark that has to stay named and reachable.
   { path: "/access", heading: "用户" },
   { path: "/no-such-page", heading: "页面不存在" },

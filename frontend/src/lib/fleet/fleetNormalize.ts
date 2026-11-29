@@ -212,9 +212,8 @@ const buildCodeAlerts = (device: DeviceSnapshot): DeviceAlert[] => {
      *
      * Interpolating `source` produced `agv-1-error_code-5102` against the backend's
      * `agv-1-error-code-5102` (`backend/src/normalize.ts`'s `buildCodeAlerts`), and
-     * acknowledgement is recorded on the server **by id** (the `eventKey` is
-     * `deviceId:alertId`) — so the two derivations of one condition could not agree on
-     * what had been acknowledged.
+     * the event id and disposition are recorded on the server by `eventKey` (`deviceId:alertId`),
+     * so two derivations of one condition must agree on the same id.
      * Latent rather than live today, because the console keeps the backend's ids for
      * a normalized snapshot and only derives its own from a raw frame.
      */

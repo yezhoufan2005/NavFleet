@@ -148,7 +148,7 @@ describe("ProfileView — account", () => {
         .replace(/[✓，].*$/, "")
         .trim(),
     );
-    expect(labels).toContain("确认消息");
+    expect(labels).toContain("处理消息");
     expect(labels).toContain("用户管理");
     // 调试注入 is a dev-only switch: not listed unless held.
     expect(labels).not.toContain("调试注入");

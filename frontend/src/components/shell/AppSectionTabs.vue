@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * Secondary navigation: the tab strip for a section (1.6.2 IA).
+ * Secondary navigation: the tab strip for a section (information architecture).
  *
  * A section like 用户 owns more than one page (用户 / 角色 / 用户组). Rather than the old
  * approach — cards under a 管理 hub, or a lone `?view=` toggle bolted to a filter bar (消息's

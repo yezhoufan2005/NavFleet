@@ -2,7 +2,7 @@ import { computed, readonly, ref, watch } from "vue";
 import { useMinWidth } from "@/composables/useMinWidth";
 
 /**
- * Sidebar state, three modes (`docs/frontend-ia.md` §3.1).
+ * Sidebar state, three modes (the current route structure §3.1).
  *
  * | mode        | when                   | width  |
  * | ----------- | ---------------------- | ------ |

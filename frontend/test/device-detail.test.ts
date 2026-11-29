@@ -153,7 +153,7 @@ afterEach(() => {
 
 describe("报码解读", () => {
   it("turns a number into a meaning, a cause and something to do", async () => {
-    // v1.0.0 printed `5102` and whatever string the firmware attached, so the number
+    // the previous console printed `5102` and whatever string the firmware attached, so the number
     // meant nothing until someone who knew the vehicle explained it.
     seed({ error_code: code(5102, "路径规划超时，已触发急停") });
     const wrapper = await mountDetail();
@@ -276,7 +276,7 @@ describe("报码解读", () => {
 
 describe("遥测面板", () => {
   it("renders enum values as words, not bare numbers", async () => {
-    // The three enum maps are what v1.0.0 lost in its own Vue migration: before
+    // The three enum maps are what the previous console lost in its own Vue migration: before
     // 最早版本里 控制模式 / 挡位 / 任务状态 rendered as digits.
     seed();
     const wrapper = await mountDetail();
@@ -371,7 +371,7 @@ describe("遥测面板", () => {
   });
 
   it("says 未配置场景 rather than `--` when no scene is configured", async () => {
-    // `--` conflated "no scene" with "scene name not loaded yet". v1.0.0 had this
+    // `--` conflated "no scene" with "scene name not loaded yet". the previous console had this
     // wording (`DashboardView.vue:87`) and the port dropped it.
     seed({ sceneId: "" });
     const wrapper = await mountDetail();

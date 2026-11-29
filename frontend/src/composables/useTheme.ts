@@ -3,7 +3,7 @@ import { effectScope, readonly, ref, watchEffect } from "vue";
 /**
  * Theme preference, kept compatible on purpose.
  *
- * The storage key and the three allowed values are identical to the v1.0.0
+ * The storage key and the three allowed values are identical to the previous console
  * frontend's (`composables/useTheme.ts`), so a person who has already chosen a
  * theme there does not have to choose again here — the two consoles run side by
  * side during the switch-over, and having them disagree about dark mode

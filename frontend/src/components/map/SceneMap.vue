@@ -3,7 +3,7 @@
  * The scene (ROS) map: a world-coordinate SVG with a point-cloud or image backdrop,
  * the Lanelet2 road network, vehicle markers and their trails.
  *
- * Ported from v1.0.0's `RosSceneMap.vue`, with three differences worth knowing:
+ * Ported from the previous console's `RosSceneMap.vue`, with three differences worth knowing:
  *
  * - **It takes the fleet from the store's shapes, not from function props.** The old
  *   component received `getDeviceTone` and `round` as props because the dashboard
@@ -481,7 +481,7 @@ const scaleLabel = computed(() => `${round(viewport.scale, 2)}x`);
  * This is the reader `--color-map-scale` never had. The token was defined in all three
  * theme blocks and consumed nowhere, and `docs/tools/check-map-contrast.mjs:39` already
  * contrast-checks it **against `--color-ros-canvas`** — which is what says the scale bar was
- * always meant for *this* map rather than the GPS one. v1.0.0 had no scale bar on either
+ * always meant for *this* map rather than the GPS one. the previous console had no scale bar on either
  * surface; the GPS map borrowed AMap's built-in one and this map showed a bare `3.2x`.
  *
  * A bare multiplier is the problem being fixed. `3.2x` is relative to a fit that depends on
@@ -943,7 +943,7 @@ const cloudLabel = computed(() => (resolvedScene.value.pointCloudUrl ? "点云" 
 /*
  * A scene with a road network and no backdrop gets its own ground colour.
  *
- * v1.0.0 switched this (`RosSceneMap.vue:386-388`) and the port kept the token and dropped
+ * the previous console switched this (`RosSceneMap.vue:386-388`) and the port kept the token and dropped
  * the switch, leaving `--color-ros-lanelet-bg` with zero consumers. The distinction is
  * real: over a point cloud or a site raster the world rect is a faint tint under an image,
  * but with only lane lines on it the same faint tint is the entire ground, and lane lines
@@ -1040,7 +1040,7 @@ const cloudLabel = computed(() => (resolvedScene.value.pointCloudUrl ? "点云" 
  * peer's trail `--color-brand` — the same colour as the selected vehicle's own trail and
  * core — so "has a colour" stopped meaning "has a status" and brand stopped meaning
  * "this is the one you picked". A healthy peer falls through to the neutral above, which
- * is what v1.0.0 did by simply not writing a rule for it.
+ * is what the previous console did by simply not writing a rule for it.
  */
 
 /*

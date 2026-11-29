@@ -2,12 +2,12 @@
 /**
  * The frame every page sits in: title, optional lede, actions slot, content.
  *
- * Exists so the page heading is one decision made once rather than twelve. v1.0.0
- * had no such thing, and the result is visible in `frontend-parity.md`: heading
+ * Exists so the page heading is one decision made once rather than twelve. the previous console
+ * had no such thing, and the result is visible in `the earlier parity audit`: heading
  * levels, spacing and whether a page even has a title vary page by page.
  *
  * The title is an `h2`. The product name in the top bar is the document's `h1`, so
- * a page heading is one level below it — that also matches v1.0.0, which keeps the
+ * a page heading is one level below it — that also matches the previous console, which keeps the
  * existing Playwright `getByRole("heading", …)` queries working (they match on
  * name, not level, but the reading order they imply should still be right).
  *
@@ -46,7 +46,7 @@
  * have the scroller. So the map resolved to its own intrinsic height: measured at **279px
  * inside an 852px `main`**, with 570px of empty page under it. The devices page exists to
  * make the map the body of the page rather than one cell of a dashboard — the ROADMAP
- * criticises v1.0.0 for showing a site map at «roughly 40% of the viewport», and this was
+ * criticises the previous console for showing a site map at «roughly 40% of the viewport», and this was
  * 33%. Found while investigating why the GPS surface rendered nothing at all (a missing
  * `frontend/.env`); the height was the defect underneath that one.
  *

@@ -6,7 +6,7 @@ import { fleetApi } from "@/lib/fleet";
 import FormationsView from "@/views/admin/FormationsView.vue";
 
 /**
- * 部署 / 编队 (1.6.2; split out of the 设备接入 onboarding page). The view reads the vehicle list for
+ * 部署 / 编队 (split out of the 设备接入 onboarding page). The view reads the vehicle list for
  * its member picker and writes the whole formation array back; the backend validates
  * formation→vehicle integrity. Here we cover the view: list + count, a create that writes the
  * whole array, and the client-side "at least one vehicle" guard. Reka dialogs teleport to <body>.

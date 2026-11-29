@@ -61,6 +61,7 @@ import {
   type RangePreset,
 } from "@/lib/reportsView";
 import { loadErrorMessage } from "@/lib/errorMessages";
+import { dateInputFromIso, localDayBounds } from "@/lib/dateRange";
 import { summarizeAvailability } from "@navfleet/shared";
 import { vOverflowTitle } from "@/directives/overflowTitle";
 import { textClasses } from "@/lib/uiClasses";
@@ -138,11 +139,7 @@ const isCustom = computed(
 );
 
 /** A window end/start as the `YYYY-MM-DD` a `type="date"` input shows, in local time. */
-const toDateInput = (iso: string): string => {
-  const date = new Date(iso);
-  const pad = (n: number): string => String(n).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-};
+const toDateInput = (iso: string): string => dateInputFromIso(iso);
 
 /**
  * The dates the 起始/结束 inputs show — always populated, so the active window is visible even on
@@ -181,10 +178,7 @@ const nameOf = (deviceId: string): string =>
 const load = (): void => {
   const isCurrent = latestRequest.begin();
   const window = isCustom.value
-    ? {
-        from: new Date(`${customFrom.value}T00:00:00`).toISOString(),
-        to: new Date(`${customTo.value}T23:59:59.999`).toISOString(),
-      }
+    ? (localDayBounds(customFrom.value, customTo.value) as { from: string; to: string })
     : windowForPreset(range.value, Date.now());
 
   // When the *device set* changes, drop the stale report before refetching. Otherwise the charts
@@ -452,7 +446,7 @@ const exportBatteryCsv = (): void => {
   URL.revokeObjectURL(url);
 };
 
-/** 消息统计导出，与在线率对等（1.6.1）——聚合报表用长表装下页面显示的一切。 */
+/** 消息统计导出，与在线率对等（）——聚合报表用长表装下页面显示的一切。 */
 const exportAlertsCsv = (): void => {
   if (!alertStats.value) return;
   const csv = buildAlertStatsCsv(alertStats.value, nameOf);
@@ -727,7 +721,7 @@ const exportAlertsCsv = (): void => {
           class="m-0 rounded-md border border-border bg-surface-raised p-4 text-sm text-critical-ink"
           role="alert"
         >
-          在线率加载失败：{{ availError }}
+          {{ availError }}
         </p>
         <!-- Loading placeholder matches the two charts' footprint (h-[272px] each) so switching
              devices never collapses the card — the 「消息分析」 heading below stays put. -->
@@ -862,7 +856,7 @@ const exportAlertsCsv = (): void => {
           class="m-0 rounded-md border border-border bg-surface-raised p-4 text-sm text-critical-ink"
           role="alert"
         >
-          消息统计加载失败：{{ alertError }}
+          {{ alertError }}
         </p>
         <div v-else class="grid gap-4 lg:grid-cols-3">
           <div class="rounded-md border border-border bg-surface-raised p-4">

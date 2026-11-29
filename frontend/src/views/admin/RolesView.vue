@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * 用户 / 角色 — custom RBAC roles (admin, 1.6.1; split out of the old 角色与用户组 page in 1.6.2).
+ * 用户 / 角色 — custom RBAC roles (admin, ; split out of the old 角色与用户组 page in ).
  *
  * A **custom role** is a named capability subset. A user's effective capabilities are their
  * base-role preset ∪ every capability carried by a role in a group they belong to (see the
@@ -26,10 +26,12 @@ import {
 } from "@navfleet/shared";
 import PageHeader from "@/components/PageHeader.vue";
 import UiLoading from "@/components/ui/UiLoading.vue";
+import UiErrorState from "@/components/ui/UiErrorState.vue";
 import UiBusyRegion from "@/components/ui/UiBusyRegion.vue";
 import AppSectionTabs from "@/components/shell/AppSectionTabs.vue";
 import UiButton from "@/components/ui/UiButton.vue";
 import UiInput from "@/components/ui/UiInput.vue";
+import UiFormField from "@/components/ui/UiFormField.vue";
 import UiConfirmDialog from "@/components/ui/UiConfirmDialog.vue";
 import UiModal from "@/components/ui/UiModal.vue";
 import { tableClasses, textClasses } from "@/lib/uiClasses";
@@ -215,9 +217,7 @@ const formDirty = formSnapshot.dirty;
     <AppSectionTabs />
 
     <UiLoading v-if="status === 'loading'" label="正在加载角色" :columns="3" action />
-    <p v-else-if="status === 'error'" class="text-sm text-critical-ink" role="alert">
-      无法加载角色
-    </p>
+    <UiErrorState v-else-if="status === 'error'">无法加载角色</UiErrorState>
 
     <UiBusyRegion v-else :busy="refreshing" content-class="flex flex-col gap-4">
       <p v-if="!roles.length" class="text-sm text-ink-muted" role="status">还没有角色</p>
@@ -285,21 +285,18 @@ const formDirty = formSnapshot.dirty;
       "
     >
       <form class="flex flex-col gap-3" :aria-busy="roleSaving" @submit.prevent="submitRole">
-        <label class="flex flex-col gap-1">
-          <span class="text-sm font-medium text-ink"
-            >名称 <span class="text-critical-ink">*</span></span
-          >
-          <UiInput
-            v-model="rName"
-            type="text"
-            :disabled="roleSaving"
-            :invalid="!!errors.name"
-            size="sm"
-          />
-          <p v-if="errors.name" class="m-0 text-xs text-critical-ink">
-            {{ errors.name }}
-          </p>
-        </label>
+        <UiFormField id="role-name" label="名称" required :error="errors.name">
+          <template #default="{ controlAttrs }">
+            <UiInput
+              v-model="rName"
+              v-bind="controlAttrs"
+              type="text"
+              :disabled="roleSaving"
+              :invalid="!!errors.name"
+              size="sm"
+            />
+          </template>
+        </UiFormField>
         <fieldset class="flex flex-col gap-1 border-0 p-0">
           <legend class="flex items-center gap-1 mb-1 text-sm font-medium text-ink">
             能力<UiHelpTip :text="FIELD_HELP.role.capabilities" />

@@ -2,7 +2,7 @@ import { expect, signIn, test } from "../support/fixtures";
 import { CONFIGURED_FORMATION_COUNT, SEEDED_ALERTING, SEEDED_DEVICES } from "../support/seed";
 
 /**
- * 总览, the landing page — and the one page in the new IA with no v1.0.0 counterpart,
+ * 总览, the landing page — and the one page in the new IA with no the previous console counterpart,
  * so there is nothing to compare it against and everything to state outright.
  *
  * What only a browser can answer here: that signing in actually *lands* on this page,

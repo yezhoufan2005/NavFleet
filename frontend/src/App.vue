@@ -120,7 +120,7 @@ watch(
 );
 
 /**
- * The document title, in one place. v1.0.0 declared `meta.title` on every route
+ * The document title, in one place. the previous console declared `meta.title` on every route
  * and then never read it, so every page in the browser's history reads the same.
  * Doing it here rather than in a router hook keeps the login screen honest: while
  * nobody is signed in, the tab should not claim to be showing 总览.

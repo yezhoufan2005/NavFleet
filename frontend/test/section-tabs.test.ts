@@ -6,7 +6,7 @@ import { useAuth, __resetAuth } from "@/composables/useAuth";
 import AppSectionTabs from "@/components/shell/AppSectionTabs.vue";
 
 /**
- * The section tab strip (1.6.2 IA). It reads `meta.tabs` off the matched ancestor, so these
+ * The section tab strip (information architecture). It reads `meta.tabs` off the matched ancestor, so these
  * cases drive the real router rather than a hand-built one — a tab that stops resolving to a
  * route is exactly the drift worth catching. 用户 is the first section to use it.
  */

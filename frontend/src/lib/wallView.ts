@@ -17,7 +17,7 @@ import type { GroupedAlert, GroupedAlerts } from "@/stores/fleet";
  * A healthy fleet reports at ~1 Hz, so a gap of ten seconds already means something is
  * wrong upstream (link, backend, or the browser itself), and thirty means the screen is
  * almost certainly frozen — the failure a wall exists to make visible from across the room.
- * These are the thresholds the mandatory colour change keys off (`docs/frontend-ia.md` §4).
+ * These are the thresholds the mandatory colour change keys off (the current route structure §4).
  */
 export const WALL_STALE_WARNING_MS = 10_000;
 export const WALL_STALE_CRITICAL_MS = 30_000;

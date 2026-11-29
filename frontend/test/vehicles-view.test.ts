@@ -6,7 +6,7 @@ import { fleetApi } from "@/lib/fleet";
 import VehiclesView from "@/views/admin/VehiclesView.vue";
 
 /**
- * 部署 / 车辆 (1.6.2; split out of the 设备接入 onboarding page). The write path's validation is the
+ * 部署 / 车辆 (split out of the 设备接入 onboarding page). The write path's validation is the
  * backend's job (tested there); here we cover the view: it lists the configured vehicles, a create
  * writes the *whole* array back (read-modify-write, like the codebook import), an empty id is
  * blocked client-side, and a delete PUTs the filtered array. Reka dialogs teleport to <body>.

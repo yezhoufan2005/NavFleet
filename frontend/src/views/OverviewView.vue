@@ -2,7 +2,7 @@
 /**
  * 总览 — the default landing page, and the biggest single bet in the new IA.
  *
- * v1.0.0 landed on a full-width map. The research says that is the wrong first
+ * the previous console landed on a full-width map. The research says that is the wrong first
  * screen: supervisors running forty or more units stop looking at live positions
  * within the first week, because "where is everyone" is not the question a shift
  * starts with. **"Which few need me right now" is.** So the page is built around one
@@ -17,6 +17,7 @@
 import { computed } from "vue";
 import { RouterLink } from "vue-router";
 import PageHeader from "@/components/PageHeader.vue";
+import FleetUnavailable from "@/components/FleetUnavailable.vue";
 import UiSkeleton from "@/components/ui/UiSkeleton.vue";
 import { useFleetStore } from "@/stores/fleet";
 import { useNowTicker } from "@/composables/useNowTicker";
@@ -301,77 +302,83 @@ const alertRows = computed(() =>
       </p>
     </template>
 
-    <!--
+    <FleetUnavailable v-if="fleet.dataState === 'unavailable'" />
+
+    <template v-else>
+      <!--
       `aria-busy` on the region, not on the placeholders: the shimmer says "loading"
       visually and `UiSkeleton` is `aria-hidden`, so this attribute is the *only* thing
       that carries the state to a screen reader. Losing it was the invisible half of the
       skeleton regression — before this, `src` had `aria-busy` in exactly one place
       (`LoginForm`'s submit), so no data-loading region announced itself at all.
     -->
-    <!--
+      <!--
       车队状态分布卡：顶部最先看的一张。五色堆叠条 + 图例给出全车队的 tone 构成（正常/提示/
       预警/告警/离线），取代原来的「在线设备」单卡 —— 在线即「总数减离线」，已含在分布里。
     -->
-    <section
-      class="status-card flex flex-col gap-3 rounded-md border border-border bg-surface-raised p-4"
-      :aria-busy="fleet.bootstrapPending"
-      aria-labelledby="status-heading"
-    >
-      <div class="flex items-baseline justify-between gap-3">
-        <h2 id="status-heading" class="font-mono text-2xs tracking-wider text-ink-subtle uppercase">
-          车队状态
-        </h2>
-        <span class="text-xs text-ink-muted"
-          >共
-          <strong class="tabular-nums text-ink">{{
-            fleet.bootstrapPending ? "—" : statusTotal
-          }}</strong>
-          台</span
-        >
-      </div>
-
-      <template v-if="fleet.bootstrapPending">
-        <UiSkeleton />
-        <UiSkeleton />
-      </template>
-      <p v-else-if="!statusTotal" class="text-sm text-ink-muted">后端还没有上报任何设备</p>
-      <template v-else>
-        <div class="status-bar" aria-hidden="true">
-          <div
-            v-for="row in statusRows"
-            v-show="row.pct > 0"
-            :key="row.key"
-            class="h-full"
-            :class="row.cls"
-            :style="{ width: `${row.pct}%` }"
-          />
-        </div>
-        <ul class="m-0 flex list-none flex-wrap gap-x-5 gap-y-2 p-0">
-          <li v-for="row in statusRows" :key="row.key" class="flex items-baseline gap-1.5">
-            <span
-              class="size-2.5 shrink-0 translate-y-0.5 rounded-full"
-              :class="row.cls"
-              aria-hidden="true"
-            />
-            <span class="text-xs text-ink-muted">{{ row.label }}</span>
-            <strong class="text-sm tabular-nums text-ink">{{ row.count }}</strong>
-          </li>
-        </ul>
-      </template>
-    </section>
-
-    <div class="grid gap-4 sm:grid-cols-3" :aria-busy="fleet.bootstrapPending">
-      <article
-        v-for="tile in tiles"
-        :key="tile.key"
-        class="stat-tile flex flex-col gap-1 rounded-md border border-border bg-surface-raised p-4"
-        :data-tone="tile.tone"
+      <section
+        class="status-card flex flex-col gap-3 rounded-md border border-border bg-surface-raised p-4"
+        :aria-busy="fleet.bootstrapPending"
+        aria-labelledby="status-heading"
       >
-        <span
-          class="flex items-center gap-2 font-mono text-2xs tracking-wider text-ink-subtle uppercase"
+        <div class="flex items-baseline justify-between gap-3">
+          <h2
+            id="status-heading"
+            class="font-mono text-2xs tracking-wider text-ink-subtle uppercase"
+          >
+            车队状态
+          </h2>
+          <span class="text-xs text-ink-muted"
+            >共
+            <strong class="tabular-nums text-ink">{{
+              fleet.bootstrapPending ? "—" : statusTotal
+            }}</strong>
+            台</span
+          >
+        </div>
+
+        <template v-if="fleet.bootstrapPending">
+          <UiSkeleton />
+          <UiSkeleton />
+        </template>
+        <p v-else-if="!statusTotal" class="text-sm text-ink-muted">后端还没有上报任何设备</p>
+        <template v-else>
+          <div class="status-bar" aria-hidden="true">
+            <div
+              v-for="row in statusRows"
+              v-show="row.pct > 0"
+              :key="row.key"
+              class="h-full"
+              :class="row.cls"
+              :style="{ width: `${row.pct}%` }"
+            />
+          </div>
+          <ul class="m-0 flex list-none flex-wrap gap-x-5 gap-y-2 p-0">
+            <li v-for="row in statusRows" :key="row.key" class="flex items-baseline gap-1.5">
+              <span
+                class="size-2.5 shrink-0 translate-y-0.5 rounded-full"
+                :class="row.cls"
+                aria-hidden="true"
+              />
+              <span class="text-xs text-ink-muted">{{ row.label }}</span>
+              <strong class="text-sm tabular-nums text-ink">{{ row.count }}</strong>
+            </li>
+          </ul>
+        </template>
+      </section>
+
+      <div class="grid gap-4 sm:grid-cols-3" :aria-busy="fleet.bootstrapPending">
+        <article
+          v-for="tile in tiles"
+          :key="tile.key"
+          class="stat-tile flex flex-col gap-1 rounded-md border border-border bg-surface-raised p-4"
+          :data-tone="tile.tone"
         >
-          {{ tile.label }}
-          <!--
+          <span
+            class="flex items-center gap-2 font-mono text-2xs tracking-wider text-ink-subtle uppercase"
+          >
+            {{ tile.label }}
+            <!--
             The saturated mark that carries the state, which is the half of this the
             coloured number was doing badly. Positioned at the end of the row rather than
             before the label so that a card gaining or losing a tone does not shift its
@@ -379,93 +386,93 @@ const alertRows = computed(() =>
             the same thing in words ("6 台离线"), which is what a screen reader and a
             colourblind operator read.
           -->
-          <span
-            v-if="tile.tone === 'notice' || tile.tone === 'warning' || tile.tone === 'critical'"
-            class="tile-mark ml-auto size-2.5 shrink-0 rounded-full"
-            aria-hidden="true"
-          />
-        </span>
-        <!-- The `value` variant reserves this element's own line box, so the card does
+            <span
+              v-if="tile.tone === 'notice' || tile.tone === 'warning' || tile.tone === 'critical'"
+              class="tile-mark ml-auto size-2.5 shrink-0 rounded-full"
+              aria-hidden="true"
+            />
+          </span>
+          <!-- The `value` variant reserves this element's own line box, so the card does
              not resize when the real number lands. -->
-        <!-- 数字与第三层说明同一行：数字在左，说明右对齐同基线，再到比例条。字体样式不变。 -->
-        <template v-if="fleet.bootstrapPending">
-          <div class="flex items-baseline justify-between gap-2">
-            <UiSkeleton variant="value" />
-            <!--
+          <!-- 数字与第三层说明同一行：数字在左，说明右对齐同基线，再到比例条。字体样式不变。 -->
+          <template v-if="fleet.bootstrapPending">
+            <div class="flex items-baseline justify-between gap-2">
+              <UiSkeleton variant="value" />
+              <!--
               The note is a placeholder too, and that is not tidiness. Every note is
               derived from counts that are all zero before the snapshot arrives, so a
               loading 总览 was stating 全部在线 · 无告警级 · 全部已定位 — four confident
               claims about data it did not have. That is the same defect as
               `formatNumber(null)` rendering `0.00`, one layer up.
             -->
-            <UiSkeleton class="w-24" />
-          </div>
-        </template>
-        <template v-else>
-          <div class="flex items-baseline justify-between gap-2">
-            <strong :class="TILE_VALUE_CLASS">{{ tile.value }}</strong>
-            <span
-              v-overflow-title
-              class="text-right text-xs text-ink-muted"
-              :class="textClasses.field"
-              >{{ tile.note }}</span
-            >
-          </div>
-        </template>
-        <!--
+              <UiSkeleton class="w-24" />
+            </div>
+          </template>
+          <template v-else>
+            <div class="flex items-baseline justify-between gap-2">
+              <strong :class="TILE_VALUE_CLASS">{{ tile.value }}</strong>
+              <span
+                v-overflow-title
+                class="text-right text-xs text-ink-muted"
+                :class="textClasses.field"
+                >{{ tile.note }}</span
+              >
+            </div>
+          </template>
+          <!--
           Mini proportion bar, anchored to the card's bottom (`mt-auto`) so it fills the
           slack that made these cards read as empty. `aria-hidden` because the value and
           note already carry the same figures in text — the bar is reinforcement, the
           colourblind/screen-reader path is the words. Before data it is an empty track
           (every segment computes to 0%), so the card does not resize when the bar fills.
         -->
-        <div class="stat-bar mt-auto" aria-hidden="true">
-          <div
-            v-for="(segment, index) in tile.segments"
-            :key="index"
-            class="h-full first:rounded-l-full last:rounded-r-full"
-            :class="segment.cls"
-            :style="{ width: `${segment.pct}%` }"
-          />
-        </div>
-      </article>
-    </div>
+          <div class="stat-bar mt-auto" aria-hidden="true">
+            <div
+              v-for="(segment, index) in tile.segments"
+              :key="index"
+              class="h-full first:rounded-l-full last:rounded-r-full"
+              :class="segment.cls"
+              :style="{ width: `${segment.pct}%` }"
+            />
+          </div>
+        </article>
+      </div>
 
-    <!--
+      <!--
       Three equal columns at xl, matching the stat-tile row above (`sm:grid-cols-3`,
       `gap-3`): 待处理项 spans two, so 消息摘要 / 编队情况 sit under 设备编队 at exactly
       1/3 and share its left edge. The old `[2fr_1fr]` with `gap-4` was close but its
       column boundary never lined up with the tiles.
     -->
-    <div class="grid min-h-0 gap-4 xl:grid-cols-3">
-      <section
-        class="flex min-h-0 flex-col gap-3 rounded-md border border-border bg-surface-raised p-4 xl:col-span-2"
-        aria-labelledby="attention-heading"
-      >
-        <div class="flex items-baseline justify-between gap-3">
-          <h3 id="attention-heading" class="text-md font-semibold text-ink">待处理项</h3>
-          <RouterLink
-            to="/devices"
-            class="text-xs text-brand-ink underline-offset-2 hover:underline"
-            >查看全部设备</RouterLink
-          >
-        </div>
+      <div class="grid min-h-0 gap-4 xl:grid-cols-3">
+        <section
+          class="flex min-h-0 flex-col gap-3 rounded-md border border-border bg-surface-raised p-4 xl:col-span-2"
+          aria-labelledby="attention-heading"
+        >
+          <div class="flex items-baseline justify-between gap-3">
+            <h3 id="attention-heading" class="text-md font-semibold text-ink">待处理项</h3>
+            <RouterLink
+              to="/devices"
+              class="text-xs text-brand-ink underline-offset-2 hover:underline"
+              >查看全部设备</RouterLink
+            >
+          </div>
 
-        <div v-if="fleet.bootstrapPending" aria-busy="true" class="flex flex-col gap-1">
-          <!-- Cards rather than lines: this list holds device rows, and a stack of thin
+          <div v-if="fleet.bootstrapPending" aria-busy="true" class="flex flex-col gap-1">
+            <!-- Cards rather than lines: this list holds device rows, and a stack of thin
                lines under a 待处理项 heading looks like a short list of real vehicles. -->
-          <UiSkeleton :rows="3" variant="card" />
-          <p class="text-sm text-ink-muted">正在获取车队快照…</p>
-        </div>
-        <p v-else-if="!fleet.summary.totalCount" class="text-sm text-ink-muted">
-          后端还没有上报任何设备
-        </p>
-        <p v-else-if="!attention.length" class="text-sm text-ink-muted">
-          全部
-          {{ fleet.summary.totalCount }} 台设备状态正常，没有需要处理的设备
-        </p>
+            <UiSkeleton :rows="3" variant="card" />
+            <p class="text-sm text-ink-muted">正在获取车队快照…</p>
+          </div>
+          <p v-else-if="!fleet.summary.totalCount" class="text-sm text-ink-muted">
+            后端还没有上报任何设备
+          </p>
+          <p v-else-if="!attention.length" class="text-sm text-ink-muted">
+            全部
+            {{ fleet.summary.totalCount }} 台设备状态正常，没有需要处理的设备
+          </p>
 
-        <!--
+          <!--
           待处理项 must line its bottom up with 编队情况 in the column beside it, without the
           right column being touched. The trick is the wrapper: it is the growable part of the
           card (`flex-1 min-h-0`), and the list inside is `absolute inset-0`, so the list's
@@ -475,82 +482,84 @@ const alertRows = computed(() =>
           card's height is set by the right column instead; the list then fills that height and
           scrolls past it. `gap-2` rows; `px-2` keeps the scrollbar and focus rings off the text.
         -->
-        <div v-else class="relative min-h-0 flex-1">
-          <ul
-            class="attention-list absolute inset-0 m-0 flex list-none flex-col gap-2 overflow-y-auto px-2 py-0"
-          >
-            <li v-for="row in attention" :key="row.device.deviceId">
-              <RouterLink
-                :to="`/devices/${row.device.deviceId}`"
-                class="flex items-center gap-3 rounded-sm px-2 py-2 transition-colors duration-150 ease-standard hover:bg-surface-sunken"
-              >
-                <span
-                  class="size-2.5 shrink-0 rounded-full"
-                  :class="TONE_DOT[row.tone]"
-                  aria-hidden="true"
-                />
-                <span class="w-10 shrink-0 font-mono text-2xs text-ink-muted">{{ row.label }}</span>
-                <span class="min-w-0 flex-1">
-                  <strong
-                    v-overflow-title
-                    class="block text-sm text-ink"
-                    :class="textClasses.field"
-                    >{{ row.device.deviceName || row.device.deviceId }}</strong
-                  >
+          <div v-else class="relative min-h-0 flex-1">
+            <ul
+              class="attention-list absolute inset-0 m-0 flex list-none flex-col gap-2 overflow-y-auto px-2 py-0"
+            >
+              <li v-for="row in attention" :key="row.device.deviceId">
+                <RouterLink
+                  :to="`/devices/${row.device.deviceId}`"
+                  class="flex items-center gap-3 rounded-sm px-2 py-2 transition-colors duration-150 ease-standard hover:bg-surface-sunken"
+                >
                   <span
-                    v-overflow-title
-                    class="block text-xs text-ink-muted"
-                    :class="textClasses.field"
-                    >{{ row.detail }}</span
-                  >
-                </span>
-                <!-- 实时状态 + 实时电量, right-aligned: the tone/label on the left says how
+                    class="size-2.5 shrink-0 rounded-full"
+                    :class="TONE_DOT[row.tone]"
+                    aria-hidden="true"
+                  />
+                  <span class="w-10 shrink-0 font-mono text-2xs text-ink-muted">{{
+                    row.label
+                  }}</span>
+                  <span class="min-w-0 flex-1">
+                    <strong
+                      v-overflow-title
+                      class="block text-sm text-ink"
+                      :class="textClasses.field"
+                      >{{ row.device.deviceName || row.device.deviceId }}</strong
+                    >
+                    <span
+                      v-overflow-title
+                      class="block text-xs text-ink-muted"
+                      :class="textClasses.field"
+                      >{{ row.detail }}</span
+                    >
+                  </span>
+                  <!-- 实时状态 + 实时电量, right-aligned: the tone/label on the left says how
                      worried to be, this says what the vehicle is actually doing and how much
                      charge it has left. -->
-                <span class="shrink-0 text-right">
-                  <span class="block text-xs text-ink-muted">{{ row.status }}</span>
-                  <span class="block font-mono text-2xs tabular-nums text-ink-muted">{{
-                    row.socLabel
-                  }}</span>
-                </span>
-              </RouterLink>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div class="flex min-h-0 flex-col gap-4">
-        <section
-          class="flex flex-col gap-3 rounded-md border border-border bg-surface-raised p-4"
-          aria-labelledby="alerts-heading"
-        >
-          <div class="flex items-baseline justify-between gap-3">
-            <h3 id="alerts-heading" class="text-md font-semibold text-ink">消息摘要</h3>
-            <RouterLink
-              to="/alerts"
-              class="text-xs text-brand-ink underline-offset-2 hover:underline"
-              >查看全部消息</RouterLink
-            >
+                  <span class="shrink-0 text-right">
+                    <span class="block text-xs text-ink-muted">{{ row.status }}</span>
+                    <span class="block font-mono text-2xs tabular-nums text-ink-muted">{{
+                      row.socLabel
+                    }}</span>
+                  </span>
+                </RouterLink>
+              </li>
+            </ul>
           </div>
-          <dl class="m-0 grid grid-cols-3 gap-2">
-            <div v-for="row in alertRows" :key="row.severity" class="flex flex-col">
-              <dt class="font-mono text-2xs text-ink-subtle">
-                {{ row.label }}
-              </dt>
-              <dd class="m-0 text-xl font-semibold tabular-nums text-ink">
-                {{ row.count }}
-              </dd>
-            </div>
-          </dl>
         </section>
 
-        <section
-          v-if="fleet.formations.length"
-          class="flex min-h-0 flex-col gap-3 rounded-md border border-border bg-surface-raised p-4"
-          aria-labelledby="formations-heading"
-        >
-          <h3 id="formations-heading" class="text-md font-semibold text-ink">编队情况</h3>
-          <!--
+        <div class="flex min-h-0 flex-col gap-4">
+          <section
+            class="flex flex-col gap-3 rounded-md border border-border bg-surface-raised p-4"
+            aria-labelledby="alerts-heading"
+          >
+            <div class="flex items-baseline justify-between gap-3">
+              <h3 id="alerts-heading" class="text-md font-semibold text-ink">消息摘要</h3>
+              <RouterLink
+                to="/alerts"
+                class="text-xs text-brand-ink underline-offset-2 hover:underline"
+                >查看全部消息</RouterLink
+              >
+            </div>
+            <dl class="m-0 grid grid-cols-3 gap-2">
+              <div v-for="row in alertRows" :key="row.severity" class="flex flex-col">
+                <dt class="font-mono text-2xs text-ink-subtle">
+                  {{ row.label }}
+                </dt>
+                <dd class="m-0 text-xl font-semibold tabular-nums text-ink">
+                  {{ row.count }}
+                </dd>
+              </div>
+            </dl>
+          </section>
+
+          <section
+            v-if="fleet.formations.length"
+            class="flex min-h-0 flex-col gap-3 rounded-md border border-border bg-surface-raised p-4"
+            aria-labelledby="formations-heading"
+          >
+            <h3 id="formations-heading" class="text-md font-semibold text-ink">编队情况</h3>
+            <!--
             Exactly three rows, then scroll — and "three rows" is measured rather than
             approximated. The first attempt capped the list at a round `max-h-52` (208px),
             which is not three of anything: a fleet with four formations still grew the
@@ -560,13 +569,13 @@ const alertRows = computed(() =>
             lives where the rows are — and no formation is dropped, because unlike 待处理项
             this panel has no 查看全部 link to defer to.
           -->
-          <ul class="formation-list m-0 -mx-2 flex list-none flex-col gap-2 overflow-y-auto px-2">
-            <li
-              v-for="formation in orderedFormations"
-              :key="formation.formationId"
-              class="shrink-0"
-            >
-              <!--
+            <ul class="formation-list m-0 -mx-2 flex list-none flex-col gap-2 overflow-y-auto px-2">
+              <li
+                v-for="formation in orderedFormations"
+                :key="formation.formationId"
+                class="shrink-0"
+              >
+                <!--
                 A link, because the tile above says 可在设备页按编队筛选 and something
                 has to honour that. Before this the note read 点击查看成员 on a plain
                 `<article>` with no handler and no formations route to reach — an
@@ -575,37 +584,38 @@ const alertRows = computed(() =>
                 The formation id travels in the query string, which is what makes it a
                 real link: 设备 reads it there, so this survives a paste and a reload.
               -->
-              <RouterLink
-                :to="{
-                  path: '/devices',
-                  query: { formation: formation.formationId },
-                }"
-                class="flex h-full flex-col justify-center gap-0.5 rounded-sm px-2 py-1 no-underline transition-colors duration-150 ease-standard hover:bg-surface-sunken"
-              >
-                <span class="flex items-baseline justify-between gap-2">
-                  <strong v-overflow-title class="text-sm text-ink" :class="textClasses.field">{{
-                    formation.formationName || formation.formationId
-                  }}</strong>
-                  <span class="shrink-0 font-mono text-2xs text-ink-muted"
-                    >{{ formation.onlineCount }} / {{ formation.deviceCount }}</span
-                  >
-                </span>
-                <!-- Configured per formation and shown nowhere in v1.0.0. Truncated on
+                <RouterLink
+                  :to="{
+                    path: '/devices',
+                    query: { formation: formation.formationId },
+                  }"
+                  class="flex h-full flex-col justify-center gap-0.5 rounded-sm px-2 py-1 no-underline transition-colors duration-150 ease-standard hover:bg-surface-sunken"
+                >
+                  <span class="flex items-baseline justify-between gap-2">
+                    <strong v-overflow-title class="text-sm text-ink" :class="textClasses.field">{{
+                      formation.formationName || formation.formationId
+                    }}</strong>
+                    <span class="shrink-0 font-mono text-2xs text-ink-muted"
+                      >{{ formation.onlineCount }} / {{ formation.deviceCount }}</span
+                    >
+                  </span>
+                  <!-- Configured per formation and shown nowhere in the previous console. Truncated on
                      purpose: a description that wraps to two lines would make one row
                      taller than the three the panel is sized for. -->
-                <span
-                  v-if="formation.description"
-                  v-overflow-title
-                  class="text-xs text-ink-muted"
-                  :class="textClasses.field"
-                  >{{ formation.description }}</span
-                >
-              </RouterLink>
-            </li>
-          </ul>
-        </section>
+                  <span
+                    v-if="formation.description"
+                    v-overflow-title
+                    class="text-xs text-ink-muted"
+                    :class="textClasses.field"
+                    >{{ formation.description }}</span
+                  >
+                </RouterLink>
+              </li>
+            </ul>
+          </section>
+        </div>
       </div>
-    </div>
+    </template>
   </PageHeader>
 </template>
 

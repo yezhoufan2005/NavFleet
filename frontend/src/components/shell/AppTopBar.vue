@@ -32,7 +32,6 @@ import type { SidebarMode } from "@/composables/useSidebar";
 import { useFleetStore } from "@/stores/fleet";
 import type { ConnectionTone } from "@/stores/fleet";
 import { useAlertSound } from "@/composables/useAlertSound";
-import { notify } from "@/composables/useNotifications";
 import { vOverflowTitle } from "@/directives/overflowTitle";
 
 const PRODUCT_NAME = "智能车队监控平台";
@@ -46,28 +45,6 @@ const emit = defineEmits<{ logout: []; toggleNav: [] }>();
 
 const fleet = useFleetStore();
 const connection = computed(() => fleet.connection);
-
-/**
- * Re-runs the snapshot fetch and re-opens the socket.
- *
- * Both, because they fail independently: `apiReady` false is a REST failure while the
- * socket may be fine, and `retryBootstrap` alone would leave a link that is still down.
- * A toast reports the outcome — a button that visibly does nothing is worse than no
- * button, and the failure case is the one an operator most needs told.
- */
-const retryConnection = (): void => {
-  void fleet
-    .retryBootstrap()
-    .then(() => {
-      fleet.connectRealtime();
-      if (fleet.connection.tone === "critical") {
-        notify("仍然无法连接后端，请检查服务与网络", { type: "warning" });
-      }
-    })
-    .catch(() => {
-      notify("重试失败，请检查后端服务是否可用", { type: "warning" });
-    });
-};
 
 /**
  * The deployment's fleet name, unless it would only repeat the product name.
@@ -281,11 +258,8 @@ const NAV_TOGGLE_LABELS: Record<SidebarMode, string> = {
       <!--
         Retry, next to the thing it retries.
 
-        `retryBootstrap` and `connectRealtime` have been exported by the store since it was
-        introduced, with no callers, so when the backend came back the only way to recover
-        was to reload the page — the automatic retry does happen, but an operator watching a
-        「后端离线」 badge has no way to say "try now" and no way to tell whether anything
-        is being attempted on their behalf.
+        Lets an operator watching 「后端离线」 retry now instead of waiting out the automatic
+        backoff; a toast reports the outcome.
 
         Shown only for the `critical` tone: while the tone is `pending` a retry is already
         in flight, and a button that competes with it would just look broken.
@@ -294,7 +268,7 @@ const NAV_TOGGLE_LABELS: Record<SidebarMode, string> = {
         v-if="connection.tone === 'critical'"
         type="button"
         class="rounded-sm border border-border-strong px-1.5 py-1 text-xs text-critical-ink transition-colors duration-150 ease-standard hover:bg-critical-wash"
-        @click="retryConnection"
+        @click="fleet.retryConnection()"
       >
         重试
       </button>
@@ -334,7 +308,7 @@ const NAV_TOGGLE_LABELS: Record<SidebarMode, string> = {
  * `transform: scale` here would nudge the label beside it once per cycle. Only while the
  * tone is `ok`: a pulsing 后端离线 dot would say the opposite of what it means.
  *
- * `color-mix` rather than v1.0.0's `rgba(var(--brand-rgb), …)` — this palette has no
+ * `color-mix` rather than the previous console's `rgba(var(--brand-rgb), …)` — this palette has no
  * channel-triplet tokens, deliberately, so an alpha ramp has to go through `color-mix`.
  * No reduced-motion block: `styles/base.css:67-78` holds a global `!important` kill switch.
  */

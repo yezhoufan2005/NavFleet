@@ -6,7 +6,7 @@
  * redacted, a `configured` badge says whether each channel's endpoint env is set) and the send log
  * (a filterable table, from `GET /notify/log`).
  *
- * Write (`notify:write`, 1.6.1): 编辑 / 删除 on the same cards and 新建渠道 in the header, over the
+ * Write (`notify:write`, ): 编辑 / 删除 on the same cards and 新建渠道 in the header, over the
  * *raw* config (`GET /notify/config/raw` → `PUT /notify/config`). Both views are one notify.json,
  * so the page shows the channels once rather than as a read list plus an editor table.
  *
@@ -26,7 +26,8 @@ import { computed, onBeforeUnmount, onMounted, ref, watch, nextTick } from "vue"
 import { useLatestRequest } from "@/composables/useLatestRequest";
 import { useDirtySnapshot } from "@/composables/useDirtySnapshot";
 import { useRoute, useRouter } from "vue-router";
-import { fleetApi } from "@/lib/fleet";
+import { dateInputDaysAgo, dateInputToday, localDayBounds } from "@/lib/dateRange";
+import { fleetApi, formatDateTime } from "@/lib/fleet";
 import {
   NOTIFY_CHANNEL_TYPES,
   NOTIFY_SEVERITIES,
@@ -41,12 +42,14 @@ import {
 } from "@navfleet/shared";
 import PageHeader from "@/components/PageHeader.vue";
 import UiLoading from "@/components/ui/UiLoading.vue";
+import UiErrorState from "@/components/ui/UiErrorState.vue";
 import UiBusyRegion from "@/components/ui/UiBusyRegion.vue";
 import AppSectionTabs from "@/components/shell/AppSectionTabs.vue";
 import UiButton from "@/components/ui/UiButton.vue";
 import UiConfirmDialog from "@/components/ui/UiConfirmDialog.vue";
 import UiModal from "@/components/ui/UiModal.vue";
 import UiInput from "@/components/ui/UiInput.vue";
+import UiFormField from "@/components/ui/UiFormField.vue";
 import UiSearchInput from "@/components/ui/UiSearchInput.vue";
 import UiListPagination from "@/components/ui/UiListPagination.vue";
 import UiSelect from "@/components/ui/UiSelect.vue";
@@ -103,14 +106,8 @@ const search = ref(readParam("q"));
 // The log defaults to the last 10 days, like 审计 and 消息史: with no explicit start the window runs
 // from 10 days ago to today, shown in the date boxes; clearing an end removes that bound.
 const NOTIFY_DEFAULT_DAYS = 10;
-const asDateInput = (at: Date): string => {
-  const pad = (n: number): string => String(n).padStart(2, "0");
-  return `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`;
-};
-const from = ref(
-  readParam("from") || asDateInput(new Date(Date.now() - NOTIFY_DEFAULT_DAYS * 86_400_000)),
-);
-const to = ref(readParam("to") || asDateInput(new Date()));
+const from = ref(readParam("from") || dateInputDaysAgo(NOTIFY_DEFAULT_DAYS));
+const to = ref(readParam("to") || dateInputToday());
 
 const channels = ref<NotifyChannelView[]>([]);
 const records = ref<NotifySendRecord[]>([]);
@@ -147,8 +144,7 @@ const load = async (): Promise<void> => {
       // Only the time window goes to the server; 设备 / 渠道 / 搜索 / 状态 filter the returned
       // window here, so each dropdown can offer exactly what the others leave (cascading).
       fleetApi.getNotifyLog({
-        from: from.value ? new Date(`${from.value}T00:00:00`).toISOString() : undefined,
-        to: to.value ? new Date(`${to.value}T23:59:59.999`).toISOString() : undefined,
+        ...localDayBounds(from.value, to.value),
       }),
     ]);
     if (!isCurrent()) return;
@@ -274,8 +270,7 @@ onBeforeUnmount(() => {
   clearTimeout(searchTimer);
 });
 
-const formatTime = (iso: string): string =>
-  new Date(iso).toLocaleString("zh-CN", { hour12: false });
+const formatTime = (iso: string): string => formatDateTime(iso);
 
 const severitiesLabel = (severities: string[]): string =>
   severities.map((s) => severityLabel(s)).join(" / ") || "无";
@@ -675,9 +670,7 @@ const formDirty = formSnapshot.dirty;
       </UiFilterField>
     </UiFilterBar>
     <UiLoading v-if="status === 'loading'" label="正在加载发送记录" :columns="9" />
-    <p v-else-if="status === 'error'" class="text-sm text-critical-ink" role="alert">
-      无法加载外发记录
-    </p>
+    <UiErrorState v-else-if="status === 'error'">无法加载外发记录</UiErrorState>
     <UiBusyRegion v-else :busy="refreshing" content-class="flex flex-col gap-4">
       <UiEmptyState v-if="visibleRecords.length === 0">
         没有符合当前筛选条件的发送记录
@@ -793,21 +786,18 @@ const formDirty = formSnapshot.dirty;
     >
       <form class="flex flex-col gap-3" :aria-busy="chSaving" @submit.prevent="submitChannel">
         <div class="grid grid-cols-2 gap-3">
-          <label class="flex flex-col gap-1">
-            <span class="text-sm font-medium text-ink"
-              >渠道 ID <span class="text-critical-ink">*</span></span
-            >
-            <UiInput
-              v-model="cId"
-              type="text"
-              :disabled="chSaving"
-              :invalid="!!errors.id"
-              size="sm"
-            />
-            <p v-if="errors.id" class="m-0 text-xs text-critical-ink">
-              {{ errors.id }}
-            </p>
-          </label>
+          <UiFormField id="notify-channel-id" label="渠道 ID" required :error="errors.id">
+            <template #default="{ controlAttrs }">
+              <UiInput
+                v-model="cId"
+                v-bind="controlAttrs"
+                type="text"
+                :disabled="chSaving"
+                :invalid="!!errors.id"
+                size="sm"
+              />
+            </template>
+          </UiFormField>
           <label class="flex flex-col gap-1">
             <span class="text-sm font-medium text-ink">类型</span>
             <UiSelect

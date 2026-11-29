@@ -3,14 +3,14 @@
  * 设备详情 — a route, not a nav section, and the frame its four tabs share.
  *
  * Reached from the list, the map or an alert. It is where the audit of the old front end
- * found the worst task flow in v1.0.0: diagnosing one vehicle took six steps and still
+ * found the worst task flow in the previous console: diagnosing one vehicle took six steps and still
  * did not answer the question, because live telemetry and history lived on different
  * pages and each made you pick the device again. Here they are one page over an
  * already-chosen device.
  *
  * ## Why tabs, and why they are real routes
  *
- * `docs/frontend-ia.md` puts 实时 / 曲线 / 回放 / 消息史 here rather than in the nav,
+ * the current route structure puts 实时 / 曲线 / 回放 / 消息史 here rather than in the nav,
  * because a separate page made you choose the same vehicle twice. They are answers to
  * different questions asked at different times — right now / lately / that afternoon /
  * has this happened before — so stacking them into one scroll would bury the first.
@@ -27,6 +27,7 @@ import UiLoading from "@/components/ui/UiLoading.vue";
 import { computed } from "vue";
 import { useRoute } from "vue-router";
 import PageHeader from "@/components/PageHeader.vue";
+import FleetUnavailable from "@/components/FleetUnavailable.vue";
 import AppSectionTabs from "@/components/shell/AppSectionTabs.vue";
 import { useFleetStore } from "@/stores/fleet";
 import { deviceToneLabels, getDeviceTone } from "@/lib/fleet";
@@ -70,6 +71,7 @@ const TONE_BADGE: Record<string, string> = {
       <UiLoading kind="cards" :columns="2" :rows="1" label="正在加载车队" />
       <UiLoading kind="fields" :rows="3" :columns="3" />
     </div>
+    <FleetUnavailable v-else-if="!device && fleet.dataState === 'unavailable'" />
     <div
       v-else-if="!device"
       class="grid place-content-center gap-2 rounded-md border border-border bg-surface-raised p-4 text-center"

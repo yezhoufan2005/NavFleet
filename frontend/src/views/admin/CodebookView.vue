@@ -6,7 +6,7 @@
  * reference table with the deployment's `codebook.json` layered over it. This page shows that
  * merged table and lets an admin change it two ways, both writing `PUT /api/v1/codebook`
  * (admin-only, audited, whole-table replace — the config volume must be writable):
- * - **row-level** (1.6.1): 新建 / 编辑 / 删除 a single code through a form, then the whole table
+ * - **row-level** : 新建 / 编辑 / 删除 a single code through a form, then the whole table
  *   is re-sent. The quick path for a one-off correction.
  * - **file**: export the current table as a starting point, edit the JSON, import it back.
  *   The bulk path.
@@ -19,10 +19,12 @@ import { computed, onMounted, ref, nextTick, watch } from "vue";
 import { useDirtySnapshot } from "@/composables/useDirtySnapshot";
 import PageHeader from "@/components/PageHeader.vue";
 import UiLoading from "@/components/ui/UiLoading.vue";
+import UiErrorState from "@/components/ui/UiErrorState.vue";
 import AppSectionTabs from "@/components/shell/AppSectionTabs.vue";
 import UiButton from "@/components/ui/UiButton.vue";
 import UiConfirmDialog from "@/components/ui/UiConfirmDialog.vue";
 import UiModal from "@/components/ui/UiModal.vue";
+import UiFormField from "@/components/ui/UiFormField.vue";
 import UiSelect from "@/components/ui/UiSelect.vue";
 import { tableClasses, textClasses } from "@/lib/uiClasses";
 import { vOverflowTitle } from "@/directives/overflowTitle";
@@ -176,7 +178,7 @@ const overrideHint = computed(() =>
   entries.value.length ? `共 ${entries.value.length} 条报码` : "",
 );
 
-// ── Row-level editing (codebook:write, 1.6.1) ─────────────────────────────────────
+// ── Row-level editing (codebook:write, ) ─────────────────────────────────────
 const INPUT_BASE =
   "h-9 w-full rounded-sm border bg-surface px-2 text-sm text-ink placeholder:text-ink-subtle";
 /** The raw field's classes, with the border turning red when that field is in error. */
@@ -405,9 +407,7 @@ const formDirty = formSnapshot.dirty;
 
     <UiLoading v-if="status === 'loading'" label="正在加载报码字典" :columns="6" :rows="8" />
 
-    <p v-else-if="status === 'error'" class="text-sm text-critical-ink" role="alert">
-      报码字典加载失败，请稍后重试
-    </p>
+    <UiErrorState v-else-if="status === 'error'">报码字典加载失败，请稍后重试</UiErrorState>
 
     <template v-else>
       <p class="m-0 text-xs text-ink-subtle">{{ overrideHint }}</p>
@@ -500,39 +500,33 @@ const formDirty = formSnapshot.dirty;
     >
       <form class="flex flex-col gap-3" :aria-busy="rowSaving" @submit.prevent="submitRow">
         <div class="grid grid-cols-2 gap-3">
-          <label class="flex flex-col gap-1">
-            <span class="flex items-center gap-1"
-              ><span class="text-sm font-medium text-ink"
-                >报码 <span class="text-critical-ink">*</span></span
-              ><UiHelpTip :text="FIELD_HELP.codebook.code"
-            /></span>
-            <input
-              v-model="fCode"
-              type="number"
-              min="1"
-              :disabled="rowSaving"
-              :aria-invalid="errors.code ? 'true' : undefined"
-              :class="[fieldClass(!!errors.code), 'font-mono']"
-            />
-            <p v-if="errors.code" class="m-0 text-xs text-critical-ink">
-              {{ errors.code }}
-            </p>
-          </label>
-          <label class="flex flex-col gap-1">
-            <span class="text-sm font-medium text-ink"
-              >名称 <span class="text-critical-ink">*</span></span
-            >
-            <input
-              v-model="fLabel"
-              type="text"
-              :disabled="rowSaving"
-              :aria-invalid="errors.label ? 'true' : undefined"
-              :class="fieldClass(!!errors.label)"
-            />
-            <p v-if="errors.label" class="m-0 text-xs text-critical-ink">
-              {{ errors.label }}
-            </p>
-          </label>
+          <UiFormField id="codebook-code" label="报码" required :error="errors.code">
+            <template #label>
+              <span>报码</span>
+              <UiHelpTip :text="FIELD_HELP.codebook.code" />
+            </template>
+            <template #default="{ controlAttrs }">
+              <input
+                v-model="fCode"
+                v-bind="controlAttrs"
+                type="number"
+                min="1"
+                :disabled="rowSaving"
+                :class="[fieldClass(!!errors.code), 'font-mono']"
+              />
+            </template>
+          </UiFormField>
+          <UiFormField id="codebook-label" label="名称" required :error="errors.label">
+            <template #default="{ controlAttrs }">
+              <input
+                v-model="fLabel"
+                v-bind="controlAttrs"
+                type="text"
+                :disabled="rowSaving"
+                :class="fieldClass(!!errors.label)"
+              />
+            </template>
+          </UiFormField>
         </div>
         <div class="grid grid-cols-3 gap-3">
           <label class="flex flex-col gap-1">
@@ -572,40 +566,36 @@ const formDirty = formSnapshot.dirty;
             />
           </label>
         </div>
-        <label class="flex flex-col gap-1">
-          <span class="flex items-center gap-1"
-            ><span class="text-sm font-medium text-ink"
-              >说明 <span class="text-critical-ink">*</span></span
-            ><UiHelpTip :text="FIELD_HELP.codebook.description"
-          /></span>
-          <textarea
-            v-model="fDescription"
-            rows="2"
-            :disabled="rowSaving"
-            :aria-invalid="errors.description ? 'true' : undefined"
-            :class="[fieldClass(!!errors.description), 'h-auto py-2 leading-5']"
-          ></textarea>
-          <p v-if="errors.description" class="m-0 text-xs text-critical-ink">
-            {{ errors.description }}
-          </p>
-        </label>
-        <label class="flex flex-col gap-1">
-          <span class="flex items-center gap-1"
-            ><span class="text-sm font-medium text-ink"
-              >处理建议 <span class="text-critical-ink">*</span></span
-            ><UiHelpTip :text="FIELD_HELP.codebook.hint"
-          /></span>
-          <textarea
-            v-model="fHint"
-            rows="2"
-            :disabled="rowSaving"
-            :aria-invalid="errors.hint ? 'true' : undefined"
-            :class="[fieldClass(!!errors.hint), 'h-auto py-2 leading-5']"
-          ></textarea>
-          <p v-if="errors.hint" class="m-0 text-xs text-critical-ink">
-            {{ errors.hint }}
-          </p>
-        </label>
+        <UiFormField id="codebook-description" label="说明" required :error="errors.description">
+          <template #label>
+            <span>说明</span>
+            <UiHelpTip :text="FIELD_HELP.codebook.description" />
+          </template>
+          <template #default="{ controlAttrs }">
+            <textarea
+              v-model="fDescription"
+              v-bind="controlAttrs"
+              rows="2"
+              :disabled="rowSaving"
+              :class="[fieldClass(!!errors.description), 'h-auto py-2 leading-5']"
+            ></textarea>
+          </template>
+        </UiFormField>
+        <UiFormField id="codebook-hint" label="处理建议" required :error="errors.hint">
+          <template #label>
+            <span>处理建议</span>
+            <UiHelpTip :text="FIELD_HELP.codebook.hint" />
+          </template>
+          <template #default="{ controlAttrs }">
+            <textarea
+              v-model="fHint"
+              v-bind="controlAttrs"
+              rows="2"
+              :disabled="rowSaving"
+              :class="[fieldClass(!!errors.hint), 'h-auto py-2 leading-5']"
+            ></textarea>
+          </template>
+        </UiFormField>
         <p v-if="rowError" class="m-0 text-sm text-critical-ink" role="alert">
           {{ rowError }}
         </p>

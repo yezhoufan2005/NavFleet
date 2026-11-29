@@ -2,28 +2,18 @@
 /**
  * 告警 — the live message list.
  *
- * What this page owes v1.0.0: severity buckets, a device filter, a search box,
- * acknowledgement, and pagination. What it adds is mostly the v1.0.0 audit's list of
- * things that were missing rather than wrong:
+ * What this page owes the current console: severity buckets, a device filter, a search box,
+ * message disposition, and pagination. It also keeps filter state in the URL, announces empty
+ * results, and links each row to its device.
  *
- * - **Filter state lives in the URL.** A supervisor who has narrowed the list to one
- *   vehicle's critical alerts can send that link to whoever is on shift. In v1.0.0
- *   the same view could only be described in words.
- * - **The acknowledge control is a toggle that says so** (`aria-pressed`), not a
- *   button whose meaning is carried by its colour.
- * - **The empty state is a live region**, so filtering down to nothing is announced
- *   rather than silently leaving a blank panel.
- * - **A row reaches the vehicle.** Diagnosing an alert used to mean reading the
- *   device id and going to find it.
- *
- * Acknowledgement is server-backed: it reaches the database, records who
- * confirmed each occurrence and when, syncs across every open console over WS, and is an
- * operator+ capability — so the confirm control is hidden from viewers. A re-fired alert
- * comes back unacknowledged, because the confirmation was of one occurrence, not the code.
+ * Disposition is server-backed: it records who handled each occurrence, syncs across open consoles
+ * over WebSocket, and is gated by the operator capability. A re-fired message starts unhandled,
+ * because a disposition belongs to one occurrence, not to the code itself.
  */
 import { computed, onMounted, ref, watch } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 import PageHeader from "@/components/PageHeader.vue";
+import FleetUnavailable from "@/components/FleetUnavailable.vue";
 import AppSectionTabs from "@/components/shell/AppSectionTabs.vue";
 import UiButton from "@/components/ui/UiButton.vue";
 import UiInput from "@/components/ui/UiInput.vue";
@@ -39,20 +29,20 @@ import { compileSearch } from "@/lib/searchQuery";
 import UiListPagination from "@/components/ui/UiListPagination.vue";
 import AlertHistoryPanel from "@/components/alerts/AlertHistoryPanel.vue";
 import { useFleetStore } from "@/stores/fleet";
-import { useAlertAck } from "@/composables/useAlertAck";
 import { useAlertDisposition } from "@/composables/useAlertDisposition";
 import { useListPagination } from "@/composables/useListPagination";
 import { useAuth } from "@/composables/useAuth";
 import { useDebouncedText } from "@/composables/useDebouncedText";
 import { useNotifications } from "@/composables/useNotifications";
 import { formatDateTime } from "@/lib/fleet";
+import { dateInputDaysAgo, dateInputToday } from "@/lib/dateRange";
 import { ALERT_DISPOSITION_LABELS, type AlertDisposition, type Severity } from "@navfleet/shared";
 
 /**
  * The four `source` values the normalizer produces, in words.
  *
  * `source` has been computed and carried on every alert and read by nothing in
- * this front end — v1.0.0 rendered it in the row footer
+ * this front end — the previous console rendered it in the row footer
  * (`frontend/src/views/AlertsView.vue:16-21,226`). It answers a question the title cannot:
  * whether a row came off a vehicle's own report code or was derived by the rule engine,
  * which decides whether the vehicle or the platform is the thing to look at.
@@ -74,16 +64,14 @@ const SOURCE_LABELS: Record<string, string> = {
 const route = useRoute();
 const router = useRouter();
 const fleet = useFleetStore();
-const ack = useAlertAck();
 const disp = useAlertDisposition();
 const auth = useAuth();
 const { notify } = useNotifications();
 
 /**
- * Acknowledging is the `alerts:ack` capability (1.6.1 RBAC) — held by operator/admin presets, and
- * grantable to any user through a custom role + group. Viewers without it still read the list and
- * see who confirmed what; they just cannot confirm, so every mutating control is hidden from them
- * (the backend enforces it regardless).
+ * `alerts:ack` is the 处理消息 capability. Operator/admin presets hold it by default, and custom
+ * roles can grant it. Viewers still read the list and see who handled a message; they do not see
+ * mutation controls, and the backend enforces the same capability.
  */
 const canAck = computed(() => auth.can("alerts:ack"));
 
@@ -138,13 +126,9 @@ const toDate = computed(() => readParam("to"));
  * means "use the default", the panel's own `HISTORY_DAYS`.
  */
 const HISTORY_DEFAULT_DAYS = 10;
-const asDateInput = (at: Date): string => {
-  const pad = (n: number): string => String(n).padStart(2, "0");
-  return `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`;
-};
 const effectiveDates = computed<{ from: string; to: string }>(() => ({
-  from: fromDate.value || asDateInput(new Date(Date.now() - HISTORY_DEFAULT_DAYS * 86_400_000)),
-  to: toDate.value || asDateInput(new Date()),
+  from: fromDate.value || dateInputDaysAgo(HISTORY_DEFAULT_DAYS),
+  to: toDate.value || dateInputToday(),
 }));
 /**
  * Handling-state filter (处置态): one of the four segments 全部 / 待处理 / 处理中 / 已忽略. Empty =
@@ -170,7 +154,7 @@ const DISPOSITION_CHIP: Record<AlertDisposition, string> = {
 };
 
 /**
- * 消息 is a section with three tabs (1.6.2 IA): live alerts off the store (消息, this view at
+ * 消息 is a section with three tabs (information architecture): live alerts off the store (消息, this view at
  * `/alerts`), 消息史 — cleared alerts — (this same view at `/alerts/history`), and 消息规则 (a
  * separate view). Live and history share one filter bar; only 显示已确认 and the bulk-ack actions
  * are live-only, and the 起止时间 inputs are history-only. The tab is the route now — the former
@@ -349,14 +333,10 @@ const { page, pageSize, pageCount, pageItems, setPage, setPageSize } = useListPa
 const pageRows = pageItems;
 
 /**
- * Every unacknowledged id in the **whole filtered set**, not just the visible page.
+ * Every unhandled message in the **whole filtered set**, not just the visible page.
  *
- * The port had narrowed this to `pageRows`, against the decision recorded for this
- * control when the console was planned: keep the capability, add feedback and undo
- * (保持能力，补反馈与撤销). The feedback and the undo did get added; the capability quietly
- * shrank, with no reason in the code or the commit. On a
- * fleet with sixty active alerts "确认本页" means four rounds of clicking through
- * pagination to do what v1.0.0 did once.
+ * The operator action covers the full filtered result and offers feedback plus undo. Keeping the
+ * scope wider than the current page avoids forcing a large fleet through page-by-page clicks.
  */
 const ignorableFiltered = computed(() =>
   filtered.value
@@ -367,28 +347,25 @@ const ignorableFiltered = computed(() =>
 /**
  * Ignoring in bulk offers an undo, because it is the one action here that is both easy to trigger
  * by accident and tedious to reverse by hand. The button reaches past the page — the undo is what
- * makes the wider scope safe. Each call is a backend write; `acknowledgeMany` (the ignore fan-out)
- * returns only the refs that actually landed, so the undo restores exactly those.
+ * makes the wider scope safe. Each call is a backend write; `ignoreMany` returns only the refs
+ * that actually landed, so the undo restores exactly those.
  */
 const ignoreFiltered = async (): Promise<void> => {
-  const changed = await ack.acknowledgeMany(ignorableFiltered.value);
+  const changed = await disp.ignoreMany(ignorableFiltered.value);
   if (!changed.length) return;
   notify(`已忽略 ${changed.length} 条消息`, {
     type: "success",
     action: {
       label: "撤销",
-      handler: () => void ack.unacknowledgeMany(changed),
+      handler: () => void disp.unignoreMany(changed),
     },
   });
 };
 
 /**
- * Per-row selection for 确认选中: tick several rows, confirm them in one write. This is the
- * explicit counterpart to 确认当前筛选 (which acts on the whole filtered set sight-unseen) — the
- * operator picks exactly which occurrences to confirm, across pages. The map is keyed by the
- * alert's `deviceId:id` and holds the ref so a confirm needs no lookup; it is reassigned on every
- * change because a `ref<Map>` does not track in-place mutation. A watch prunes ids whose alert has
- * cleared, so the count never counts rows that are gone.
+ * Per-row selection for 忽略选中: tick several rows, ignore them in one user action. This is the
+ * explicit counterpart to 忽略当前筛选, which acts on the whole filtered set; the operator picks
+ * exactly which occurrences to change, including rows across pages.
  */
 const selected = ref(new Map<string, { deviceId: string; id: string }>());
 const selectionKey = (alert: { deviceId: string; id: string }): string =>
@@ -419,20 +396,20 @@ watch(allAlerts, (alerts) => {
 
 /**
  * Ignore the ticked rows (minus any already ignored), then clear the selection. Same undo-toast
- * contract as 忽略当前筛选 — `acknowledgeMany` returns only what actually landed.
+ * contract as 忽略当前筛选 — `ignoreMany` returns only what actually landed.
  */
 const ignoreSelected = async (): Promise<void> => {
   const refs = [...selected.value.values()].filter(
     (entry) => disp.dispositionOf(entry.deviceId, entry.id) !== "ignored",
   );
   selected.value = new Map();
-  const changed = await ack.acknowledgeMany(refs);
+  const changed = await disp.ignoreMany(refs);
   if (!changed.length) return;
   notify(`已忽略 ${changed.length} 条消息`, {
     type: "success",
     action: {
       label: "撤销",
-      handler: () => void ack.unacknowledgeMany(changed),
+      handler: () => void disp.unignoreMany(changed),
     },
   });
 };
@@ -484,7 +461,7 @@ const ignoredPresent = computed(
  * only touches alerts the page can see, so the undo can put back exactly those.
  */
 const clearIgnored = async (): Promise<void> => {
-  const cleared = await ack.unacknowledgeMany(
+  const cleared = await disp.unignoreMany(
     allAlerts.value
       .filter((alert) => disp.dispositionOf(alert.deviceId, alert.id) === "ignored")
       .map((alert) => ({ deviceId: alert.deviceId, id: alert.id })),
@@ -492,7 +469,7 @@ const clearIgnored = async (): Promise<void> => {
   if (!cleared.length) return;
   notify(`已取消忽略 ${cleared.length} 条消息`, {
     type: "info",
-    action: { label: "撤销", handler: () => void ack.acknowledgeMany(cleared) },
+    action: { label: "撤销", handler: () => void disp.ignoreMany(cleared) },
   });
 };
 
@@ -512,33 +489,12 @@ const {
   (value) => setFilter({ q: value || null }),
 );
 
-/**
- * One-time migration of this browser's old localStorage acknowledgements: once
- * the backend is reachable and the caller can actually confirm, push the still-active ones up
- * and drop the local key. Guarded to operator+ because the ack endpoint is — a viewer running
- * it would 403 every row and the key would be left for a later privileged session. The
- * composable itself only runs the body once per page load.
- */
-const runLegacyMigration = (): void => {
-  if (!canAck.value || !fleet.state.realtime.apiReady) return;
-  void ack.migrateLegacyAcks(
-    allAlerts.value.map((alert) => ({
-      deviceId: alert.deviceId,
-      id: alert.id,
-    })),
-  );
-};
-
-// Seed the acknowledgement overlay from the backend once, when the page that displays it opens
-//. Any role may read it — who-confirmed-what is shown to viewers too; only the
-// confirm action is operator+. Between reads the WS stream keeps it live, so this is the only
-// place a read is needed. Kept out of the global bootstrap so pages that never show alerts do
-// not issue the request.
+// Seed the disposition overlay when the page that displays it opens. Any role may read it; only
+// the actions are operator+. Between reads the WS stream keeps it live. Kept out of the global
+// bootstrap so pages that never show messages do not issue the request.
 onMounted(() => {
-  void fleet.seedAckState();
-  runLegacyMigration();
+  void fleet.seedDispositions();
 });
-watch(() => canAck.value && fleet.state.realtime.apiReady, runLegacyMigration);
 </script>
 
 <template>
@@ -664,34 +620,18 @@ watch(() => canAck.value && fleet.state.realtime.apiReady, runLegacyMigration);
       <div class="flex flex-col gap-2">
         <!-- A live region: filtering down to nothing has to be announced, not leave a
            blank panel behind. -->
-        <UiEmptyState v-if="!pageRows.length">
+        <FleetUnavailable v-if="fleet.dataState === 'unavailable'" />
+        <UiEmptyState v-else-if="!pageRows.length">
           {{ allAlerts.length ? "没有符合当前筛选条件的消息" : "当前车队没有活跃消息" }}
         </UiEmptyState>
 
         <ul v-else class="m-0 flex list-none flex-col gap-2 p-0">
           <!--
-        Two visual encodings the port dropped, both restored on this element rather than
-        on the badge:
-
-        - **Severity on the whole row** (`alert-drawer.css:126-136` tinted its border).
-          A badge answers "how bad is this" once you are reading the row; the row
-          treatment is what tells you before you read anything.
-        - **Acknowledged rows fade** (`.acknowledged { opacity: .55 }`,
-          `alert-center.css:65-67`). Without it, ticking 显示已确认 produced two kinds of
-          row that differ only in one button's colour — so after a bulk confirm you could
-          not see which ones you had just done.
-
-        A third one — `.alert-item.focused` (`:138-141`), a brand ring on the rows of the
-        selected vehicle — was restored by the parity pass and **removed again after
-        acceptance testing**. It reported a fact this page cannot explain. In v1.0.0 that
-        rule lived in an alert drawer *beside the map*, where the selection was visible and
-        the operator had just made it. Here the page is reached from the sidebar and offers
-        no selection control at all, so the ring marked whichever vehicle
-        `ensureSelectedDevice()` had picked — the alphabetically first one on a cold load,
-        or whatever was last clicked on 设备, possibly minutes ago on another page. Manual
-        review read it as rows lighting up at random, which is the correct reading: nothing
-        on screen accounted for it. A cue whose cause is off-screen is noise, however
-        faithful it is to the original.
+        The row carries the severity treatment and ignored state so the badge is not the only cue.
+        A badge answers how serious the message is; the row treatment remains visible before the
+        operator reads the details. Ignored rows fade because bulk handling needs a clear result for
+        every affected occurrence. The page does not add a selected-device highlight: it has no
+        selection control, so an off-screen device selection would make unrelated rows appear active.
       -->
           <li
             v-for="alert in pageRows"
@@ -816,7 +756,7 @@ watch(() => canAck.value && fleet.state.realtime.apiReady, runLegacyMigration);
  * on a runtime severity, and Tailwind only sees literal strings. Every value is a token,
  * so this follows the theme — no `dark:` here and there should not be.
  *
- * v1.0.0 tinted only the border (`alert-drawer.css:126-136`). Kept as a border tint here
+ * the previous console tinted only the border (`alert-drawer.css:126-136`). Kept as a border tint here
  * too rather than promoted to a background: the row already sits on `surface-raised`
  * inside a list of siblings, and a filled row at three severities turns the page into a
  * colour chart. The border is enough to group them at a glance.

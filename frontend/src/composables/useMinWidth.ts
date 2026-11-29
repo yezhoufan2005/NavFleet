@@ -1,7 +1,7 @@
 import { onScopeDispose, readonly, ref } from "vue";
 
 /**
- * Viewport scale, matching `docs/frontend-ia.md` §3.3 and the `--breakpoint-*`
+ * Viewport scale, matching the current route structure §3.3 and the `--breakpoint-*`
  * tokens in `styles/ramp.css`.
  *
  * The two ends are a tablet and a wall display, not a phone: a fleet console is
@@ -29,7 +29,7 @@ export type BreakpointName = keyof typeof BREAKPOINTS;
  * Reactive `min-width` test for one breakpoint. Returns a readonly ref that is
  * `true` while the viewport is at least that wide.
  *
- * The listener is torn down with the owning scope. The v1.0.0 `useTheme` registered
+ * The listener is torn down with the owning scope. The the previous console `useTheme` registered
  * a `matchMedia` listener and never removed it, which is harmless in a singleton
  * and wrong in something a component calls.
  */

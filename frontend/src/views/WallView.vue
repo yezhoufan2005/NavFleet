@@ -4,7 +4,7 @@
  *
  * Nobody "navigates to the wall display": a screen is mounted, pointed at this
  * address once with a kiosk credential, and left for months. Everything
- * about it follows from that (`docs/frontend-ia.md` §4):
+ * about it follows from that (the current route structure §4):
  *
  * - **No shell.** `meta.bare` (see the router) keeps the sidebar, top bar and session
  *   menu off the screen, and the whole page is `pointer-events: none` — a wall is
@@ -23,6 +23,7 @@
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import GpsMap from "@/components/map/GpsMap.vue";
+import FleetUnavailable from "@/components/FleetUnavailable.vue";
 import { useFleetStore } from "@/stores/fleet";
 import { useNowTicker } from "@/composables/useNowTicker";
 import { alertHeadline, formatDateTime } from "@/lib/fleet";
@@ -58,6 +59,9 @@ const serverTimeLabel = computed(() =>
   fleet.state.serverUpdatedAt ? formatDateTime(fleet.state.serverUpdatedAt) : "--",
 );
 
+/** Before any snapshot the counts are all zero, and 「全部在线 · 无告警级」 would be a claim. */
+const unavailable = computed(() => fleet.dataState === "unavailable");
+
 const tiles = computed(() =>
   buildWallTiles(
     {
@@ -69,6 +73,8 @@ const tiles = computed(() =>
     fleet.groupedAlerts.critical.length,
     fleet.groupedAlerts.warning.length,
     fleet.formations.length,
+  ).map((tile) =>
+    unavailable.value ? { ...tile, value: "--", note: "--", tone: "muted" as const } : tile,
   ),
 );
 
@@ -150,9 +156,14 @@ watch(activeAlerts, () => {
 
       <aside class="wall-alerts" aria-label="活跃消息">
         <h2 class="wall-alerts-title">
-          活跃消息<span class="wall-alerts-count">{{ activeAlerts.length }}</span>
+          活跃消息<span class="wall-alerts-count">{{
+            unavailable ? "--" : activeAlerts.length
+          }}</span>
         </h2>
-        <p v-if="activeAlerts.length === 0" class="wall-alerts-empty">全部正常，当前无活跃消息</p>
+        <FleetUnavailable v-if="unavailable" bare class="wall-alerts-empty" />
+        <p v-else-if="activeAlerts.length === 0" class="wall-alerts-empty">
+          全部正常，当前无活跃消息
+        </p>
         <div v-else ref="viewport" class="wall-alerts-viewport">
           <div
             class="wall-alerts-track"

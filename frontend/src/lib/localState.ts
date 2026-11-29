@@ -48,7 +48,7 @@ const LABELS: Readonly<Record<string, string>> = {
   "navfleet:sidebar": "侧栏宽窄",
   "navfleet:device-layout": "设备页版式（列表 / 地图）",
   "navfleet:map-mode": "地图底图（GPS / 场景）",
-  "navfleet:acked-alerts": "已确认消息",
+  "navfleet:acked-alerts": "已忽略消息（旧数据）",
   "navfleet:alert-sound-muted": "告警声音：静音",
   "navfleet:alert-sound-volume": "告警声音：音量",
   "navfleet:alert-sound-quiet": "告警声音：免打扰",
@@ -96,7 +96,7 @@ export const readStoredState = (): StoredEntry[] =>
  * **categories**, and deliberately left theme / map mode / device layout / sound
  * preferences alone. The port replaced that with one 全清 button, which is not the same
  * capability with a nicer label — it is a strictly more destructive action offered in
- * place of a narrower one. Per-key clearing is finer than v1.0.0's categories rather than
+ * place of a narrower one. Per-key clearing is finer than the previous console's categories rather than
  * a reconstruction of them, because the inventory here is *discovered*, and a category
  * list would be exactly the hand-kept thing this file's header argues against.
  *

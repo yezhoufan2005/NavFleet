@@ -3,7 +3,7 @@ import { expect, signIn, test } from "../support/fixtures";
 /**
  * Shell behaviour, in a real browser.
  *
- * These are not equivalence tests — v1.0.0 has none of this — so they live in their
+ * These are not equivalence tests — the previous console has none of this — so they live in their
  * own spec rather than being bolted onto a shared one. What they cover is
  * specifically the part unit tests cannot: focus actually moving, Escape actually
  * dismissing, a preference actually surviving a page load, and a deep link actually

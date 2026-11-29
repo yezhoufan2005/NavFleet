@@ -285,7 +285,7 @@ export const batteryCsv = (report: AvailabilityReport, nameOf: DeviceNameOf): st
   );
 
 /**
- * 消息统计（`/reports/alerts`）导出为 CSV，补齐与可用率导出的对等能力（1.6.1）。
+ * 消息统计（`/reports/alerts`）导出为 CSV，补齐与可用率导出的对等能力（）。
  *
  * 报表是聚合而非逐行明细，所以用长表（分组/项/数值）把页面显示的一切都装进一个文件：严重度分布、
  * 设备 Top-N、按天频次，加上顶部 KPI（总数 / 认领率·忽略率·自动恢复率 / 持续时长）。处置三率为 null
@@ -298,8 +298,7 @@ export const buildAlertStatsCsv = (report: AlertStatsReport, nameOf: DeviceNameO
     lines.push([group, item, value].map(csvField).join(","));
   };
 
-  // Percent and whole seconds, as the page shows them; 持续时长 is onset → cleared, not a response
-  // time to a human acknowledgement, so it does not say 处理.
+  // Duration is onset → cleared, not the time until a human handles the message.
   const seconds = (ms: number | null): number | "" => (ms === null ? "" : Math.round(ms / 1000));
   const percent = (value: number | null): string =>
     value === null ? "" : (value * 100).toFixed(1);

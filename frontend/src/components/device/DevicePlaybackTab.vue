@@ -2,14 +2,14 @@
 /**
  * 历史回放 — a tab on the device, not a page of its own.
  *
- * That is the whole point of moving it. v1.0.0 had `/history` with its own device
+ * That is the whole point of moving it. the previous console had `/history` with its own device
  * picker, so an engineer who had just looked at a vehicle's live state had to choose
  * that same vehicle a second time to see where it had been; the audit of the old front
  * end counted that as half of the six-step flow that never answered the question.
  * Here the device is already decided by the route, and the window is the only thing
  * left to choose.
  *
- * ## What changed against v1.0.0, and why
+ * ## What changed against the previous console, and why
  *
  * - **There is no 最大点数 input.** Its `min`/`max` never constrained anything (no
  *   `<form>`), and the server clamps to its own `MAX_HISTORY_POINTS` regardless — so
@@ -19,11 +19,11 @@
  *   **states the span actually covered** and, when the window held more than the cap,
  *   how many of how many samples it is showing.
  * - **It is a `<form>`, it loads on arrival, and the presets query immediately.**
- *   Three separate v1.0.0 dead ends: Enter did nothing, the page opened empty, and a
+ *   Three separate the previous console dead ends: Enter did nothing, the page opened empty, and a
  *   preset filled the inputs but left you to press the button.
  * - **from > to is rejected before the request**, rather than surfacing as a 400 that
  *   reads "加载失败".
- * - **Changing device resets playback.** v1.0.0 had no `watch` on its picker, so the
+ * - **Changing device resets playback.** the previous console had no `watch` on its picker, so the
  *   previous vehicle's samples kept playing under the new vehicle's name and scene.
  * - **Dragging the slider pauses.** Scrubbing while the timer keeps firing means the
  *   playhead fights the pointer.
@@ -123,7 +123,7 @@ const toLocalInput = (at: Date): string =>
  * `slice(0, 16)` floors the value, so 「最近 1 小时」 issued at 23:14:37 asked for a
  * window ending 23:14:00 and silently dropped the last 37 seconds. On a live monitoring
  * console that is precisely the wrong end to truncate — the newest samples are the ones
- * someone opened the tab for. v1.0.0 had the same flooring and hid it behind a button
+ * someone opened the tab for. the previous console had the same flooring and hid it behind a button
  * you pressed later.
  */
 const END_OF_MINUTE_MS = 60_000 - 1;

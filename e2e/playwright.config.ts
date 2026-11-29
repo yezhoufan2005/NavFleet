@@ -17,13 +17,11 @@ import {
 const SPECS = /\.spec\.ts$/;
 
 /**
- * Escape hatch for a machine whose bundled-browser download will not complete — set
- * `E2E_BROWSER_CHANNEL=chrome` to run against an installed Chrome instead. Left
- * unset everywhere it matters (CI included), so the pinned build stays the one the
- * suite is judged on; this exists only so a stalled download does not mean "cannot
- * verify locally", which has now cost two investigations.
+ * Local runs automatically use an installed Chrome when available; set
+ * `E2E_BROWSER_CHANNEL=chrome` to force that choice. CI leaves the channel unset so the pinned
+ * Playwright Chromium remains the reproducible browser for the suite.
  */
-const BROWSER_CHANNEL = process.env.E2E_BROWSER_CHANNEL ?? undefined;
+const BROWSER_CHANNEL = process.env.E2E_BROWSER_CHANNEL ?? (!process.env.CI ? "chrome" : undefined);
 
 /**
  * End-to-end suite: real backend + real vite dev server, driven through

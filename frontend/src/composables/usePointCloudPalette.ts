@@ -18,7 +18,7 @@ import { useTheme } from "@/composables/useTheme";
  * drawn rather than a restatement of it.
  */
 
-/** v1.0.0's dark values, for the case where no stylesheet has loaded yet. */
+/** the previous console's dark values, for the case where no stylesheet has loaded yet. */
 const FALLBACK: PointCloudPalette = {
   obstacle: [182, 237, 255],
   floor: [108, 132, 148],

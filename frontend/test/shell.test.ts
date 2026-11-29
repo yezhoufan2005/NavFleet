@@ -227,7 +227,7 @@ describe("session states", () => {
   });
 
   it("refuses to submit an empty form and explains why", async () => {
-    // v1.0.0 returned silently from the handler, so on a browser that had not
+    // the previous console returned silently from the handler, so on a browser that had not
     // enforced `required` the button looked dead.
     fetchMock.mockResolvedValue(new Response(null, { status: 401 }));
     const wrapper = await mountApp();
@@ -339,7 +339,7 @@ describe("the alert badge in the navigation", () => {
     wrapper.findAll("nav[aria-label='主导航'] a").find((link) => link.text().includes("消息"))!;
 
   it("tells the operator something is waiting without leaving the page", async () => {
-    // v1.0.0 had this (`frontend/src/App.vue:123-126`) and the port dropped it: on 设备 /
+    // the previous console had this (`frontend/src/App.vue:123-126`) and the port dropped it: on 设备 /
     // 报表 / 管理 there was no way to know anything had arrived. What is lost is
     // "knowing whether to switch pages without switching pages".
     const wrapper = await withAlerts();
@@ -584,8 +584,7 @@ describe("recovering from a dead backend", () => {
     wrapper.findAll("header button").find((b) => b.text() === "重试");
 
   it("offers a retry beside the badge that reports the problem", async () => {
-    // `retryBootstrap` and `connectRealtime` were exported with no callers, so when the
-    // backend came back the only way to recover was to reload the page.
+    // Without it, the only way to recover when the backend came back was to reload the page.
     const wrapper = await withDeadBackend();
 
     expect(wrapper.text()).toContain("后端离线");

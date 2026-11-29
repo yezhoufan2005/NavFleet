@@ -14,7 +14,7 @@
  * first real use of the primitive library the design system committed to, so it is
  * also the cheapest place to find out it does not fit.
  *
- * ## One deliberate change from v1.0.0
+ * ## One deliberate change from the previous console
  *
  * There, 退出 was a bare button in the header. It now sits inside this menu, which
  * costs the e2e logout case one extra step (open the menu, then click). That is the

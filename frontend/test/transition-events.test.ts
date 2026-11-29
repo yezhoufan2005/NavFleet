@@ -1,5 +1,6 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
+import { fleetApi } from "@/lib/fleet";
 
 /**
  * The four transition events the backend has always broadcast and nothing consumed:
@@ -52,13 +53,21 @@ const send = (type: string, payload: unknown): void => {
 
 const messages = (): string[] => notified.map((entry) => entry.message);
 
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
 describe("transition events", () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     setActivePinia(createPinia());
     notified.length = 0;
     capturedOnMessage = null;
     const store = useFleetStore();
-    store.connectRealtime();
+    vi.spyOn(fleetApi, "getScenes").mockResolvedValue({ items: [] });
+    vi.spyOn(fleetApi, "getSnapshot").mockResolvedValue({
+      devices: [deviceFrame("agv-a01", "A01 巡检车"), deviceFrame("agv-b07", "B07 巡检车")],
+    });
+    await store.bootstrap();
     // A fleet to name in the toasts. Sent as a snapshot, which is what a real
     // connection receives first.
     send("fleet.snapshot", {
@@ -178,8 +187,7 @@ describe("transition events", () => {
 
 describe("disposition events", () => {
   // These carry no `alert` object and never toast — they only reconcile the overlay so every open
-  // console reflects the handling state, the moment any operator does it. The overlay currently
-  // tracks the "ignored" disposition (the old confirm's reinterpretation).
+  // console reflects the handling state, the moment any operator does it.
   it("records who handled it, silently", () => {
     const store = useFleetStore();
     send("alert.disposition", {
@@ -190,8 +198,8 @@ describe("disposition events", () => {
       ignoredAt: "2026-01-01T00:00:00.000Z",
     });
 
-    expect(store.isAlertAcked("agv-a01", "err-1")).toBe(true);
-    expect(store.getAck("agv-a01", "err-1")?.ackedBy).toBe("operator-b");
+    expect(store.getDisposition("agv-a01", "err-1")).toBe("ignored");
+    expect(store.getDispositionEntry("agv-a01", "err-1")?.ignoredBy).toBe("operator-b");
     // Reconciliation is not a transition, so it says nothing.
     expect(messages()).toEqual([]);
   });
@@ -205,7 +213,7 @@ describe("disposition events", () => {
       ignoredBy: "operator-b",
       ignoredAt: "2026-01-01T00:00:00.000Z",
     });
-    expect(store.isAlertAcked("agv-a01", "err-1")).toBe(true);
+    expect(store.getDisposition("agv-a01", "err-1")).toBe("ignored");
 
     send("alert.disposition", {
       deviceId: "agv-a01",
@@ -214,7 +222,7 @@ describe("disposition events", () => {
       ignoredBy: null,
       ignoredAt: null,
     });
-    expect(store.isAlertAcked("agv-a01", "err-1")).toBe(false);
+    expect(store.getDisposition("agv-a01", "err-1")).toBe("unhandled");
   });
 
   it("drops the overlay entry when its occurrence clears (a re-fire starts unhandled)", () => {
@@ -226,7 +234,7 @@ describe("disposition events", () => {
       ignoredBy: "operator-b",
       ignoredAt: "2026-01-01T00:00:00.000Z",
     });
-    expect(store.isAlertAcked("agv-a01", "info-1")).toBe(true);
+    expect(store.getDisposition("agv-a01", "info-1")).toBe("ignored");
 
     // Any severity — 提示 never toasts, but its clear must still close the occurrence.
     send("alert.cleared", {
@@ -234,7 +242,7 @@ describe("disposition events", () => {
       deviceId: "agv-a01",
       alertId: "info-1",
     });
-    expect(store.isAlertAcked("agv-a01", "info-1")).toBe(false);
+    expect(store.getDisposition("agv-a01", "info-1")).toBe("unhandled");
   });
 
   it("ignores a disposition frame with no alert id", () => {
@@ -244,6 +252,6 @@ describe("disposition events", () => {
       ignoredBy: "x",
       ignoredAt: "y",
     });
-    expect(store.isAlertAcked("agv-a01", "err-1")).toBe(false);
+    expect(store.getDisposition("agv-a01", "err-1")).toBe("unhandled");
   });
 });

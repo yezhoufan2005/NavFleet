@@ -438,6 +438,17 @@ broker 已关闭匿名访问，所以这一组是**唯一没有安全默认值�
 | `LOG_LEVEL`       | `info` | pino 日志级别：trace/debug/info/warn/error/fatal                 |
 | `METRICS_ENABLED` | `true` | 是否暴露 `GET /metrics`（Prometheus 文本，未鉴权，仅供内网抓取） |
 
+### 8.2.3 外发与报表变量
+
+| 变量                  | 默认值          | 说明                                                                |
+| --------------------- | --------------- | ------------------------------------------------------------------- |
+| `NOTIFY_TIMEOUT_MS`   | `5000`          | 单次外发尝试的超时时间；超时进入重试策略                            |
+| `NOTIFY_MAX_ATTEMPTS` | `3`             | 外发最多尝试次数，包含第一次发送                                    |
+| `REPORT_TIMEZONE`     | `Asia/Shanghai` | 报表切日、定时报表发送时刻和外发静默窗口使用的 IANA 时区            |
+| `KIOSK_REFRESH_TTL`   | `180d`          | kiosk 账号 refresh 会话的最长有效期；普通账号使用 `JWT_REFRESH_TTL` |
+
+外发渠道和定时报表不把 URL 或 SMTP 连接串写进运行期 JSON。配置文件只保存 `urlEnv` / `smtpEnv` 的环境变量名，实际值由部署环境提供；变量为空时该渠道不发送。
+
 ### 8.3 Mongo 变量
 
 | 变量                         | 默认值    | 说明                   |

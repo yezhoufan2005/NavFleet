@@ -61,7 +61,7 @@ afterEach(() => {
 
 describe("configuration", () => {
   it("reports missing credentials and names the file to edit", async () => {
-    // v1.0.0's message named `frontend/.env`, which is a different project from this
+    // the previous console's message named `frontend/.env`, which is a different project from this
     // console — so following it edited a file that has no effect here.
     const amap = await loadModule({ key: "", code: "" });
 
