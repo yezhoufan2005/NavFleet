@@ -673,7 +673,7 @@ describe("the toast's undo button", () => {
   it("runs the action and dismisses itself", async () => {
     const undone = vi.fn();
     const host = mount(NotificationHost);
-    useNotifications().notify("已确认 3 条告警", {
+    useNotifications().notify("已处理 3 条消息", {
       action: { label: "撤销", handler: undone },
     });
     await flushPromises();
@@ -739,7 +739,7 @@ describe("what a row says without being read", () => {
     // The title names the channel; the source says the vehicle reported it, once, not the
     // channel a second time.
     for (const row of rows.slice(0, 3)) {
-      expect(row.text()).toContain("车端报码");
+      expect(row.text()).toContain("设备报码");
     }
     expect(rows[0]!.text().match(/告警报码/g)).toHaveLength(1);
   });

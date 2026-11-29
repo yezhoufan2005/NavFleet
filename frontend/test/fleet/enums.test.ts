@@ -27,7 +27,7 @@ describe("formatEnum", () => {
 
 describe("describeEnum", () => {
   it("returns the description for a known code", () => {
-    expect(describeEnum(1, controlModeMap)).toBe("车辆由控制器自动接管");
+    expect(describeEnum(1, controlModeMap)).toBe("设备由控制器自动接管");
   });
 
   it("returns undefined for empty or unknown values", () => {

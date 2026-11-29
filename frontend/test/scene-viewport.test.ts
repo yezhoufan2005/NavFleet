@@ -180,7 +180,7 @@ describe("the first view", () => {
 
   it("locates the selected vehicle rather than opening on the whole scene", () => {
     // Opening on the scene fit left the vehicle wherever it happened to be, so the
-    // first thing an operator did on every visit was hunt for it and click 定位车辆.
+    // first thing an operator did on every visit was hunt for it and click 定位设备.
     const { api } = mountViewport({
       device: { deviceId: "agv-01", fusionLoc: { x: 20, y: 10 } },
     });
@@ -443,7 +443,7 @@ describe("follow mode", () => {
     expect(api.viewport.offsetX).toBe(startX);
   });
 
-  it("turns off when 适应场景 or 定位车辆 is used (they conflict with follow)", () => {
+  it("turns off when 适应场景 or 定位设备 is used (they conflict with follow)", () => {
     const { api } = mountViewport({
       device: { deviceId: "agv-01", fusionLoc: { x: 20, y: 10 } },
     });

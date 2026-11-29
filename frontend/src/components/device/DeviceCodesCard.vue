@@ -149,7 +149,7 @@ const rows = computed(() =>
             v-if="row.described.unknown"
             class="m-0 rounded-xs bg-warning-wash px-2 py-1 text-xs text-warning-ink"
           >
-            该报码不在当前字典中 —— 显示的是车端原文，含义未经解释
+            该报码不在当前字典中 —— 显示的是设备原文，含义未经解释
           </p>
         </div>
 

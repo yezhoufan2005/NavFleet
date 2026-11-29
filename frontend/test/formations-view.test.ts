@@ -77,7 +77,7 @@ describe("FormationsView — list", () => {
 });
 
 describe("FormationsView — create", () => {
-  it("选中车辆后保存，把整份编队数组写回", async () => {
+  it("选中设备后保存，把整份编队数组写回", async () => {
     const put = vi.spyOn(fleetApi, "putFormationConfig").mockResolvedValue({
       formations: [
         ...FORMATIONS,
@@ -107,7 +107,7 @@ describe("FormationsView — create", () => {
     expect(arg.find((f) => f.formationId === "f-b")!.deviceIds.length).toBeGreaterThan(0);
   });
 
-  it("未选车辆时被前端拦下", async () => {
+  it("未选设备时被前端拦下", async () => {
     const put = vi.spyOn(fleetApi, "putFormationConfig");
     const wrapper = await mountView();
 

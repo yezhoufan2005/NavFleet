@@ -90,7 +90,7 @@ describe("route table", () => {
       // The 管理 deep links the two pages used to live at, kept as redirects for old bookmarks.
       { path: "/admin/users", name: undefined, title: undefined },
       { path: "/admin/roles", name: undefined, title: undefined },
-      // 部署 — deployment config (information architecture): 车辆 / 编队 / 场景 / 报码字典, each gated on its own
+      // 部署 — deployment config (information architecture): 设备 / 编队 / 场景 / 报码字典, each gated on its own
       // capability. 车辆 is the `""` child (shares /deploy), so the nav item stays lit on all tabs;
       // the section admits any-of the four write capabilities.
       { path: "/deploy", name: undefined, title: "部署" },

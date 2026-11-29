@@ -164,7 +164,7 @@ describe("报码解读", () => {
     expect(section.text()).toContain("路径规划超时");
     expect(section.text()).toContain("目标点被占据");
     expect(section.text()).toContain("重新派发");
-    // The card reads the codebook, not the firmware string (车端上报 was dropped from it).
+    // The card reads the codebook, not the firmware string (设备上报 was dropped from it).
     expect(section.text()).not.toContain("路径规划超时，已触发急停");
   });
 

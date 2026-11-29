@@ -14,7 +14,7 @@ export type EnumMap = Record<string, EnumEntry>;
 
 export const controlModeMap: EnumMap = {
   "0": { label: "待命 / 人工", description: "当前未进入自动控制" },
-  "1": { label: "自动驾驶", description: "车辆由控制器自动接管" },
+  "1": { label: "自动驾驶", description: "设备由控制器自动接管" },
   "2": { label: "遥控接管", description: "当前处于远程接管状态" },
   "3": { label: "紧急停止", description: "控制器触发了安全保护" },
 };

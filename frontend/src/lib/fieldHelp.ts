@@ -60,7 +60,7 @@ export const FIELD_HELP = {
   },
   codebook: {
     code: "四位报码规则：第一位是通道（1 提示 / 2 预警 / 5 告警），第二位是子系统，后两位是具体状况",
-    channel: "车端从哪个字段上报该码：提示走 infoCode、预警走 warningCode、告警走 errorCode",
+    channel: "设备从哪个字段上报该码：提示走 infoCode、预警走 warningCode、告警走 errorCode",
     impact: "按 VDA 5050 描述「设备需求」：无影响 → 留意 → 尽快处理 → 任务受阻 → 需人工介入",
     subsystem: "故障所属的功能域，如导航与定位、电源与电池、安全等",
     description: "该码代表的原因或状况（对应 VDA 5050 的 errorDescription）",
@@ -75,9 +75,9 @@ export const FIELD_HELP = {
     lidarLoc: "激光雷达匹配得到的位姿；同融合定位相差较大时，通常表明定位漂移",
     omega: "车体绕竖直轴转动的角速度（rad/s）",
     soc: "电池荷电状态（SOC），即剩余电量百分比",
-    platformTask: "调度平台下发侧记录的任务状态；同车端任务不一致时，可能说明下发没有生效",
-    task: "车端上报的当前任务内容（编号、起止位置、进度）；本平台只读展示，不调度、不下发任务",
-    speedLimit: "当前生效的限速（m/s）、降到限速所用的时间（s）与发出限速的车端模块",
+    platformTask: "调度平台下发侧记录的任务状态；同设备任务不一致时，可能说明下发没有生效",
+    task: "设备上报的当前任务内容（编号、起止位置、进度）；本平台只读展示，不调度、不下发任务",
+    speedLimit: "当前生效的限速（m/s）、降到限速所用的时间（s）与发出限速的设备模块",
     heading: "GPS 上报的航向角（°，正北为0、顺时针）；和位姿朝向 yaw（rad）不是同一量",
   },
   report: {

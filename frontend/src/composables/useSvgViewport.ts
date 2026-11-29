@@ -347,7 +347,7 @@ export function useSvgViewport(options: UseSvgViewportOptions) {
   function resetView(): void {
     if (!sceneReady.value) return;
     // 适应场景 is a one-shot framing, which conflicts with follow (a continuous state) —
-    // so it ends follow, same as 定位车辆 and a manual pan.
+    // so it ends follow, same as 定位设备 and a manual pan.
     following.value = false;
 
     const scene = resolvedScene.value;
@@ -444,7 +444,7 @@ export function useSvgViewport(options: UseSvgViewportOptions) {
    * Locating the vehicle before falling back to the scene fit is deliberate. Opening
    * on the whole scene left the vehicle wherever it happened to be — measured 276px
    * off-centre and 59px from the right edge — so the first thing an operator did on
-   * every visit was hunt for it and click 定位车辆. Note this is *not* a return to
+   * every visit was hunt for it and click 定位设备. Note this is *not* a return to
    * the earlier behaviour where resetting also zoomed in on the vehicle: `resetView`
    * (适应场景) still fits the scene, which is what that button should mean; only the
    * initial view changed.

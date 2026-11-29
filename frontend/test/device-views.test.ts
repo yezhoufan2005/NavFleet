@@ -316,7 +316,7 @@ describe("what else the scene map draws", () => {
 
   it("responds to the two view controls", async () => {
     // The map already opens focused on the vehicle, so 适应场景 is the one that moves
-    // first — and 定位车辆 has to bring it back.
+    // first — and 定位设备 has to bring it back.
     const wrapper = await mountScene();
     const zoom = () => wrapper.text().match(/缩放\s*([\d.]+)x/)?.[1];
     const focused = zoom();

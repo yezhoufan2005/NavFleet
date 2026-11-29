@@ -136,7 +136,7 @@ describe("DeviceRowCard active-code pills (item 8)", () => {
 });
 
 describe("DeviceRowCard task", () => {
-  it("adds the reported step to 车端任务 and puts the id and route on hover", async () => {
+  it("adds the reported step to 设备任务 and puts the id and route on hover", async () => {
     const wrapper = await mountCard([], {
       taskStatus: 1,
       task: {

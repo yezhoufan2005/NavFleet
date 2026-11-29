@@ -5,7 +5,7 @@ import { SEEDED_ALERTING } from "../support/seed";
 
 /**
  * The alert centre in a real browser. Two of these can only be checked here: a URL that
- * survives a reload, and an acknowledgement that survives one — the latter now because it is
+ * survives a reload, and an disposition that survives one — the latter now because it is
  * written to the backend, not because a localStorage entry outlived the tab.
  *
  * The equivalence question ("does it do what the previous console did") is answered by the shared
@@ -21,9 +21,9 @@ import { SEEDED_ALERTING } from "../support/seed";
 const faulted = SEEDED_ALERTING;
 
 /**
- * Undo any acknowledgement left on the backend by an earlier test.
+ * Undo any disposition left on the backend by an earlier test.
  *
- * Acknowledgement is server-backed, and this suite runs `workers: 1` against
+ * Disposition is server-backed, and this suite runs `workers: 1` against
  * one long-lived backend — so, unlike the old per-browser localStorage, an ack made in one
  * test would otherwise stay for the next and hide the vehicle it expects to find. Reading the
  * active alerts back and unacking each restores the pristine, unacked fleet every test assumes.
@@ -53,7 +53,7 @@ test.describe("console alerts", () => {
   });
 
   // Leave the shared backend as we found it, so a later spec file does not inherit a
-  // hidden (acknowledged) alert.
+  // hidden (handled) alert.
   test.afterEach(async ({ page }) => {
     await resetAcks(page);
   });
@@ -98,7 +98,7 @@ test.describe("console alerts", () => {
     );
   });
 
-  test("no longer claims acknowledgement is browser-local", async ({ page }) => {
+  test("no longer claims disposition is browser-local", async ({ page }) => {
     // The limitation the page used to state out loud is gone; the sentence would now be a lie.
     await expect(page.getByText("只保存在本浏览器")).toHaveCount(0);
   });

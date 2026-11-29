@@ -10,7 +10,7 @@
  * The headline section is **报码解读**, and it is the first thing here for a reason:
  * the previous console printed `5102` and whatever string the firmware attached, so the number
  * meant nothing until someone who knew the vehicle explained it. The dictionary in
- * `lib/fleet` turns it into 含义 + 处理建议 + **车辆还能做什么** — that last
+ * `lib/fleet` turns it into 含义 + 处理建议 + **设备还能做什么** — that last
  * one is VDA 5050's model, and it is the part a dispatcher can act on.
  *
  * Every panel is always rendered, and a field the vehicle has no value for reads 缺失
@@ -137,7 +137,7 @@ const vehicleRows = computed<Row[]>(() => {
 /** The two task status enums; what the task *is* lives in the 当前任务 card at the top. */
 const taskRows = computed<Row[]>(() => [
   {
-    label: "车端任务",
+    label: "设备任务",
     value: orMissing(formatEnum(device.value?.taskStatus, taskStatusMap)),
     title: describeEnum(device.value?.taskStatus, taskStatusMap),
   },

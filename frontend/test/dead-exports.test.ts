@@ -15,7 +15,7 @@ import { join, relative, resolve } from "node:path";
  * | --- | --- | --- |
  * | store | `sortedFormations` / `selectFormation` / `clearFormationSelection` | the formation filter, never built |
  * | store | `retryConnection` | the offline self-rescue panel |
- * | composable | `cycleTheme` / `acknowledgedCount` / `clearAll` | a theme shortcut, two counts, two clear buttons |
+ * | composable | `cycleTheme` / `handledCount` / `clearAll` | a theme shortcut, two counts, two clear buttons |
  * | token | `--color-ros-lanelet-bg` / `--color-map-scale` | a lanelet backdrop, a scale bar |
  *
  * It was never a coincidence: **the logic layer was ported whole and the control that
@@ -110,7 +110,7 @@ const composableSurfaces = (): Module[] =>
 /**
  * What a composable hands back, which is **not** the same as what it exports.
  *
- * This is where the pattern actually lived. `cycleTheme`, `acknowledgedCount` and
+ * This is where the pattern actually lived. `cycleTheme`, `handledCount` and
  * `clearAll` were never ES exports — they were keys on the object returned by a composable,
  * so a check that reads only `export` statements walks straight past the clearest examples
  * the parity pass found. Every `return { … }` block in
@@ -266,14 +266,14 @@ describe("every export has a non-test consumer", () => {
   });
 
   it("holds for what every composable hands back", () => {
-    // The tier that matters most: `cycleTheme`, `acknowledgedCount` and `clearAll` were
+    // The tier that matters most: `cycleTheme`, `handledCount` and `clearAll` were
     // all keys on a returned object rather than ES exports, so a check that reads only
     // `export` statements walks past the three clearest cases the parity pass found.
     expect(check(returnedSurfaces(), "member")).toEqual([]);
   });
 
   it("holds for every composable", () => {
-    // `cycleTheme`, `acknowledgedCount`, `clearAll` and `clearSavedSceneViews` were all
+    // `cycleTheme`, `handledCount`, `clearAll` and `clearSavedSceneViews` were all
     // dead here. Three were deleted and one was wired up; this is what keeps the next one
     // from lasting a whole phase.
     expect(check(composableSurfaces())).toEqual([]);

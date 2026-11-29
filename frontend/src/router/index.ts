@@ -303,9 +303,9 @@ const routes: RouteRecordRaw[] = [
   { path: "/admin/users", redirect: { name: "access-users" } },
   { path: "/admin/roles", redirect: { name: "access-roles" } },
   {
-    // 部署 — deployment config, a top-level section (information architecture): 车辆 / 编队 / 场景 / 报码字典, folded
+    // 部署 — deployment config, a top-level section (information architecture): 设备 / 编队 / 场景 / 报码字典, folded
     // out of 管理. Its tabs each gate on their own capability (vehicles / formations / scenes /
-    // codebook :write); the section admits anyone holding ANY of them (meta.capabilities). 车辆 is
+    // codebook :write); the section admits anyone holding ANY of them (meta.capabilities). 设备 is
     // the `""` child (renders at /deploy, so the nav item stays lit on every tab, as with /devices)
     // and is gated by the section any-of rather than vehicles:write alone, so a caller holding only
     // one of the other writes is not bounced to 总览: its `beforeEnter` sends them on to their tab.
@@ -343,7 +343,7 @@ const routes: RouteRecordRaw[] = [
         component: () => import("@/views/admin/VehiclesView.vue"),
         meta: { capabilities: DEPLOY_CAPABILITIES },
         // The section's landing, which the nav entry links to. A caller without vehicles:write is
-        // sent on to the first tab they hold rather than shown a 车辆 page whose data they may not read.
+        // sent on to the first tab they hold rather than shown a 设备 page whose data they may not read.
         beforeEnter: (to) => {
           const { can } = useAuth();
           if (can("vehicles:write")) return true;
