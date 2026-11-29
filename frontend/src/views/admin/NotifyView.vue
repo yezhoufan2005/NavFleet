@@ -27,7 +27,7 @@ import { useLatestRequest } from "@/composables/useLatestRequest";
 import { useDirtySnapshot } from "@/composables/useDirtySnapshot";
 import { useRoute, useRouter } from "vue-router";
 import { dateInputDaysAgo, dateInputToday, localDayBounds } from "@/lib/dateRange";
-import { fleetApi } from "@/lib/fleet";
+import { fleetApi, formatDateTime } from "@/lib/fleet";
 import {
   NOTIFY_CHANNEL_TYPES,
   NOTIFY_SEVERITIES,
@@ -270,8 +270,7 @@ onBeforeUnmount(() => {
   clearTimeout(searchTimer);
 });
 
-const formatTime = (iso: string): string =>
-  new Date(iso).toLocaleString("zh-CN", { hour12: false });
+const formatTime = (iso: string): string => formatDateTime(iso);
 
 const severitiesLabel = (severities: string[]): string =>
   severities.map((s) => severityLabel(s)).join(" / ") || "无";

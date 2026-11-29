@@ -41,6 +41,7 @@ import {
 import { SEVERITY_BADGE, SEVERITY_LABELS } from "@/lib/severity";
 import { compileSearch } from "@/lib/searchQuery";
 import { loadErrorMessage } from "@/lib/errorMessages";
+import { localDayBounds, dateInputDaysAgo } from "@/lib/dateRange";
 
 const route = useRoute();
 const fleet = useFleetStore();
@@ -137,14 +138,8 @@ const serverDevice = computed(() => (deviceFilter.value.length === 1 ? deviceFil
 const fromParam = computed(() => readParam("from"));
 const toParam = computed(() => readParam("to"));
 const queryWindow = computed<{ from?: string; to?: string }>(() => {
-  const result: { from?: string; to?: string } = {};
-  // Default to the last 10 days when no 起 is set — the window the history covers out of the box.
-  // An explicit 起 reaches further back; the cap then applies within whatever window is asked.
-  result.from = fromParam.value
-    ? new Date(`${fromParam.value}T00:00:00`).toISOString()
-    : new Date(Date.now() - HISTORY_DAYS * 24 * 60 * 60 * 1000).toISOString();
-  if (toParam.value) result.to = new Date(`${toParam.value}T23:59:59.999`).toISOString();
-  return result;
+  const defaults = localDayBounds(fromParam.value || dateInputDaysAgo(HISTORY_DAYS), toParam.value);
+  return defaults;
 });
 watch([fromParam, toParam, serverDevice], () => void load());
 

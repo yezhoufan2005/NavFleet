@@ -11,7 +11,7 @@
  */
 import { computed, onMounted, ref, watch, nextTick } from "vue";
 import { useDirtySnapshot } from "@/composables/useDirtySnapshot";
-import { fleetApi, type AdminUser, type SessionRecordView } from "@/lib/fleet";
+import { fleetApi, formatDateTime, type AdminUser, type SessionRecordView } from "@/lib/fleet";
 import type { UserRole } from "@navfleet/shared";
 import PageHeader from "@/components/PageHeader.vue";
 import UiLoading from "@/components/ui/UiLoading.vue";
@@ -346,8 +346,7 @@ const toggleSessions = (username: string): void => {
   void loadSessions(username);
 };
 
-const formatTime = (iso: string | null): string =>
-  iso ? new Date(iso).toLocaleString("zh-CN", { hour12: false }) : "—";
+const formatTime = (iso: string | null): string => (iso ? formatDateTime(iso) : "--");
 
 // Unsaved-changes guard for the dialog: snapshot the form once it is filled, so Esc / a backdrop
 // click asks before discarding edits (see UiModal `dirty`).

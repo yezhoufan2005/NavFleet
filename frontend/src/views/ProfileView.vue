@@ -23,7 +23,7 @@ import {
   type Capability,
   type UserRole,
 } from "@navfleet/shared";
-import { formatStamp, type SessionRecordView } from "@/lib/fleet";
+import { formatStamp, formatDateTime, type SessionRecordView } from "@/lib/fleet";
 import PageHeader from "@/components/PageHeader.vue";
 import UiButton from "@/components/ui/UiButton.vue";
 import UiInput from "@/components/ui/UiInput.vue";
@@ -45,8 +45,7 @@ import { describeUserAgent } from "@/lib/userAgent";
 
 const auth = useAuth();
 
-const formatTime = (iso: string): string =>
-  new Date(iso).toLocaleString("zh-CN", { hour12: false });
+const formatTime = (iso: string): string => formatDateTime(iso);
 
 // ── Account ──────────────────────────────────────────────────────────────────
 const profile = ref<AccountProfile | null>(null);

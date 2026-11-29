@@ -8,7 +8,7 @@
  */
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { fleetApi, type AuditRecord } from "@/lib/fleet";
+import { fleetApi, formatDateTime, type AuditRecord } from "@/lib/fleet";
 import PageHeader from "@/components/PageHeader.vue";
 import UiLoading from "@/components/ui/UiLoading.vue";
 import UiErrorState from "@/components/ui/UiErrorState.vue";
@@ -135,8 +135,7 @@ onBeforeUnmount(() => {
   clearTimeout(actorTimer);
 });
 
-const formatTime = (iso: string): string =>
-  new Date(iso).toLocaleString("zh-CN", { hour12: false });
+const formatTime = (iso: string): string => formatDateTime(iso);
 </script>
 
 <template>
