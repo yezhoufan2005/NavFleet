@@ -163,6 +163,23 @@ describe("系统状态", () => {
     return mountAt(SystemStatusView, "/system");
   };
 
+  it("等待探针响应时显示检测中而不是未连接", async () => {
+    let resolve!: (response: Response) => void;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => new Promise<Response>((answer) => (resolve = answer))),
+    );
+    const wrapper = mount(SystemStatusView, {
+      global: { plugins: [routerFor(SystemStatusView, "/system")] },
+    });
+    await flushPromises();
+
+    expect(wrapper.text()).toContain("检测中");
+    expect(wrapper.text()).not.toContain("无法访问");
+    resolve(readyBody({ store: true, mongo: true, mqtt: true }));
+    await flushPromises();
+    expect(wrapper.text()).toContain("可访问");
+  });
   it("后端连不上时，那件事本身就是诊断", async () => {
     // Not "加载失败": failing to reach the backend is the answer. And the three
     // sub-checks are suppressed, because they are the backend's report about itself.

@@ -134,6 +134,16 @@ interface Check {
  * calling a running-but-degraded deployment "critical" would cry wolf.
  */
 const backendChecks = computed<Check[]>(() => {
+  if (probeState.value === "loading" && !ready.value) {
+    return [
+      {
+        label: "后端可达性",
+        value: "检测中",
+        tone: "offline",
+        detail: "正在读取 /health/ready，稍后显示后端依赖状态",
+      },
+    ];
+  }
   if (probeState.value === "unreachable") {
     return [
       {
