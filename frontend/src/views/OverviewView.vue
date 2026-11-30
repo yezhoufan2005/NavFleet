@@ -481,19 +481,11 @@ const alertRows = computed(() =>
             {{ fleet.summary.totalCount }} 台设备状态正常，没有需要处理的设备
           </p>
 
-          <!--
-          待处理项 must line its bottom up with 编队情况 in the column beside it, without the
-          right column being touched. The trick is the wrapper: it is the growable part of the
-          card (`flex-1 min-h-0`), and the list inside is `absolute inset-0`, so the list's
-          length no longer feeds back into the card's height. That is what was wrong before —
-          in a document-scroll grid the row grows to a cell's content, so a long 待处理项 drove
-          the row taller than the right column and nothing lined up. Taken out of flow, the
-          card's height is set by the right column instead; the list then fills that height and
-          scrolls past it. `gap-2` rows; `px-2` keeps the scrollbar and focus rings off the text.
-        -->
-          <div v-else class="relative min-h-0 flex-1">
+          <!-- On a shared grid row, fill the height set by the summary column and scroll.
+               In the stacked layout the list gives this card its own height. -->
+          <div v-else class="relative flex-1 xl:min-h-16">
             <ul
-              class="attention-list absolute inset-0 m-0 flex list-none flex-col gap-2 overflow-y-auto px-2 py-0"
+              class="attention-list m-0 flex list-none flex-col gap-2 overflow-y-auto px-2 py-0 xl:absolute xl:inset-0"
             >
               <li v-for="row in attention" :key="row.device.deviceId">
                 <RouterLink

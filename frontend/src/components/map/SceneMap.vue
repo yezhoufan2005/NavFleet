@@ -769,21 +769,24 @@ const cloudLabel = computed(() => (resolvedScene.value.pointCloudUrl ? "点云" 
       </g>
     </svg>
 
-    <div class="pointer-events-none absolute top-2 left-2 flex gap-2 font-mono text-2xs">
-      <span class="rounded-xs bg-surface-raised/85 px-2 py-1 text-ink-muted">
+    <div
+      class="pointer-events-none absolute top-2 left-2 flex gap-2 font-mono text-2xs"
+      data-map-readouts
+    >
+      <span class="rounded-xs bg-surface-raised px-2 py-1 text-ink-muted">
         场景
         <strong class="ml-1 text-ink">{{
           resolvedScene.sceneName || resolvedScene.sceneId || "--"
         }}</strong>
       </span>
-      <span class="rounded-xs bg-surface-raised/85 px-2 py-1 text-ink-muted">
+      <span class="rounded-xs bg-surface-raised px-2 py-1 text-ink-muted">
         缩放 <strong class="ml-1 text-ink">{{ scaleLabel }}</strong>
       </span>
       <!-- Beside the multiplier rather than replacing it: the multiplier is what the two
            view buttons move, and the bar is what a distance is read off. -->
       <span
         v-if="scaleBar"
-        class="flex items-center gap-1.5 rounded-xs bg-surface-raised/85 px-2 py-1 text-ink-muted"
+        class="flex items-center gap-1.5 rounded-xs bg-surface-raised px-2 py-1 text-ink-muted"
       >
         <span class="scale-bar" :style="{ width: `${scaleBar.px}px` }" />
         <strong class="text-ink">{{ scaleBar.label }}</strong>
@@ -871,8 +874,10 @@ const cloudLabel = computed(() => (resolvedScene.value.pointCloudUrl ? "点云" 
       >
         <i class="trail" />轨迹
       </button>
-      <span class="legend"><i class="fusion" />融合定位</span>
-      <span class="legend"><i class="lidar" />激光定位</span>
+      <span class="legend rounded-xs bg-surface-raised px-2 py-1"
+        ><i class="fusion" />融合定位</span
+      >
+      <span class="legend rounded-xs bg-surface-raised px-2 py-1"><i class="lidar" />激光定位</span>
     </div>
 
     <!-- The backdrop is what the operator is looking at, so its failure belongs on
@@ -1118,7 +1123,7 @@ const cloudLabel = computed(() => (resolvedScene.value.pointCloudUrl ? "点云" 
   pointer-events: none;
 }
 .ros-marker-label-bg {
-  fill: color-mix(in oklch, var(--color-surface-raised) 90%, transparent);
+  fill: var(--color-surface-raised);
   stroke: var(--color-border-strong);
   stroke-width: 1;
 }

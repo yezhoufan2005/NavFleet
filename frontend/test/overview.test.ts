@@ -290,11 +290,9 @@ describe("who needs attention", () => {
     expect(list.findAll("li")).toHaveLength(6);
     expect(list.classes()).toContain("overflow-y-auto");
 
-    // The list is taken out of flow (`absolute inset-0`) inside a `flex-1` wrapper, so its
-    // length no longer drives the card's height — the card matches 编队情况 in the column
-    // beside it and the list scrolls within it. No fixed max-height, no `min-height` row pin.
-    expect(list.classes()).toContain("absolute");
-    expect(list.element.parentElement?.className).toContain("flex-1");
+    // The real-browser suite checks the list geometry on both sides of the breakpoint.
+    expect(list.classes()).toContain("xl:absolute");
+    expect(list.classes()).not.toContain("absolute");
     const source = readFileSync(resolve(__dirname, "../src/views/OverviewView.vue"), "utf8");
     expect(source).not.toMatch(/\.attention-list > li \{\s*min-height/);
     expect(source).not.toMatch(/\.attention-list \{[^}]*max-height/);
