@@ -68,6 +68,7 @@ const investigatingPayload = (): AlertDispositionPayload =>
 const unhandledPayload = (): AlertDispositionPayload =>
   payload({
     disposition: "unhandled",
+    version: 2,
     claimedBy: null,
     claimedAt: null,
     ignoredBy: null,
@@ -182,6 +183,9 @@ describe("the list", () => {
     // Two different situations, and telling them apart is the whole value of the
     // sentence: one means nothing is wrong, the other means look at your filters.
     const empty = await mountAlerts();
+    expect(empty.text()).not.toContain("没有活跃消息");
+    store.ingestPayload({ devices: [] }, "api");
+    await flushPromises();
     expect(empty.find("[role='status']").text()).toContain("没有活跃消息");
     empty.unmount();
 
@@ -458,7 +462,7 @@ describe("handling (server-backed)", () => {
     await ignore.trigger("click");
     await flushPromises();
 
-    expect(ackSpy).toHaveBeenCalledWith(ref.deviceId, ref.id, undefined, undefined);
+    expect(ackSpy).toHaveBeenCalledWith(ref.deviceId, ref.id, undefined, 0);
     // The row now reads 已忽略 and offers 取消忽略.
     const after = wrapper.findAll("li")[0]!;
     expect(after.text()).toContain("已忽略");
@@ -475,7 +479,7 @@ describe("handling (server-backed)", () => {
     await claim.trigger("click");
     await flushPromises();
 
-    expect(claimSpy).toHaveBeenCalledWith(ref.deviceId, ref.id, undefined);
+    expect(claimSpy).toHaveBeenCalledWith(ref.deviceId, ref.id, 0);
     const row = wrapper.findAll("li")[0]!;
     expect(row.text()).toContain("处理中");
     expect(row.attributes("data-disposition")).toBe("investigating");
@@ -553,6 +557,51 @@ describe("handling (server-backed)", () => {
 
     const row = wrapper.findAll("li").find((li) => li.attributes("data-disposition") === "ignored");
     expect(row?.text()).toContain("已忽略 · someone-else");
+  });
+
+  it.each(["rest", "rollback"] as const)(
+    "keeps a newer live release after a stale %s",
+    async (completion) => {
+      let resolve!: (value: AlertDispositionPayload) => void;
+      let reject!: (error: Error) => void;
+      vi.spyOn(fleetApi, "ignoreAlert").mockReturnValue(
+        new Promise((res, rej) => {
+          resolve = res;
+          reject = rej;
+        }),
+      );
+      seedMixed();
+      const wrapper = await mountAlerts();
+      const { deviceId, id } = criticalRef();
+      await wrapper.findAll("li")[0]!.findAll("button").at(-1)!.trigger("click");
+      store.applyDisposition(`${deviceId}:${id}`, unhandledPayload());
+      if (completion === "rest") resolve(dispoPayload());
+      else reject(new Error("HTTP 503"));
+      await flushPromises();
+
+      expect(store.getDisposition(deviceId, id)).toBe("unhandled");
+      expect(store.getConfirmedDisposition(deviceId, id)?.version).toBe(2);
+    },
+  );
+
+  it("skips an undo after another operator changes the same occurrence", async () => {
+    seedMixed();
+    const wrapper = await mountAlerts();
+    const { deviceId, id } = criticalRef();
+    const unignore = vi.spyOn(fleetApi, "unignoreAlert");
+    await wrapper.findAll("li")[0]!.findAll("button").at(-1)!.trigger("click");
+    await flushPromises();
+    const undo = useNotifications().items.at(-1)?.action;
+    expect(undo?.label).toBe("撤销");
+    store.applyDisposition(`${deviceId}:${id}`, {
+      ...dispoPayload(),
+      version: 3,
+      ignoredBy: "other",
+    });
+    undo!.handler();
+    await flushPromises();
+    expect(unignore).not.toHaveBeenCalled();
+    expect(store.getConfirmedDisposition(deviceId, id)?.ignoredBy).toBe("other");
   });
 
   it("surfaces a claim conflict as a toast naming who holds it", async () => {
@@ -638,7 +687,7 @@ describe("handling (server-backed)", () => {
 
     expect(ackSpy).toHaveBeenCalledWith(critical!.deviceId, critical!.id, undefined, 4);
     expect(ackSpy).toHaveBeenCalledWith(warning!.deviceId, warning!.id, undefined, 9);
-    expect(ackSpy).toHaveBeenCalledWith(notice!.deviceId, notice!.id, undefined, undefined);
+    expect(ackSpy).toHaveBeenCalledWith(notice!.deviceId, notice!.id, undefined, 0);
   });
   it("collapses a whole-batch ignore failure into a single error toast", async () => {
     // A bulk ignore fans out with `Promise.all`; if the backend is down, every ref fails.
@@ -864,7 +913,7 @@ describe("selecting rows to ignore (忽略选中)", () => {
     await flushPromises();
 
     // Exactly the ticked occurrence was written, and the button is gone (selection cleared).
-    expect(ackSpy).toHaveBeenCalledWith(ref.deviceId, ref.id, undefined, undefined);
+    expect(ackSpy).toHaveBeenCalledWith(ref.deviceId, ref.id, undefined, 0);
     expect(wrapper.findAll("button").some((b) => b.text().includes("忽略选中"))).toBe(false);
   });
 

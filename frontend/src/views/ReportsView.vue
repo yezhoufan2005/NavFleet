@@ -1,25 +1,19 @@
 <script setup lang="ts">
-/**
- * 报表 — 把已聚合的历史数据变成能交班/汇报的数字。
- *
- * 消费两个服务端聚合端点：`/reports/availability`（每设备每桶的在线率与电量）与
- * `/reports/alerts`（严重度分布 / 设备 Top-N / 日频次 / 认领·忽略·自动恢复三率 / 处理时长）。页面自己不算聚合——
- * 那是服务端聚合的事；这里只取数、按版式 B（顶部 KPI 带 + 两栏）渲染、导出 CSV。
- *
- * 只读，viewer+。四态里空态最要紧：无 Mongo 时两个报表都回 `available:false`，一个长期运行的车队
- * 会读起来像刚上线。空态说清缺的是 MongoDB 并链到 系统 / 状态（同 消息史 / DeviceAlertsTab 的做法）。
- *
- * 纯逻辑（KPI 汇总、时序序列、CSV）在 `lib/reportsView.ts`，便于单测；这里保持薄。
- */
 import UiLoading from "@/components/ui/UiLoading.vue";
 import UiBusyRegion from "@/components/ui/UiBusyRegion.vue";
 import UiHelpTip from "@/components/ui/UiHelpTip.vue";
 import { FIELD_HELP } from "@/lib/fieldHelp";
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, ref, shallowRef, watch } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
+import {
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuPortal,
+  DropdownMenuRoot,
+  DropdownMenuTrigger,
+} from "reka-ui";
 import PageHeader from "@/components/PageHeader.vue";
 import AppSectionTabs from "@/components/shell/AppSectionTabs.vue";
-import UiHoverMenu from "@/components/ui/UiHoverMenu.vue";
 import UiScrollTable from "@/components/ui/UiScrollTable.vue";
 import UiInput from "@/components/ui/UiInput.vue";
 import UiSegmented from "@/components/ui/UiSegmented.vue";
@@ -34,15 +28,12 @@ import PieChart from "@/components/charts/PieChart.vue";
 import UiButton from "@/components/ui/UiButton.vue";
 import TopNSelect from "@/components/charts/TopNSelect.vue";
 import { useLatestRequest } from "@/composables/useLatestRequest";
+import { useAuth } from "@/composables/useAuth";
+import { ADMIN_AREA_CAPABILITIES } from "@/router";
 import { useChartTheme } from "@/composables/useChartTheme";
 import { useFleetStore } from "@/stores/fleet";
 import { fleetApi } from "@/lib/fleet";
-import {
-  REPORT_RANGE_LABELS,
-  type AlertStatsReport,
-  type AvailabilityReport,
-  type ReportBucketUnit,
-} from "@navfleet/shared";
+import { REPORT_RANGE_LABELS, type ReportBucketUnit } from "@navfleet/shared";
 import {
   buildAlertStatsCsv,
   availabilityCsv,
@@ -80,18 +71,8 @@ const router = useRouter();
 const { palette } = useChartTheme();
 const fleet = useFleetStore();
 
-// 可用率与告警是两条独立的后端聚合，慢/错的那条不该连累另一条（可用率宽窗要几十秒，告警是秒级）。
-// 所以两者各有自己的加载/错误态，分别渲染；整页不再因一条失败而空白。
-type LoadState = "loading" | "ready" | "error";
-const availStatus = ref<LoadState>("loading");
-const alertStatus = ref<LoadState>("loading");
-const availError = ref("");
-const alertError = ref("");
-const availability = ref<AvailabilityReport | null>(null);
-const alertStats = ref<AlertStatsReport | null>(null);
-const latestRequest = useLatestRequest();
-/** The device set the on-screen availability belongs to, so a device change can clear it. */
-let lastDeviceKey = "";
+const { can } = useAuth();
+const canSeeSystemStatus = computed(() => ADMIN_AREA_CAPABILITIES.some(can));
 
 // ── URL-backed filters (shareable) ──────────────────────────────────────────────────────
 const readParam = (key: string): string => {
@@ -102,191 +83,173 @@ const range = computed<RangePreset>(() => {
   const value = readParam("range");
   return RANGE_VALUES.includes(value as RangePreset) ? (value as RangePreset) : "12h";
 });
-/**
- * 粒度 (bucket) is **not a user control** — it is derived from the selected window. A separate
- * selector only invited nonsense combinations (按月 over 12 小时) and begged for cascade logic;
- * driving it off the span is simpler and always coherent: 短窗→按小时, 中→按天, 长→按月.
- */
-const bucket = computed<ReportBucketUnit>(() => {
-  if (isCustom.value) {
-    const span =
-      new Date(`${customTo.value}T23:59:59.999`).getTime() -
-      new Date(`${customFrom.value}T00:00:00`).getTime();
-    return defaultBucketForSpanMs(Number.isFinite(span) && span > 0 ? span : 86_400_000);
-  }
-  return defaultBucketForPreset(range.value);
-});
-/**
- * 设备 is multi-select: a comma-joined `device` key narrows the aggregate to the chosen vehicles
- * (each still its own series on the charts); an empty list is 全部设备. The server parses the same
- * comma list back into a set — see `reportAvailabilityQuerySchema`.
- */
-const deviceFilter = computed(() => {
-  const raw = readParam("device");
-  return raw ? raw.split(",").filter(Boolean) : [];
-});
+const deviceFilter = computed(() => readParam("device").split(",").filter(Boolean));
+const deviceKey = computed(() => [...new Set(deviceFilter.value)].sort().join(","));
 
-/**
- * Custom window: two `YYYY-MM-DD` params. Active only when both are set and 起 ≤ 止 — an
- * inverted or half-filled range falls back to the preset rather than fetching nonsense.
- * Selecting a preset clears them; picking dates clears the preset (they are one control in
- * two shapes). The backend already takes `from`/`to`, so this needs no new endpoint.
- */
 const customFrom = computed(() => readParam("from"));
 const customTo = computed(() => readParam("to"));
-const isCustom = computed(
-  () => Boolean(customFrom.value) && Boolean(customTo.value) && customFrom.value <= customTo.value,
-);
+const isCustom = computed(() => route.query.from !== undefined || route.query.to !== undefined);
 
-/** A window end/start as the `YYYY-MM-DD` a `type="date"` input shows, in local time. */
-const toDateInput = (iso: string): string => dateInputFromIso(iso);
-
-/**
- * The dates the 起始/结束 inputs show — always populated, so the active window is visible even on
- * a preset (the default was previously invisible: the inputs sat empty until you typed). On a
- * preset these are the preset's resolved edges; in custom mode, the typed values.
- */
-const effectiveDates = computed<{ from: string; to: string }>(() => {
-  if (isCustom.value) {
-    return { from: customFrom.value, to: customTo.value };
+const isCalendarDate = (value: string): boolean => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith("0000")) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  // JavaScript normalizes some impossible dates instead of rejecting them.
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+};
+const dateError = computed(() => {
+  if (!isCustom.value) return "";
+  if (!customFrom.value || !customTo.value) return "请选择起始日期和结束日期";
+  if (!isCalendarDate(customFrom.value) || !isCalendarDate(customTo.value)) {
+    return "请输入有效的起始日期和结束日期";
   }
-  const window = windowForPreset(range.value, Date.now());
-  return { from: toDateInput(window.from), to: toDateInput(window.to) };
+  return customFrom.value > customTo.value ? "起始日期不能晚于结束日期" : "";
 });
 
-const setCustom = (patch: { from?: string; to?: string }): void => {
-  // Seed from the window currently shown, so editing one edge while on a preset switches to a
-  // custom range anchored at the preset's other edge rather than clearing it to empty.
-  const base = effectiveDates.value;
-  const nextFrom = patch.from ?? base.from;
-  const nextTo = patch.to ?? base.to;
-  setFilter({ from: nextFrom || null, to: nextTo || null, range: null });
-};
-
-const setFilter = (patch: Record<string, string | null>): void => {
-  const next: Record<string, string> = {};
-  for (const [key, value] of Object.entries({ ...route.query, ...patch })) {
-    if (typeof value === "string" && value !== "") next[key] = value;
+// Resolve each preset once per selection. Refresh and retry use the same bounds as the result
+// they can retain; the date inputs and chart axis also use those bounds.
+const reportWindow = computed(() => {
+  if (dateError.value) return null;
+  if (isCustom.value) {
+    const { from, to } = localDayBounds(customFrom.value, customTo.value);
+    if (!from || !to) return null;
+    return {
+      from,
+      to,
+      bucket: defaultBucketForSpanMs(Date.parse(to) - Date.parse(from)),
+      tag: `${customFrom.value}_${customTo.value}`,
+    };
   }
-  void router.replace({ query: next });
+  return {
+    ...windowForPreset(range.value, Date.now()),
+    bucket: defaultBucketForPreset(range.value),
+    tag: range.value,
+  };
+});
+
+type ReportQuery = { from: string; to: string; bucket: ReportBucketUnit; deviceId?: string };
+const query = computed<ReportQuery | null>(() => {
+  const window = reportWindow.value;
+  if (!window) return null;
+  return {
+    from: window.from,
+    to: window.to,
+    bucket: window.bucket,
+    deviceId: deviceKey.value || undefined,
+  };
+});
+
+const effectiveDates = computed(() => {
+  if (isCustom.value) return { from: customFrom.value, to: customTo.value };
+  const window = reportWindow.value!;
+  return { from: dateInputFromIso(window.from), to: dateInputFromIso(window.to) };
+});
+
+const setFilter = (patch: Record<string, string | undefined>): void => {
+  void router.replace({ query: { ...route.query, ...patch } });
 };
 
-/** deviceId → 名称，取自实时车队；没有则回退到 id。 */
+const setCustom = (patch: { from?: string; to?: string }): void => {
+  // Editing one bound of a preset starts with the other bound already shown in the form.
+  setFilter({ ...effectiveDates.value, ...patch, range: undefined });
+};
+
 const nameOf = (deviceId: string): string =>
   fleet.devices.find((device) => device.deviceId === deviceId)?.deviceName || deviceId;
 
-const load = (): void => {
-  const isCurrent = latestRequest.begin();
-  const window = isCustom.value
-    ? (localDayBounds(customFrom.value, customTo.value) as { from: string; to: string })
-    : windowForPreset(range.value, Date.now());
+const useReportResult = <T,>(
+  fetchReport: (request: ReportQuery) => Promise<T>,
+  fallback: string,
+) => {
+  const latest = useLatestRequest();
+  const attempt = shallowRef<{
+    query: ReportQuery;
+    result: T | null;
+    status: "loading" | "ready" | "error";
+    error?: string;
+  }>();
+  // Filter changes hide every part of the old result before the next request can settle.
+  const current = computed(() =>
+    attempt.value?.query === query.value ? attempt.value : undefined,
+  );
+  const result = computed(() => current.value?.result ?? null);
+  const pending = computed(() =>
+    Boolean(query.value && (!current.value || current.value.status === "loading")),
+  );
+  const error = computed(() => current.value?.error);
 
-  // When the *device set* changes, drop the stale report before refetching. Otherwise the charts
-  // would re-render the previous devices under the new per-device/fleet mode for a frame — the
-  // 「选单台却闪过全部设备」 flash. A range/bucket change keeps the same devices, so stale-while-
-  // loading is fine there and avoids a needless blank.
-  const deviceKey = deviceFilter.value.join(",");
-  if (deviceKey !== lastDeviceKey) {
-    availability.value = null;
-    onlineSeries.value = [];
-    batterySeries.value = [];
-    lastDeviceKey = deviceKey;
-  }
-
-  // Two independent fetches — neither awaits the other, and a reject on one leaves the other's
-  // result on screen. `latestRequest` discards any response from a superseded filter round.
-  availStatus.value = "loading";
-  availError.value = "";
-  fleetApi
-    .getAvailabilityReport({
-      from: window.from,
-      to: window.to,
-      bucket: bucket.value,
-      deviceId: deviceFilter.value.length ? deviceFilter.value.join(",") : undefined,
-    })
-    .then((report) => {
-      if (!isCurrent()) return;
-      availability.value = report;
-      // Snapshot the series + window now (see the refs' comment for why not computed).
-      const perDevice = deviceFilter.value.length > 0;
-      onlineSeries.value = onlineRatioSeries(report, nameOf, { perDevice });
-      batterySeries.value = socSeries(report, nameOf, { perDevice });
-      chartWindow.value = {
-        from: Date.parse(window.from),
-        to: Date.parse(window.to),
+  const load = async (): Promise<void> => {
+    const request = query.value;
+    if (!request || current.value?.status === "loading") return;
+    const isLatest = latest.begin();
+    const previous = result.value;
+    attempt.value = { query: request, result: previous, status: "loading" };
+    try {
+      const response = await fetchReport(request);
+      if (!isLatest() || request !== query.value) return;
+      attempt.value = { query: request, result: response, status: "ready" };
+    } catch (cause) {
+      if (!isLatest() || request !== query.value) return;
+      attempt.value = {
+        query: request,
+        result: previous,
+        status: "error",
+        error: loadErrorMessage(cause, fallback),
       };
-      availStatus.value = "ready";
-    })
-    .catch((error: unknown) => {
-      if (!isCurrent()) return;
-      availability.value = null;
-      onlineSeries.value = [];
-      batterySeries.value = [];
-      availStatus.value = "error";
-      availError.value = loadErrorMessage(error, "在线率报表加载失败，请稍后重试");
-    });
+    }
+  };
 
-  alertStatus.value = "loading";
-  alertError.value = "";
-  fleetApi
-    .getAlertStatsReport({
-      from: window.from,
-      to: window.to,
-      // Same device filter as the availability report, so a selected vehicle narrows the message
-      // stats (总数 / 严重度分布) too — not just the online-rate charts.
-      deviceId: deviceFilter.value.length ? deviceFilter.value.join(",") : undefined,
-    })
-    .then((report) => {
-      if (!isCurrent()) return;
-      alertStats.value = report;
-      alertStatus.value = "ready";
-    })
-    .catch((error: unknown) => {
-      if (!isCurrent()) return;
-      alertStats.value = null;
-      alertStatus.value = "error";
-      alertError.value = loadErrorMessage(error, "消息报表加载失败，请稍后重试");
-    });
+  return { result, pending, error, load };
 };
 
-/**
- * Coalesce a burst of filter changes into one fetch. A single user action can touch
- * several URL params at once (选预设 clears the custom dates; 选日期 clears the preset), and each
- * flips a computed this view watches. Queuing the load on a microtask collapses that burst to one
- * request instead of firing — and then discarding as stale — two or three. Still a single
- * tick, so tests that `flushPromises()` after a change see the refetch.
- */
-let loadQueued = false;
-const scheduleLoad = (): void => {
-  if (loadQueued) return;
-  loadQueued = true;
-  void Promise.resolve().then(() => {
-    loadQueued = false;
-    void load();
-  });
+const {
+  result: availabilityResult,
+  pending: availPending,
+  error: availError,
+  load: loadAvailability,
+} = useReportResult(async (request) => {
+  const report = await fleetApi.getAvailabilityReport(request);
+  const options = { perDevice: Boolean(request.deviceId) };
+  // Snapshot chart inputs once per response so live device updates don't restart chart animations.
+  return {
+    report,
+    onlineSeries: report.available ? onlineRatioSeries(report, nameOf, options) : [],
+    batterySeries: report.available ? socSeries(report, nameOf, options) : [],
+    window: { from: Date.parse(request.from), to: Date.parse(request.to) },
+  };
+}, "在线率报表加载失败，请稍后重试");
+const {
+  result: alertResult,
+  pending: alertPending,
+  error: alertError,
+  load: loadAlerts,
+} = useReportResult(
+  ({ from, to, deviceId }) => fleetApi.getAlertStatsReport({ from, to, deviceId }),
+  "消息报表加载失败，请稍后重试",
+);
+
+const refreshReports = (): void => {
+  void loadAvailability();
+  void loadAlerts();
 };
+watch(query, refreshReports, { immediate: true });
 
-onMounted(() => scheduleLoad());
-watch([range, bucket, deviceFilter, customFrom, customTo], () => scheduleLoad());
-
-// ── Derived: page-level states ───────────────────────────────────────────────────────────
-/** First paint, before either report has returned anything — show the full skeleton once. */
 const initialLoading = computed(
-  () =>
-    availStatus.value === "loading" &&
-    alertStatus.value === "loading" &&
-    !availability.value &&
-    !alertStats.value,
+  () => availPending.value && alertPending.value && !availabilityResult.value && !alertResult.value,
 );
-/** A filter change re-querying a page that already shows a report (see `UiBusyRegion`). */
-const refreshing = computed(
-  () =>
-    !initialLoading.value && (availStatus.value === "loading" || alertStatus.value === "loading"),
-);
-/** Both backends answered "no history" (no Mongo) ⇒ the honest-empty page. */
 const noHistory = computed(
-  () => availability.value?.available === false && alertStats.value?.available === false,
+  () =>
+    availabilityResult.value?.report.available === false &&
+    alertResult.value?.available === false &&
+    !availPending.value &&
+    !alertPending.value &&
+    !availError.value &&
+    !alertError.value,
 );
+const availability = computed(() => {
+  const report = availabilityResult.value?.report;
+  return report?.available ? report : null;
+});
+const alertStats = computed(() => (alertResult.value?.available ? alertResult.value : null));
 
 // ── Derived: availability / KPI band ────────────────────────────────────────────────────
 /** Selecting devices turns the two charts into a per-vehicle comparison (one line each); with
@@ -295,20 +258,11 @@ const comparingDevices = computed(() => deviceFilter.value.length > 0);
 const summary = computed(() =>
   availability.value ? summarizeAvailability(availability.value) : null,
 );
-/**
- * The chart series are a **snapshot taken at fetch time**, not a computed — deliberately. If they
- * recomputed on every reactive read they depend on, the live fleet store (names via `nameOf`)
- * ticking every couple of seconds would hand ECharts a fresh series array each tick and the lines
- * would re-animate left-to-right forever. Set once per load, they animate once and settle.
- */
-const onlineSeries = ref<ReturnType<typeof onlineRatioSeries>>([]);
-const batterySeries = ref<ReturnType<typeof socSeries>>([]);
-/** The selected window in epoch ms, so the chart's time axis spans the whole range (e.g. a full
- * 12h) even when telemetry only covers part of it — otherwise the axis shrinks to the data. */
-const chartWindow = ref<{ from: number; to: number } | null>(null);
-const hasAvailabilityData = computed(() =>
-  onlineSeries.value.some((series) => series.points.length > 0),
-);
+const onlineSeries = computed(() => availabilityResult.value?.onlineSeries ?? []);
+const batterySeries = computed(() => availabilityResult.value?.batterySeries ?? []);
+const chartWindow = computed(() => availabilityResult.value?.window);
+const hasAvailabilityData = computed(() => onlineSeries.value.length > 0);
+const hasBatteryData = computed(() => batterySeries.value.length > 0);
 
 const onlineRatioLabel = computed(() =>
   summary.value?.onlineRatio == null ? "--" : `${(summary.value.onlineRatio * 100).toFixed(1)}%`,
@@ -316,7 +270,7 @@ const onlineRatioLabel = computed(() =>
 const socLabel = computed(() =>
   summary.value?.socMean == null ? "--" : `${summary.value.socMean.toFixed(1)}%`,
 );
-const alertTotal = computed(() => alertStats.value?.total ?? 0);
+const alertTotal = computed(() => alertStats.value?.total ?? null);
 /** Percent label for a disposition rate, at most 3 decimals (trailing zeros trimmed), or `--`
  *  when null (no records). */
 const rateLabel = (value: number | null | undefined): string =>
@@ -344,7 +298,7 @@ const batterySpark = computed(() =>
 
 /** Per-rate context count (N 条), derived from rate × total (the report carries no raw counts). */
 const rateCount = (value: number | null | undefined): number | null =>
-  value == null ? null : Math.round(value * alertTotal.value);
+  value == null || alertTotal.value == null ? null : Math.round(value * alertTotal.value);
 const claimedCount = computed(() => rateCount(alertStats.value?.claimRate));
 const ignoredCount = computed(() => rateCount(alertStats.value?.ignoreRate));
 const autoRecoveredCount = computed(() => rateCount(alertStats.value?.autoRecoverRate));
@@ -396,7 +350,7 @@ const durationPie = computed(() =>
 /** 处置时长分布 opens on the rose pie (占比 at a glance); the bar is a toggle away (by severity). */
 const durationView = ref<"pie" | "bar">("pie");
 const hasDurationData = computed(() => (alertStats.value?.duration.count ?? 0) > 0);
-const hasAlertData = computed(() => alertTotal.value > 0);
+const hasAlertData = computed(() => (alertTotal.value ?? 0) > 0);
 
 // ── Device filter options (union of live fleet + whatever the report carries) ────────────
 const deviceOptions = computed(() => {
@@ -413,99 +367,93 @@ const deviceOptions = computed(() => {
 });
 
 // ── CSV export (client-side, no dependency; BOM so Excel reads the Chinese header) ───────
-/**
- * What the file name says the window was: the dates for a custom range, else the preset. A custom
- * range used to name the file after the preset it had fallen back to (`-12h`), so two different
- * exports came out with the same name.
- */
-const exportWindowTag = (): string =>
-  isCustom.value ? `${customFrom.value}_${customTo.value}` : range.value;
+const canExportAvailability = computed(
+  () => hasAvailabilityData.value && !availPending.value && !availError.value,
+);
+const canExportBattery = computed(
+  () => hasBatteryData.value && !availPending.value && !availError.value,
+);
+const canExportAlerts = computed(
+  () => hasAlertData.value && !alertPending.value && !alertError.value,
+);
+
+const downloadCsv = (csv: string, name: string): void => {
+  const blob = new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = `navfleet-${name}-${reportWindow.value?.tag}.csv`;
+  anchor.click();
+  URL.revokeObjectURL(url);
+};
 
 const exportCsv = (): void => {
-  if (!availability.value) return;
-  const csv = availabilityCsv(availability.value, nameOf);
-  const blob = new Blob(["﻿", csv], { type: "text/csv;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = `navfleet-在线率-${exportWindowTag()}.csv`;
-  anchor.click();
-  URL.revokeObjectURL(url);
+  if (canExportAvailability.value && availability.value) {
+    downloadCsv(availabilityCsv(availability.value, nameOf), "在线率");
+  }
 };
-
-/** 电量单独导出，与在线率同口径——「导出详情」里的「导出电量」。 */
 const exportBatteryCsv = (): void => {
-  if (!availability.value) return;
-  const csv = batteryCsv(availability.value, nameOf);
-  const blob = new Blob(["﻿", csv], { type: "text/csv;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = `navfleet-电量-${exportWindowTag()}.csv`;
-  anchor.click();
-  URL.revokeObjectURL(url);
+  if (canExportBattery.value && availability.value) {
+    downloadCsv(batteryCsv(availability.value, nameOf), "电量");
+  }
+};
+const exportAlertsCsv = (): void => {
+  if (canExportAlerts.value && alertStats.value) {
+    downloadCsv(buildAlertStatsCsv(alertStats.value, nameOf), "消息统计");
+  }
 };
 
-/** 消息统计导出，与在线率对等（）——聚合报表用长表装下页面显示的一切。 */
-const exportAlertsCsv = (): void => {
-  if (!alertStats.value) return;
-  const csv = buildAlertStatsCsv(alertStats.value, nameOf);
-  const blob = new Blob(["﻿", csv], { type: "text/csv;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = `navfleet-消息统计-${exportWindowTag()}.csv`;
-  anchor.click();
-  URL.revokeObjectURL(url);
-};
+const EXPORT_ITEM_CLASS =
+  "cursor-default rounded-sm px-3 py-1.5 text-sm text-ink select-none data-[highlighted]:bg-surface-sunken data-[disabled]:opacity-50";
 </script>
 
 <template>
   <PageHeader title="报表">
     <template #actions>
-      <!-- 导出详情：hover 展开、点击固定（再点或点外部/Esc 收起），见 UiHoverMenu。三项分别导出
-           在线率 / 电量 / 消息；选中后收起菜单。 -->
-      <UiHoverMenu label="导出详情" align="end">
-        <template #trigger>导出详情 ↗</template>
-        <template #default="{ close }">
-          <button
-            type="button"
-            role="menuitem"
-            class="rounded-sm px-3 py-1.5 text-left text-sm text-ink transition-colors hover:bg-surface-sunken disabled:cursor-not-allowed disabled:opacity-50"
-            :disabled="availStatus !== 'ready' || !hasAvailabilityData"
-            @click="
-              exportCsv();
-              close();
-            "
+      <UiButton
+        variant="secondary"
+        size="sm"
+        :disabled="!query || (availPending && alertPending)"
+        @click="refreshReports"
+      >
+        刷新报表
+      </UiButton>
+      <DropdownMenuRoot :modal="false">
+        <DropdownMenuTrigger as-child>
+          <UiButton variant="secondary" size="sm">
+            导出详情 <span aria-hidden="true">↗</span>
+          </UiButton>
+        </DropdownMenuTrigger>
+        <DropdownMenuPortal>
+          <DropdownMenuContent
+            align="end"
+            :side-offset="4"
+            class="z-50 min-w-36 rounded-md border border-border bg-surface-raised p-1 shadow-overlay"
           >
-            导出在线率
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            class="rounded-sm px-3 py-1.5 text-left text-sm text-ink transition-colors hover:bg-surface-sunken disabled:cursor-not-allowed disabled:opacity-50"
-            :disabled="availStatus !== 'ready' || !hasAvailabilityData"
-            @click="
-              exportBatteryCsv();
-              close();
-            "
-          >
-            导出电量
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            class="rounded-sm px-3 py-1.5 text-left text-sm text-ink transition-colors hover:bg-surface-sunken disabled:cursor-not-allowed disabled:opacity-50"
-            :disabled="alertStatus !== 'ready' || !hasAlertData"
-            @click="
-              exportAlertsCsv();
-              close();
-            "
-          >
-            导出消息
-          </button>
-        </template>
-      </UiHoverMenu>
+            <DropdownMenuItem
+              :class="EXPORT_ITEM_CLASS"
+              :disabled="!canExportAvailability"
+              @select="exportCsv"
+            >
+              导出在线率
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              :class="EXPORT_ITEM_CLASS"
+              :disabled="!canExportBattery"
+              @select="exportBatteryCsv"
+            >
+              导出电量
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              :class="EXPORT_ITEM_CLASS"
+              :disabled="!canExportAlerts"
+              @select="exportAlertsCsv"
+            >
+              导出消息
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenuPortal>
+      </DropdownMenuRoot>
     </template>
 
     <AppSectionTabs />
@@ -514,30 +462,33 @@ const exportAlertsCsv = (): void => {
     <UiFilterBar>
       <UiFilterField label="范围">
         <UiSegmented
-          :model-value="customFrom || customTo ? '' : range"
+          :model-value="isCustom ? '' : range"
           :options="RANGES"
           aria-label="时间范围"
-          @update:model-value="(value) => setFilter({ range: value, from: null, to: null })"
+          @update:model-value="
+            (value) => setFilter({ range: value, from: undefined, to: undefined })
+          "
         />
       </UiFilterField>
 
-      <!-- 自定义起止：与预设是同一控件的两种形态。输入框始终显示当前生效窗口（预设也回填其边界，
-           不再是空的），选日期即接管切自定义、选预设即还原。起 ≤ 止 由原生 min/max 约束，另在
-           isCustom 里兜底。 -->
-      <UiFilterField label="起始时间">
+      <UiFilterField label="起始日期">
         <UiInput
           type="date"
           :model-value="effectiveDates.from"
           :max="effectiveDates.to || undefined"
+          :invalid="Boolean(dateError)"
+          :aria-describedby="dateError ? 'report-date-error' : undefined"
           aria-label="自定义起始日期"
           @update:model-value="(value) => setCustom({ from: value })"
         />
       </UiFilterField>
-      <UiFilterField label="结束时间">
+      <UiFilterField label="结束日期">
         <UiInput
           type="date"
           :model-value="effectiveDates.to"
           :min="effectiveDates.from || undefined"
+          :invalid="Boolean(dateError)"
+          :aria-describedby="dateError ? 'report-date-error' : undefined"
           aria-label="自定义结束日期"
           @update:model-value="(value) => setCustom({ to: value })"
         />
@@ -550,16 +501,20 @@ const exportAlertsCsv = (): void => {
           placeholder="全部设备"
           aria-label="设备筛选"
           @update:model-value="
-            (value) => setFilter({ device: value.length ? value.join(',') : null })
+            (value) => setFilter({ device: value.length ? value.join(',') : undefined })
           "
         />
       </UiFilterField>
     </UiFilterBar>
 
+    <p v-if="dateError" id="report-date-error" class="m-0 text-sm text-critical-ink" role="alert">
+      {{ dateError }}
+    </p>
+
     <!-- Loading: a skeleton in the shape of the result (KPI band + two chart columns) rather
          than a bare line, so the wait reads as "this is filling in" — the aggregation can be
          slow. Blocks are decorative; a screen reader hears the sr-only status instead. -->
-    <div v-if="initialLoading" class="flex flex-col gap-4">
+    <div v-else-if="initialLoading" class="flex flex-col gap-4">
       <UiLoading kind="cards" :columns="3" :rows="1" label="正在加载报表" />
       <div class="grid gap-4 lg:grid-cols-2">
         <UiLoading kind="block" class="h-64" />
@@ -573,14 +528,17 @@ const exportAlertsCsv = (): void => {
       class="m-0 max-w-prose rounded-md border border-border bg-surface-raised p-4 text-center text-sm text-ink-muted"
       role="status"
     >
-      暂无历史可聚合：报表依赖后端连接MongoDB——
-      <RouterLink to="/system" class="text-brand-ink underline underline-offset-2"
-        >系统 / 状态</RouterLink
+      暂无历史可聚合：报表依赖后端连接 MongoDB
+      <RouterLink
+        v-if="canSeeSystemStatus"
+        to="/system"
+        class="text-brand-ink underline underline-offset-2"
       >
-      说明连接情况
+        系统 / 状态
+      </RouterLink>
     </p>
 
-    <UiBusyRegion v-else :busy="refreshing" content-class="flex flex-col gap-4">
+    <div v-else class="flex flex-col gap-4">
       <!-- KPI band: fleet-wide headline numbers, each carrying a scrap of the data behind it
            (a sparkline / a distribution bar / a count) so the strip reads as analysis, not four
            lone digits. All from the data already fetched — no extra request. -->
@@ -640,7 +598,7 @@ const exportAlertsCsv = (): void => {
             消息总数<UiHelpTip :text="FIELD_HELP.report.alertTotal" />
           </dt>
           <dd class="m-0 font-mono text-lg tabular-nums text-ink">
-            {{ alertTotal }}
+            {{ alertTotal ?? "--" }}
           </dd>
           <div
             v-if="severityBar.length"
@@ -704,7 +662,12 @@ const exportAlertsCsv = (): void => {
       <!-- Section 在线率与电量: the fleet-average trends, plus a per-device breakdown that opens
            on demand — the comparison surface that turns the page into an analysis workstation
            without crowding the charts with N lines. -->
-      <section class="flex flex-col gap-3" aria-labelledby="avail-heading">
+      <UiBusyRegion
+        role="region"
+        aria-labelledby="avail-heading"
+        :busy="availPending && Boolean(availabilityResult)"
+        content-class="flex flex-col gap-3"
+      >
         <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
           <h2 id="avail-heading" class="m-0 text-sm font-semibold text-ink">在线率与电量</h2>
           <span class="text-2xs text-ink-subtle">
@@ -716,22 +679,36 @@ const exportAlertsCsv = (): void => {
           </span>
         </div>
 
-        <p
-          v-if="availStatus === 'error'"
-          class="m-0 rounded-md border border-border bg-surface-raised p-4 text-sm text-critical-ink"
-          role="alert"
+        <div
+          v-if="availError"
+          class="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-surface-raised p-4"
         >
-          {{ availError }}
+          <p class="m-0 text-sm text-critical-ink" role="alert">
+            {{ availError }}<template v-if="availabilityResult">（当前显示上次查询结果）</template>
+          </p>
+          <UiButton variant="secondary" size="sm" @click="loadAvailability"
+            >重试在线率报表</UiButton
+          >
+        </div>
+        <div v-if="availPending && !availabilityResult" class="grid gap-4 lg:grid-cols-2">
+          <UiLoading kind="block" class="h-[272px]" label="正在加载在线率报表" />
+          <UiLoading kind="block" class="h-[272px]" />
+        </div>
+        <p
+          v-else-if="availabilityResult?.report.available === false"
+          class="m-0 rounded-md border border-border bg-surface-raised p-4 text-sm text-ink-muted"
+          role="status"
+        >
+          暂无历史遥测可聚合：报表依赖后端连接 MongoDB
+          <RouterLink
+            v-if="canSeeSystemStatus"
+            to="/system"
+            class="text-brand-ink underline underline-offset-2"
+          >
+            系统 / 状态
+          </RouterLink>
         </p>
-        <!-- Loading placeholder matches the two charts' footprint (h-[272px] each) so switching
-             devices never collapses the card — the 「消息分析」 heading below stays put. -->
-        <template v-else-if="availStatus === 'loading' && !hasAvailabilityData">
-          <div class="grid gap-4 lg:grid-cols-2">
-            <UiLoading kind="block" class="h-[272px]" label="正在加载在线率" />
-            <UiLoading kind="block" class="h-[272px]" />
-          </div>
-        </template>
-        <div v-else class="grid gap-4 lg:grid-cols-2">
+        <div v-else-if="availability" class="grid gap-4 lg:grid-cols-2">
           <div class="rounded-md border border-border bg-surface-raised p-4">
             <TimeSeriesChart
               v-if="hasAvailabilityData"
@@ -749,7 +726,7 @@ const exportAlertsCsv = (): void => {
           </div>
           <div class="rounded-md border border-border bg-surface-raised p-4">
             <TimeSeriesChart
-              v-if="hasAvailabilityData"
+              v-if="hasBatteryData"
               :series="batterySeries"
               label="平均电量趋势"
               unit="%"
@@ -765,9 +742,9 @@ const exportAlertsCsv = (): void => {
         </div>
 
         <!-- Per-device detail: collapsed by default so the section stays scannable; open it to
-             compare vehicles one row each. -->
+           compare vehicles one row each. -->
         <details
-          v-if="availStatus === 'ready' && availabilityRows.length"
+          v-if="availabilityRows.length"
           class="group overflow-hidden rounded-md border border-border bg-surface-raised"
         >
           <summary
@@ -777,8 +754,8 @@ const exportAlertsCsv = (): void => {
             按设备明细（{{ availabilityRows.length }} 行）
           </summary>
           <!-- Shared scroll-table shell: gray header covers the scrollbar, columns aligned. Columns
-               follow the shared width standard (`tableClasses`): 设备 has the largest base, each
-               metric (header + help icon) its own, slack spread proportionally. -->
+             follow the shared width standard (`tableClasses`): 设备 has the largest base, each
+             metric (header + help icon) its own, slack spread proportionally. -->
           <UiScrollTable label="按设备明细" max-height="20rem" min-width="38rem" flush>
             <template #colgroup>
               <col class="w-32" />
@@ -844,21 +821,47 @@ const exportAlertsCsv = (): void => {
             </tr>
           </UiScrollTable>
         </details>
-      </section>
+      </UiBusyRegion>
 
       <!-- Section 消息分析: how the period's messages were handled — the daily disposition mix, which
            kinds of message recur, and how long they took to clear. Severity / device / date×hour
            cuts live on 消息史, so this section does not repeat them. -->
-      <section class="flex flex-col gap-3" aria-labelledby="alerts-heading">
+      <UiBusyRegion
+        role="region"
+        aria-labelledby="alerts-heading"
+        :busy="alertPending && Boolean(alertResult)"
+        content-class="flex flex-col gap-3"
+      >
         <h2 id="alerts-heading" class="m-0 text-sm font-semibold text-ink">消息分析</h2>
-        <p
-          v-if="alertStatus === 'error'"
-          class="m-0 rounded-md border border-border bg-surface-raised p-4 text-sm text-critical-ink"
-          role="alert"
+        <div
+          v-if="alertError"
+          class="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-surface-raised p-4"
         >
-          {{ alertError }}
+          <p class="m-0 text-sm text-critical-ink" role="alert">
+            {{ alertError }}<template v-if="alertResult">（当前显示上次查询结果）</template>
+          </p>
+          <UiButton variant="secondary" size="sm" @click="loadAlerts">重试消息报表</UiButton>
+        </div>
+        <div v-if="alertPending && !alertResult" class="grid gap-4 lg:grid-cols-3">
+          <UiLoading kind="block" class="h-[272px]" label="正在加载消息报表" />
+          <UiLoading kind="block" class="h-[272px]" />
+          <UiLoading kind="block" class="h-[272px]" />
+        </div>
+        <p
+          v-else-if="alertResult?.available === false"
+          class="m-0 rounded-md border border-border bg-surface-raised p-4 text-sm text-ink-muted"
+          role="status"
+        >
+          暂无历史消息可聚合：报表依赖后端连接 MongoDB
+          <RouterLink
+            v-if="canSeeSystemStatus"
+            to="/system"
+            class="text-brand-ink underline underline-offset-2"
+          >
+            系统 / 状态
+          </RouterLink>
         </p>
-        <div v-else class="grid gap-4 lg:grid-cols-3">
+        <div v-else-if="alertStats" class="grid gap-4 lg:grid-cols-3">
           <div class="rounded-md border border-border bg-surface-raised p-4">
             <StackedBarChart
               v-if="hasAlertData"
@@ -891,7 +894,7 @@ const exportAlertsCsv = (): void => {
           </div>
           <div class="rounded-md border border-border bg-surface-raised p-4">
             <!-- The card owns the 饼图/柱状图 toggle (as 消息史's 按严重度分布 does), so both charts
-                 render plot-only. -->
+               retain their data-table alternatives. -->
             <template v-if="hasDurationData">
               <div class="mb-2 flex items-center justify-between gap-3">
                 <span class="text-sm font-medium text-ink">处置时长分布</span>
@@ -912,7 +915,6 @@ const exportAlertsCsv = (): void => {
                 :height="240"
                 rose
                 label-hidden
-                :show-table-toggle="false"
               />
               <StackedBarChart
                 v-else
@@ -925,7 +927,6 @@ const exportAlertsCsv = (): void => {
                 orientation="vertical"
                 :height="240"
                 label-hidden
-                :show-table-toggle="false"
               />
             </template>
             <p v-else class="m-0 py-8 text-center text-sm text-ink-muted">
@@ -933,7 +934,7 @@ const exportAlertsCsv = (): void => {
             </p>
           </div>
         </div>
-      </section>
-    </UiBusyRegion>
+      </UiBusyRegion>
+    </div>
   </PageHeader>
 </template>

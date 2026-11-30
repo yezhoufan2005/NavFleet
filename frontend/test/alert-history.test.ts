@@ -2,6 +2,8 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { createMemoryHistory, createRouter, type Router } from "vue-router";
 import { createPinia, setActivePinia } from "pinia";
 import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
+import { __resetAuth, useAuth } from "@/composables/useAuth";
+import type { Capability } from "@navfleet/shared";
 import { fleetApi, type AlertRecord } from "@/lib/fleet";
 import AlertHistoryPanel from "@/components/alerts/AlertHistoryPanel.vue";
 
@@ -88,6 +90,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  __resetAuth();
   vi.restoreAllMocks();
 });
 
@@ -156,12 +159,20 @@ describe("loading and failure", () => {
     expect(wrapper.find("[role='alert']").text()).toContain("消息历史加载失败");
   });
 
-  it("explains the empty result and links to 系统状态 (Mongo may be off)", async () => {
-    vi.spyOn(fleetApi, "getAlerts").mockResolvedValue({ items: [] });
-    const wrapper = await mountPanel();
-    expect(wrapper.text()).toContain("MongoDB");
-    expect(wrapper.find("a[href='/system']").exists()).toBe(true);
-  });
+  it.each([
+    { capabilities: [], canViewSystemStatus: false },
+    { capabilities: ["alerts:ack"], canViewSystemStatus: false },
+    { capabilities: ["formations:write"], canViewSystemStatus: true },
+  ] satisfies { capabilities: Capability[]; canViewSystemStatus: boolean }[])(
+    "explains the MongoDB requirement and shows the system link according to $capabilities",
+    async ({ capabilities, canViewSystemStatus }) => {
+      useAuth().state.capabilities = capabilities;
+      vi.spyOn(fleetApi, "getAlerts").mockResolvedValue({ items: [] });
+      const wrapper = await mountPanel();
+      expect(wrapper.text()).toContain("已清除的消息需要后端连接 MongoDB 才会留存");
+      expect(wrapper.find("a[href='/system']").exists()).toBe(canViewSystemStatus);
+    },
+  );
 });
 
 describe("the statistics", () => {

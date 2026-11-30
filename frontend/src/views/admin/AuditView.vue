@@ -6,12 +6,13 @@
  * returned page is client-side, matching 告警's shape. Filter state lives in the URL so a
  * shift can hand a view to the next one, the same reasoning `AlertsView` documents.
  */
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { fleetApi, formatDateTime, type AuditRecord } from "@/lib/fleet";
 import PageHeader from "@/components/PageHeader.vue";
 import UiLoading from "@/components/ui/UiLoading.vue";
 import UiErrorState from "@/components/ui/UiErrorState.vue";
+import UiButton from "@/components/ui/UiButton.vue";
 import UiBusyRegion from "@/components/ui/UiBusyRegion.vue";
 import AppSectionTabs from "@/components/shell/AppSectionTabs.vue";
 import UiInput from "@/components/ui/UiInput.vue";
@@ -23,6 +24,8 @@ import UiFilterField from "@/components/ui/UiFilterField.vue";
 import UiEmptyState from "@/components/ui/UiEmptyState.vue";
 import { tableClasses, textClasses } from "@/lib/uiClasses";
 import { vOverflowTitle } from "@/directives/overflowTitle";
+import { useDebouncedText } from "@/composables/useDebouncedText";
+import { loadErrorMessage } from "@/lib/errorMessages";
 import { useLatestRequest } from "@/composables/useLatestRequest";
 import { useAutoRefresh } from "@/composables/useAutoRefresh";
 import { useListPagination } from "@/composables/useListPagination";
@@ -48,13 +51,47 @@ const readParamList = (key: string): string[] => {
   return raw ? raw.split(",").filter(Boolean) : [];
 };
 
-const actor = ref(readParam("actor"));
-const action = ref<string[]>(readParamList("action"));
-// 审计列表默认只查最近 10 天，和 消息史 一致：未显式指定起始时，从今天往前推 10 天、结束默认今天，
-// 筛选框里直接显示这个默认窗口（而非空白），清空某一端即解除该侧边界。
-const AUDIT_DEFAULT_DAYS = 10;
-const from = ref(readParam("from") || dateInputDaysAgo(AUDIT_DEFAULT_DAYS));
-const to = ref(readParam("to") || dateInputToday());
+const actor = computed(() => readParam("actor"));
+const action = computed(() => readParamList("action"));
+// An absent bound uses the default window; an explicitly empty bound removes it.
+const defaultFrom = dateInputDaysAgo(10);
+const defaultTo = dateInputToday();
+const from = computed(() => (route.query.from === undefined ? defaultFrom : readParam("from")));
+const to = computed(() => (route.query.to === undefined ? defaultTo : readParam("to")));
+
+let pendingNavigation:
+  { filters: Record<string, string | undefined>; fullPath: string } | undefined;
+const setFilters = (patch: Record<string, string | undefined>): void => {
+  // Carry fast consecutive edits through a router replacement that has not landed yet.
+  const filters = { ...pendingNavigation?.filters, ...patch };
+  const location = { query: { ...route.query, ...filters, page: undefined }, hash: route.hash };
+  const navigation = { filters, fullPath: router.resolve(location).fullPath };
+  pendingNavigation = navigation;
+  void router.replace(location).finally(() => {
+    if (pendingNavigation === navigation) pendingNavigation = undefined;
+  });
+};
+const {
+  draft: actorDraft,
+  onInput: onActorInput,
+  flush: flushActor,
+} = useDebouncedText(
+  () => actor.value,
+  (value) => {
+    if (value !== actor.value) setFilters({ actor: value || undefined });
+  },
+  300,
+);
+watch(
+  () => route.fullPath,
+  (path) => {
+    if (pendingNavigation?.fullPath === path) return;
+    pendingNavigation = undefined;
+    // A history navigation can change other filters without changing the committed text.
+    onActorInput(actor.value);
+    flushActor();
+  },
+);
 
 const entries = ref<AuditRecord[]>([]);
 /** The server's row cap when it cut the list (older matches exist), else null. */
@@ -69,71 +106,39 @@ const { page, pageSize, pageCount, pageItems, setPage, setPageSize } = useListPa
 );
 const pageRows = pageItems;
 
-/**
- * Discard a stale response: a slow query must not overwrite the table after a newer filter change
- * (or after this view unmounts). The increment-before / re-check-after-await / bump-on-unmount guard
- * is the house pattern the 设备 tabs and 告警 history already use.
- */
 const latestRequest = useLatestRequest();
+const loadError = ref("");
+const actionParam = computed(() => action.value.join(","));
+let loadedKey: string | undefined;
 
 const load = async (): Promise<void> => {
-  // Only flash the skeleton before the first successful load; filter changes and the focus
-  // refresh re-query live, so blanking the table to 加载中… on every keystroke would be noise.
-  if (status.value === "ready") refreshing.value = true;
-  else status.value = "loading";
+  const key = JSON.stringify([actor.value, actionParam.value, from.value, to.value]);
   const isCurrent = latestRequest.begin();
+  refreshing.value = status.value === "ready" || key === loadedKey;
+  status.value = refreshing.value ? "ready" : "loading";
+  loadError.value = "";
   try {
     const result = await fleetApi.getAuditLog({
       actor: actor.value || undefined,
-      action: action.value.length ? action.value.join(",") : undefined,
+      action: actionParam.value || undefined,
       ...localDayBounds(from.value, to.value),
     });
     if (!isCurrent()) return;
     entries.value = result.entries;
     cappedAt.value = result.truncated ? (result.limit ?? result.entries.length) : null;
-    refreshing.value = false;
+    loadedKey = key;
     status.value = "ready";
-  } catch {
+  } catch (error) {
     if (!isCurrent()) return;
-    refreshing.value = false;
-    status.value = "error";
+    loadError.value = loadErrorMessage(error, "无法加载审计日志");
+    if (key !== loadedKey) status.value = "error";
+  } finally {
+    if (isCurrent()) refreshing.value = false;
   }
 };
 
-/** Mirror the filters into the URL (so a pasted link reproduces the view) and re-query. */
-const applyFilters = (): void => {
-  void router.replace({
-    query: {
-      ...(actor.value ? { actor: actor.value } : {}),
-      ...(action.value.length ? { action: action.value.join(",") } : {}),
-      ...(from.value ? { from: from.value } : {}),
-      ...(to.value ? { to: to.value } : {}),
-      // A filter change resets to page 1 (page param dropped) but keeps the chosen density.
-      ...(route.query.pageSize ? { pageSize: route.query.pageSize } : {}),
-    },
-  });
-  void load();
-};
-
-// Filters apply as you change them — no 查询 / 重置 buttons, matching the other tables. The free-text
-// 操作者 box is debounced so a query does not fire on every keystroke; the selects and dates apply at
-// once. Clearing a field (the search box's native ✕, or 全部动作) is what "reset" is now.
-let actorTimer: ReturnType<typeof setTimeout> | undefined;
-watch(actor, () => {
-  clearTimeout(actorTimer);
-  actorTimer = setTimeout(applyFilters, 300);
-});
-watch([action, from, to], () => applyFilters());
-
-onMounted(() => void load());
-// Re-fetch when the operator returns to the tab, rather than via a manual 刷新 button.
+watch([actor, actionParam, from, to], () => void load(), { immediate: true });
 useAutoRefresh(() => void load());
-
-// Drop a pending debounced apply (and ignore any in-flight load) once this view goes away, so the
-// timer cannot fire `router.replace` against whatever route replaced it.
-onBeforeUnmount(() => {
-  clearTimeout(actorTimer);
-});
 
 const formatTime = (iso: string): string => formatDateTime(iso);
 </script>
@@ -144,28 +149,52 @@ const formatTime = (iso: string): string => formatDateTime(iso);
 
     <UiFilterBar>
       <UiFilterField label="操作者">
-        <UiSearchInput v-model="actor" placeholder="用户名" aria-label="按用户名搜索" />
+        <UiSearchInput
+          :model-value="actorDraft"
+          placeholder="用户名"
+          aria-label="按用户名搜索"
+          @update:model-value="onActorInput"
+          @enter="flushActor"
+        />
       </UiFilterField>
       <UiFilterField label="动作">
         <UiMultiSelect
-          v-model="action"
+          :model-value="action"
           :options="ACTION_OPTIONS"
           placeholder="全部动作"
           aria-label="按动作筛选"
+          @update:model-value="(value) => setFilters({ action: value.join(',') || undefined })"
         />
       </UiFilterField>
       <!-- 起 ≤ 止 enforced with native min/max so an inverted range cannot be picked at all. -->
-      <UiFilterField label="起始时间">
-        <UiInput v-model="from" type="date" :max="to || undefined" />
+      <UiFilterField label="起始日期">
+        <UiInput
+          :model-value="from"
+          type="date"
+          :max="to || undefined"
+          @update:model-value="(value) => setFilters({ from: value })"
+        />
       </UiFilterField>
-      <UiFilterField label="结束时间">
-        <UiInput v-model="to" type="date" :min="from || undefined" />
+      <UiFilterField label="结束日期">
+        <UiInput
+          :model-value="to"
+          type="date"
+          :min="from || undefined"
+          @update:model-value="(value) => setFilters({ to: value })"
+        />
       </UiFilterField>
     </UiFilterBar>
 
+    <div v-if="loadError" class="flex flex-wrap items-center gap-2">
+      <UiErrorState>{{ loadError }}{{ status === "ready" ? "，下方为上次结果" : "" }}</UiErrorState>
+      <UiButton variant="secondary" size="sm" @click="load">重试</UiButton>
+    </div>
     <UiLoading v-if="status === 'loading'" label="正在加载审计日志" :columns="5" />
-    <UiErrorState v-else-if="status === 'error'">无法加载审计日志</UiErrorState>
-    <UiBusyRegion v-else :busy="refreshing" content-class="flex flex-col gap-4">
+    <UiBusyRegion
+      v-else-if="status === 'ready'"
+      :busy="refreshing"
+      content-class="flex flex-col gap-4"
+    >
       <UiEmptyState v-if="entries.length === 0"> 没有符合当前筛选条件的审计记录 </UiEmptyState>
       <template v-else>
         <p v-if="cappedAt !== null" class="m-0 text-2xs text-ink-subtle">

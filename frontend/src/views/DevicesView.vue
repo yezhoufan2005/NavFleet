@@ -1,26 +1,12 @@
 <script setup lang="ts">
-/**
- * 设备 — one collection with two projections: a list and a map.
- *
- * Both show the same set. Which one opens first is decided by fleet size with a
- * 40-unit threshold (the current route structure §5.1), and the threshold only decides the
- * *first* visit: switching views is remembered and wins over the automatic guess, so
- * getting the threshold wrong costs one click rather than a permanently awkward
- * default. See `useDeviceView` for why that needs three stored states and not a
- * boolean.
- *
- * The map is the page body rather than a panel in a grid — that is the substantive
- * IA change here. In the previous console the map was one cell of a crowded dashboard, roughly
- * 40% of the viewport; a site map that small is a picture of a map rather than a
- * usable one.
- */
-import { computed, ref, watch } from "vue";
+import { computed, nextTick, ref, watch } from "vue";
 import { storeToRefs } from "pinia";
 import { RouterLink, useRoute, useRouter } from "vue-router";
+import type { LocationQueryRaw, LocationQueryValue } from "vue-router";
 import PageHeader from "@/components/PageHeader.vue";
 import FleetUnavailable from "@/components/FleetUnavailable.vue";
 import UiButton from "@/components/ui/UiButton.vue";
-import UiSkeleton from "@/components/ui/UiSkeleton.vue";
+import UiLoading from "@/components/ui/UiLoading.vue";
 import GpsMap from "@/components/map/GpsMap.vue";
 import SceneMap from "@/components/map/SceneMap.vue";
 import DeviceRowCard from "@/components/device/DeviceRowCard.vue";
@@ -37,7 +23,9 @@ import { tableClasses, textClasses } from "@/lib/uiClasses";
 import { vOverflowTitle } from "@/directives/overflowTitle";
 import { compileSearch } from "@/lib/searchQuery";
 import { useFleetStore } from "@/stores/fleet";
+import { useDebouncedText } from "@/composables/useDebouncedText";
 import { useListPagination } from "@/composables/useListPagination";
+import { useMinWidth } from "@/composables/useMinWidth";
 import { useDeviceView } from "@/composables/useDeviceView";
 import { useDeviceSort } from "@/composables/useDeviceSort";
 import type { DeviceSortKey } from "@/composables/useDeviceSort";
@@ -125,17 +113,57 @@ const rows = computed(() =>
   ),
 );
 
-/**
- * List filters (list view only): a free-text search over name/id, plus status and scene
- * drop-downs. Local refs rather than the URL — the formation filter and sort are the
- * shareable view; these are a quick narrowing while scanning, not part of the link. They
- * apply on top of the formation filter (which already narrowed `devices`).
- */
-const deviceSearch = ref("");
-const statusFilter = ref<string[]>([]);
-const sceneFilter = ref<string[]>([]);
-
 const TONE_ORDER = ["normal", "notice", "warning", "critical", "offline"] as const;
+const SEARCH_MAX_LENGTH = 256;
+const FILTER_ID_MAX_LENGTH = 200;
+const devicesPath = route.path;
+
+const readSearch = (value: unknown): string =>
+  typeof value === "string" && value.length <= SEARCH_MAX_LENGTH && value.trim() ? value : "";
+const readFilterId = (value: unknown): string =>
+  typeof value === "string" && value.length <= FILTER_ID_MAX_LENGTH && value.trim() ? value : "";
+const queryValues = (value: LocationQueryValue | LocationQueryValue[] | undefined) =>
+  Array.isArray(value) ? value : [value];
+const readStatuses = (values: readonly unknown[]) =>
+  TONE_ORDER.filter((tone) => values.includes(tone));
+const readScenes = (values: readonly unknown[]) => [
+  ...new Set(values.map(readFilterId).filter(Boolean)),
+];
+
+const deviceSearch = computed(() => readSearch(route.query.q));
+const statusFilter = computed(() => readStatuses(queryValues(route.query.status)));
+const sceneFilter = computed(() => readScenes(queryValues(route.query.scene)));
+const formationFilter = computed(() => readFilterId(route.query.formation));
+
+let pendingScope: LocationQueryRaw | undefined;
+const replaceScope = (patch: LocationQueryRaw): void => {
+  if (route.path !== devicesPath) return;
+  // Merge edits that land before the previous replace has reached the route.
+  const scope = { ...pendingScope, ...patch, page: undefined };
+  pendingScope = scope;
+  void router.replace({ query: { ...route.query, ...scope }, hash: route.hash }).finally(() => {
+    if (pendingScope === scope) pendingScope = undefined;
+  });
+};
+
+const {
+  draft: searchDraft,
+  onInput: onSearchInput,
+  flush: commitSearch,
+} = useDebouncedText(
+  () => deviceSearch.value,
+  (value) => replaceScope({ q: readSearch(value) || undefined }),
+);
+const onStatusChange = (values: string[]): void => {
+  const statuses = readStatuses(values);
+  replaceScope({ status: statuses.length ? statuses : undefined });
+};
+const onSceneChange = (values: string[]): void => {
+  const scenes = readScenes(values);
+  replaceScope({ scene: scenes.length ? scenes : undefined });
+};
+const onFormationChange = (value: string): void =>
+  replaceScope({ formation: readFilterId(value) || undefined });
 
 type DeviceRow = (typeof rows)["value"][number];
 
@@ -201,16 +229,6 @@ const filteredRows = computed(() =>
 const { page, pageSize, pageCount, pageItems, setPage, setPageSize } =
   useListPagination(filteredRows);
 const pageRows = pageItems;
-
-// A narrower list starts on its first page (conventions): on page 2 of a search that now has 15
-// matches, the list showed its last five and looked like the rest were missing.
-watch(
-  [deviceSearch, statusFilter, sceneFilter, () => state.value.selectedFormationId],
-  () => {
-    if (page.value !== 1) setPage(1);
-  },
-  { deep: true },
-);
 
 /**
  * The one expanded row, or null. An accordion: opening a row closes the previous one, so
@@ -292,9 +310,67 @@ const selectedTrailLength = computed(() => {
   return length > 1 ? length : 0;
 });
 
-const clearSelectedTrail = (): void => {
+const clearSelectedTrail = async (): Promise<void> => {
   const deviceId = fleet.selectedDevice?.deviceId;
-  if (deviceId) fleet.clearTrail(deviceId);
+  if (!deviceId) return;
+  const restoreFocus = roster.value?.contains(document.activeElement);
+  fleet.clearTrail(deviceId);
+  if (restoreFocus) {
+    await nextTick();
+    roster.value?.querySelector<HTMLAnchorElement>("a")?.focus();
+  }
+};
+
+const isDesktop = useMinWidth("xl");
+const rosterOpen = ref(false);
+const roster = ref<HTMLElement | null>(null);
+const compactActions = ref<HTMLElement | null>(null);
+const mapReady = computed(
+  () => layout.value === "map" && fleet.dataState === "ready" && devices.value.length > 0,
+);
+const ROSTER_ID = "device-map-roster";
+
+const focusRoster = (): void => {
+  const row = roster.value?.querySelector<HTMLElement>("button[aria-pressed='true']");
+  (row ?? roster.value?.querySelector<HTMLElement>("button[aria-pressed], a"))?.focus();
+};
+
+const closeRoster = (): void => {
+  rosterOpen.value = false;
+  compactActions.value?.querySelector("button")?.focus();
+};
+
+const toggleRoster = async (): Promise<void> => {
+  if (rosterOpen.value) {
+    closeRoster();
+    return;
+  }
+  rosterOpen.value = true;
+  await nextTick();
+  focusRoster();
+};
+
+const onRosterEscape = (event: KeyboardEvent): void => {
+  if (isDesktop.value) return;
+  event.stopPropagation();
+  closeRoster();
+};
+
+watch(isDesktop, async (desktop) => {
+  if (!desktop && roster.value?.contains(document.activeElement)) rosterOpen.value = true;
+  if (desktop && compactActions.value?.contains(document.activeElement)) {
+    await nextTick();
+    focusRoster();
+  }
+});
+
+const detailPath = (deviceId: string): string => `/devices/${encodeURIComponent(deviceId)}`;
+
+const selectMapDevice = (deviceId: string): void => {
+  const previousFormation = state.value.selectedFormationId;
+  fleet.selectDevice(deviceId);
+  // Selecting a GPS marker outside the active formation also clears that scope from the link.
+  if (previousFormation && !state.value.selectedFormationId) onFormationChange("");
 };
 
 /**
@@ -307,24 +383,6 @@ const focusOnMap = (deviceId: string): void => {
   fleet.selectDevice(deviceId);
   setSurface("scene");
   setLayout("map");
-};
-
-/**
- * Empty value clears rather than selects, so 全部编队 is a real option instead of a
- * sentinel formation id.
- *
- * **The URL writes, the watcher reads, and nothing does both.** 告警 already treats the
- * query string as the source of truth for its filters (`AlertsView.vue:67-72`) so that a
- * pasted link reproduces the view; the same has to hold here, but the *state* cannot
- * live in the URL — `filteredDevices` and `sceneDevices` derive from
- * `state.selectedFormationId`, so the store has to hold it. Splitting the directions is
- * what keeps that from becoming a two-way sync: this handler only navigates, and the
- * watcher below is the only thing that touches the store.
- */
-const onFormationChange = (value: string): void => {
-  void router.replace({
-    query: { ...route.query, formation: value || undefined },
-  });
 };
 
 /**
@@ -352,17 +410,15 @@ const formationOptions = computed(() => [
     })),
 ]);
 
-/**
- * Also keyed on the formation count, not just the query: formations arrive with the
- * first snapshot, and `selectFormation` silently ignores an id it does not know yet.
- * Without that dependency a deep link that lands before the socket connects would be
- * dropped on the floor — which is precisely the case a deep link exists for.
- */
+// Formations can arrive after a deep link, or be replaced by a config update.
+const availableFormation = computed(() => {
+  const wanted = formationFilter.value;
+  return Object.hasOwn(state.value.formationsById, wanted) ? wanted : "";
+});
 watch(
-  [() => route.query.formation, () => fleet.sortedFormations.length],
-  ([raw]) => {
-    const wanted = typeof raw === "string" ? raw : "";
-    if (wanted === state.value.selectedFormationId) return;
+  availableFormation,
+  (wanted) => {
+    if (route.path !== devicesPath || wanted === state.value.selectedFormationId) return;
     if (wanted) fleet.selectFormation(wanted);
     else fleet.clearFormationSelection();
   },
@@ -406,6 +462,29 @@ watch(
         />
       </label>
 
+      <div v-if="mapReady && !isDesktop" ref="compactActions" class="flex items-center gap-2">
+        <UiButton
+          size="sm"
+          variant="secondary"
+          :aria-expanded="rosterOpen"
+          :aria-controls="ROSTER_ID"
+          @click="toggleRoster"
+        >
+          设备列表
+          <UiDisclosureArrow :open="rosterOpen" />
+        </UiButton>
+        <UiButton
+          v-if="fleet.selectedDevice"
+          :as="RouterLink"
+          :to="detailPath(fleet.selectedDevice.deviceId)"
+          :aria-label="`打开 ${fleet.selectedDevice.deviceName || fleet.selectedDevice.deviceId} 详情`"
+          size="sm"
+          variant="secondary"
+        >
+          打开详情
+        </UiButton>
+      </div>
+
       <!--
         The conditional group comes first, so it grows leftward into empty space.
         `PageHeader` right-anchors the actions block, so a group that appears and
@@ -430,28 +509,17 @@ watch(
       />
     </template>
 
-    <p v-if="layoutIsAutomatic" class="text-xs text-ink-muted">
-      自动按车队规模选择视图（{{ fleet.sortedDevices.length }}
-      台），选择「列表」或「地图」后将沿用您的选择
+    <p v-if="layoutIsAutomatic && fleet.dataState === 'ready'" class="text-xs text-ink-muted">
+      自动按车队规模选择视图（{{ fleet.sortedDevices.length }} 台）
     </p>
 
-    <!--
-      A cold load gets rows, not a centred message. Which one you see is the difference
-      between "the fleet is empty" and "we have not been told yet", and the empty-state
-      card was answering both — the `bootstrapPending` copy told you a request was in
-      flight while its own layout said "there is nothing here".
-
-      `aria-busy` on the region, because `UiSkeleton` is `aria-hidden` and this is the
-      only thing that carries the state to a screen reader.
-    -->
-    <div
-      v-if="fleet.bootstrapPending && !devices.length"
-      class="rounded-md border border-border bg-surface-raised p-4"
-      aria-busy="true"
-    >
-      <p class="mt-0 mb-3 text-sm text-ink-muted">正在获取车队快照…</p>
-      <UiSkeleton :rows="5" variant="card" />
-    </div>
+    <UiLoading
+      v-if="fleet.dataState === 'loading'"
+      :kind="layout === 'map' ? 'block' : 'table'"
+      :class="{ 'min-h-0 flex-1': layout === 'map' }"
+      label="正在加载设备"
+      :columns="7"
+    />
 
     <FleetUnavailable v-else-if="fleet.dataState === 'unavailable'" />
 
@@ -471,7 +539,7 @@ watch(
 
     <!-- The map is the body, with the list beside it as a `complementary` panel —
          which is what that role is for, unlike the navigation rail. -->
-    <div v-else-if="layout === 'map'" class="flex min-h-0 flex-1 gap-4">
+    <div v-else-if="layout === 'map'" class="relative isolate flex min-h-0 flex-1 gap-4">
       <div
         class="map-surface flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-md border border-border bg-surface-raised"
       >
@@ -496,7 +564,7 @@ watch(
           :devices="fleet.sortedDevices"
           :fit-device-ids="gpsFitDeviceIds"
           :selected-device-id="state.selectedDeviceId"
-          @select="fleet.selectDevice"
+          @select="selectMapDevice"
         />
         <SceneMap
           v-else
@@ -510,16 +578,22 @@ watch(
       </div>
 
       <aside
-        class="hidden w-64 shrink-0 flex-col overflow-hidden rounded-md border border-border bg-surface-raised xl:flex"
+        v-show="isDesktop || rosterOpen"
+        :id="ROSTER_ID"
+        ref="roster"
+        class="absolute inset-y-12 left-2 z-10 flex w-64 max-w-[60%] shrink-0 flex-col overflow-hidden rounded-md border border-border bg-surface-raised xl:static xl:max-w-none"
         aria-label="设备列表"
+        @keydown.esc="onRosterEscape"
       >
         <!-- Only the roster scrolls; the actions below stay pinned to the bottom. -->
         <div class="min-h-0 flex-1 overflow-y-auto p-2">
+          <UiEmptyState v-if="!filteredRows.length"> 没有符合当前筛选条件的设备 </UiEmptyState>
           <button
-            v-for="row in rows"
+            v-for="row in filteredRows"
             :key="row.device.deviceId"
             type="button"
             class="flex w-full items-center gap-2 rounded-sm px-2 py-2 text-left text-sm transition-colors duration-150 ease-standard"
+            :aria-pressed="row.device.deviceId === state.selectedDeviceId"
             :class="
               row.device.deviceId === state.selectedDeviceId
                 ? 'bg-brand-wash text-brand-ink'
@@ -557,7 +631,7 @@ watch(
           <UiButton
             v-if="fleet.selectedDevice"
             :as="RouterLink"
-            :to="`/devices/${fleet.selectedDevice.deviceId}`"
+            :to="detailPath(fleet.selectedDevice.deviceId)"
             variant="secondary"
             size="sm"
             class="w-full"
@@ -578,13 +652,7 @@ watch(
     </div>
 
     <div v-else class="flex min-h-0 flex-1 flex-col gap-4">
-      <!--
-        List filters: a search over name/id, plus 状态 and 场景 as multi-selects (empty =
-        all). On top of the formation filter in the header; local (not in the URL) because
-        they are a quick scan-time narrowing, not part of the shareable view. Each dropdown
-        offers only values that still have rows under the other filters (faceted), and 场景
-        stays visible even under a formation (编队 and 场景 cross, not nest).
-      -->
+      <!-- The table and roster share scope. The maps themselves keep their geographic context. -->
       <UiFilterBar>
         <UiFilterField label="状态">
           <UiMultiSelect
@@ -592,7 +660,7 @@ watch(
             :options="STATUS_OPTIONS"
             placeholder="全部状态"
             aria-label="状态筛选"
-            @update:model-value="(value) => (statusFilter = value)"
+            @update:model-value="onStatusChange"
           />
         </UiFilterField>
         <UiFilterField label="场景">
@@ -601,11 +669,18 @@ watch(
             :options="sceneOptions"
             placeholder="全部场景"
             aria-label="场景筛选"
-            @update:model-value="(value) => (sceneFilter = value)"
+            @update:model-value="onSceneChange"
           />
         </UiFilterField>
         <UiFilterField label="搜索">
-          <UiSearchInput v-model="deviceSearch" placeholder="名称/编号" aria-label="搜索设备" />
+          <UiSearchInput
+            :model-value="searchDraft"
+            :maxlength="SEARCH_MAX_LENGTH"
+            placeholder="名称/编号"
+            aria-label="搜索设备"
+            @update:model-value="onSearchInput"
+            @enter="commitSearch"
+          />
         </UiFilterField>
       </UiFilterBar>
 
@@ -766,7 +841,7 @@ watch(
                   lands on the vehicle you just looked at.
                 -->
                     <RouterLink
-                      :to="`/devices/${row.device.deviceId}`"
+                      :to="detailPath(row.device.deviceId)"
                       class="text-ink underline-offset-2 hover:text-brand-ink hover:underline"
                       @click.stop="fleet.selectDevice(row.device.deviceId)"
                     >

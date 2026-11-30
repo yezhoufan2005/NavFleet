@@ -93,6 +93,9 @@ export const backendEnv: Record<string, string> = {
   // `--repeat-each 3` reproduces it every time. This is not the behaviour under
   // test, so lift it out of the way rather than counting logins.
   AUTH_RATE_LIMIT_MAX: "100000",
+  // All browser contexts share one loopback IP, including the accessibility matrix.
+  RATE_LIMIT_MAX: "100000",
+  AUTH_REFRESH_RATE_LIMIT_MAX: "100000",
 };
 
 /**

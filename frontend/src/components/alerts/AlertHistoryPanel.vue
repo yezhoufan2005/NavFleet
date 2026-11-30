@@ -24,7 +24,9 @@ import PieChart from "@/components/charts/PieChart.vue";
 import UiButton from "@/components/ui/UiButton.vue";
 import UiListPagination from "@/components/ui/UiListPagination.vue";
 import UiEmptyState from "@/components/ui/UiEmptyState.vue";
+import { useAuth } from "@/composables/useAuth";
 import { useLatestRequest } from "@/composables/useLatestRequest";
+import { ADMIN_AREA_CAPABILITIES } from "@/router";
 import { useChartTheme } from "@/composables/useChartTheme";
 import { useListPagination } from "@/composables/useListPagination";
 import { useFleetStore } from "@/stores/fleet";
@@ -44,6 +46,8 @@ import { loadErrorMessage } from "@/lib/errorMessages";
 import { localDayBounds, dateInputDaysAgo } from "@/lib/dateRange";
 
 const route = useRoute();
+const { can } = useAuth();
+const canViewSystemStatus = computed(() => ADMIN_AREA_CAPABILITIES.some(can));
 const fleet = useFleetStore();
 const { palette } = useChartTheme();
 
@@ -324,11 +328,14 @@ const pageRows = computed(() =>
       class="m-0 max-w-prose rounded-md border border-border bg-surface-raised p-4 text-center text-sm text-ink-muted"
       role="status"
     >
-      暂无已清除的消息；已清除的消息需要后端连接 MongoDB 才会留存 ——
-      <RouterLink to="/system" class="text-brand-ink underline underline-offset-2"
-        >系统 / 状态</RouterLink
+      暂无已清除的消息；已清除的消息需要后端连接 MongoDB 才会留存<template
+        v-if="canViewSystemStatus"
       >
-      会说明它此刻连上了没有
+        可在<RouterLink to="/system" class="text-brand-ink underline underline-offset-2"
+          >系统 / 状态</RouterLink
+        >
+        · 查看连接状态
+      </template>
     </p>
 
     <UiEmptyState v-else-if="!filtered.length">
@@ -406,7 +413,7 @@ const pageRows = computed(() =>
         <div class="grid gap-4 lg:grid-cols-3">
           <section class="rounded-md border border-border bg-surface-raised p-4">
             <!-- 按严重度分布: pie by default (占比), toggle to the bar (magnitude comparison). The card
-             owns the 饼图/柱状图 toggle, so both charts render plot-only (labelHidden, no table). -->
+             owns the 饼图/柱状图 toggle. Each chart keeps its data-table alternative. -->
             <div class="mb-2 flex items-center justify-between gap-3">
               <span class="text-sm font-medium text-ink">按严重度分布</span>
               <UiButton
@@ -425,7 +432,6 @@ const pageRows = computed(() =>
               unit="条"
               :height="240"
               label-hidden
-              :show-table-toggle="false"
             />
             <CategoryBarChart
               v-else
@@ -434,7 +440,6 @@ const pageRows = computed(() =>
               unit="条"
               :height="240"
               label-hidden
-              :show-table-toggle="false"
             />
           </section>
           <section class="rounded-md border border-border bg-surface-raised p-4">

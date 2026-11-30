@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, signIn, test } from "../support/fixtures";
-import { ADMIN } from "../support/harness";
+import { ADMIN, FRONTEND_URL } from "../support/harness";
 import { SEEDED_ALERTING } from "../support/seed";
 
 /**
@@ -96,6 +96,24 @@ test.describe("console alerts", () => {
     await expect(page.locator("li").filter({ hasText: faulted.deviceName })).toContainText(
       `已忽略 · ${ADMIN.username}`,
     );
+  });
+
+  test("reflects dispositions in two signed-in browser sessions", async ({ browser, page }) => {
+    const context = await browser.newContext({ baseURL: FRONTEND_URL });
+    try {
+      const secondPage = await context.newPage();
+      await signIn(secondPage);
+      await secondPage.goto("/alerts");
+      const firstRow = page.locator("li").filter({ hasText: faulted.deviceName });
+      const secondRow = secondPage.locator("li").filter({ hasText: faulted.deviceName });
+      await expect(secondRow.getByRole("button", { name: /忽略消息/ })).toBeVisible();
+      await firstRow.getByRole("button", { name: /忽略消息/ }).click();
+      await expect(secondRow).toHaveAttribute("data-disposition", "ignored");
+      await secondRow.getByRole("button", { name: /取消忽略/ }).click();
+      await expect(firstRow).toHaveAttribute("data-disposition", "unhandled");
+    } finally {
+      await context.close();
+    }
   });
 
   test("no longer claims disposition is browser-local", async ({ page }) => {

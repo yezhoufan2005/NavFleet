@@ -153,7 +153,7 @@ const onThemeChange = (value: unknown): void => {
           page connects the two.
         -->
         <DropdownMenuLabel class="px-2 py-1 text-2xs text-ink-subtle">
-          主题 ·
+          本机主题 ·
           <span class="text-ink-muted">当前生效：{{ resolved === "dark" ? "深色" : "浅色" }}</span>
         </DropdownMenuLabel>
         <DropdownMenuRadioGroup :model-value="preference" @update:model-value="onThemeChange">
@@ -172,7 +172,9 @@ const onThemeChange = (value: unknown): void => {
 
         <DropdownMenuSeparator class="my-1 h-px bg-border" />
 
-        <DropdownMenuLabel class="px-2 py-1 text-2xs text-ink-subtle"> 告警声音 </DropdownMenuLabel>
+        <DropdownMenuLabel class="px-2 py-1 text-2xs text-ink-subtle">
+          本机告警声音
+        </DropdownMenuLabel>
         <!-- `@select.prevent` so toggling does not close the menu: someone adjusting
              sound usually adjusts more than one of these. -->
         <DropdownMenuCheckboxItem

@@ -76,6 +76,27 @@ const telemetry = (deviceId: string): Record<string, unknown> => ({
   vehicle_info: { soc: 80, speed: 1 },
 });
 
+describe("metric telemetry deltas", () => {
+  it("keeps carried readings out of partial telemetry and status deltas", async () => {
+    const { store, events } = createStore(["agv-1"]);
+    await store.applyPayload(telemetry("agv-1"));
+    await store.applyPayload({
+      ...telemetry("agv-1"),
+      vehicleInfo: { speed: 2 },
+      vehicle_info: undefined,
+    });
+    await store.applyStatus("agv-1", false);
+
+    const deltas = events.filter((event) => event.type === "fleet.delta");
+    expect(deltas[0]?.payload).toMatchObject({ metricTelemetry: { speed: 1, soc: 80 } });
+    expect(deltas[1]?.payload).toMatchObject({
+      device: { vehicleInfo: { speed: 2, soc: 80 } },
+      metricTelemetry: { speed: 2, soc: null },
+    });
+    expect(deltas[2]?.payload).not.toHaveProperty("metricTelemetry");
+  });
+});
+
 describe("status frames: every shape mqttStatusSchema admits", () => {
   it("treats a bare `false` as offline rather than online", async () => {
     const { store } = createStore(["agv-1"]);

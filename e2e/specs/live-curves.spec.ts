@@ -1,5 +1,39 @@
 import { expect, signIn, test } from "../support/fixtures";
-import { SEEDED_DEVICES } from "../support/seed";
+import { buildSeedFrames, SEEDED_DEVICES } from "../support/seed";
+
+test("live curves receive metric frames through the actual socket", async ({ page }) => {
+  // Playback tests assert the exact seeded history of the first device.
+  const device = SEEDED_DEVICES[1];
+  const original = buildSeedFrames()
+    .reverse()
+    .find((frame) => frame.deviceId === device.deviceId)!;
+  await signIn(page);
+  await page.goto(`/devices/${device.deviceId}/charts`);
+  await expect(page.getByTestId("chart-surface")).toHaveCount(2);
+  await expect(page.locator("header [role='status']")).toContainText("实时");
+
+  const sendMetrics = async (speed: number, soc: number): Promise<void> => {
+    const response = await page.request.post("/api/debug/ingest", {
+      data: {
+        ...original,
+        stamp: new Date().toISOString(),
+        vehicle_info: { ...original.vehicle_info, speed, soc },
+      },
+    });
+    expect(response.ok()).toBe(true);
+  };
+
+  try {
+    await sendMetrics(3.25, 76);
+    await expect(page.getByText(/实时速度最近有效读数：3\.25 m\/s/)).toBeAttached();
+    await expect(page.getByText(/实时电量最近有效读数：76\.00%/)).toBeAttached();
+    await sendMetrics(2.5, 75);
+    await expect(page.getByText(/实时速度最近有效读数：2\.50 m\/s/)).toBeAttached();
+    await expect(page.getByText(/实时电量最近有效读数：75\.00%/)).toBeAttached();
+  } finally {
+    await sendMetrics(original.vehicle_info.speed, original.vehicle_info.soc);
+  }
+});
 
 test("both live curves cover the recent window after navigation and reload", async ({ page }) => {
   await signIn(page);

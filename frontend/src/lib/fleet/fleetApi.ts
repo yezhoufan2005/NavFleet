@@ -17,6 +17,7 @@ import type {
   DeviceConfig,
   DeviceSnapshot,
   FormationConfig,
+  FormationConfigResponse,
   HistoryQuery,
   NotifyChannelView,
   NotifyConfig,
@@ -784,8 +785,8 @@ export const fleetApi = {
     );
   },
 
-  getFormationConfig(): Promise<{ formations: FormationConfig[] }> {
-    return requestJson<{ formations: FormationConfig[] }>("/api/v1/formation-config");
+  getFormationConfig(): Promise<FormationConfigResponse> {
+    return requestJson<FormationConfigResponse>("/api/v1/formation-config");
   },
 
   putFormationConfig(formations: FormationConfig[]): Promise<{ formations: FormationConfig[] }> {

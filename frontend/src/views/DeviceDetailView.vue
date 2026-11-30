@@ -67,7 +67,7 @@ const TONE_BADGE: Record<string, string> = {
       >
     </template>
 
-    <div v-if="!device && fleet.bootstrapPending" class="flex flex-col gap-4">
+    <div v-if="!device && fleet.dataState === 'loading'" class="flex flex-col gap-4">
       <UiLoading kind="cards" :columns="2" :rows="1" label="正在加载车队" />
       <UiLoading kind="fields" :rows="3" :columns="3" />
     </div>

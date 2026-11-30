@@ -126,6 +126,25 @@ describe("UsersView — list", () => {
     expect(spy.mock.calls.length).toBe(before + 1);
   });
 
+  it("keeps the list on refresh failure and recovers with retry", async () => {
+    const wrapper = await mountView();
+    const users = vi.spyOn(fleetApi, "getUsers");
+    users.mockRejectedValueOnce(new Error("HTTP 503"));
+    window.dispatchEvent(new Event("focus"));
+    await flushPromises();
+    expect(wrapper.get("tbody").text()).toContain("bob");
+    expect(wrapper.get('[role="alert"]').text()).toContain("下方为上次结果");
+
+    users.mockResolvedValueOnce({ users: [user({ username: "alice" })] });
+    await wrapper
+      .findAll("button")
+      .find((button) => button.text() === "重试")!
+      .trigger("click");
+    await flushPromises();
+    expect(wrapper.get("tbody").text()).toContain("alice");
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+  });
+
   it("shows an error state when the list fails", async () => {
     vi.spyOn(fleetApi, "getUsers").mockRejectedValue(new Error("HTTP 503"));
     const router = routerFor();
@@ -391,6 +410,43 @@ describe("UsersView — sessions panel edge cases", () => {
     await toggle();
     await flushPromises();
     expect(wrapper.text()).not.toContain("Chrome");
+  });
+
+  it("keeps the same user's sessions on refresh failure and retries inside the row", async () => {
+    const sessions = vi.spyOn(fleetApi, "getUserSessions").mockResolvedValue({
+      sessions: [
+        {
+          sessionId: "s1",
+          username: "bob",
+          createdAt: STAMP,
+          lastSeenAt: STAMP,
+          userAgent: "Chrome",
+          ip: "1.1.1.1",
+        },
+      ],
+    });
+    vi.spyOn(fleetApi, "forceLogout").mockResolvedValue();
+    const wrapper = await mountView();
+    const click = (label: string) =>
+      wrapper
+        .findAll("tbody button")
+        .find((button) => button.text() === label)!
+        .trigger("click");
+    await click("会话");
+    await flushPromises();
+    await click("强制下线");
+    sessions.mockRejectedValueOnce(new Error("HTTP 503"));
+    wrapper.getComponent(UiConfirmDialog).vm.$emit("confirm");
+    await flushPromises();
+    expect(wrapper.text()).toContain("Chrome");
+    expect(wrapper.get('[role="alert"]').text()).toContain("下方为上次结果");
+
+    sessions.mockResolvedValueOnce({ sessions: [] });
+    await click("重试会话");
+    await flushPromises();
+    expect(wrapper.text()).toContain("该用户当前无活跃会话");
+    expect(wrapper.text()).not.toContain("Chrome");
+    expect(vi.spyOn(fleetApi, "getUsers")).toHaveBeenCalledTimes(1);
   });
 
   it("shows an error when a user's sessions fail to load", async () => {

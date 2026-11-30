@@ -40,12 +40,12 @@ echarts.use([
 
 export { echarts };
 
-/** One measurement over time. `[epoch milliseconds, value]`, oldest first. */
-export type TimePoint = readonly [number, number];
+/** `[epoch milliseconds, value]`, oldest first. Null denotes a break in the line. */
+export type TimePoint<Value extends number | null = number> = readonly [number, Value];
 
-export interface TimeSeries {
+export interface TimeSeries<Value extends number | null = number> {
   name: string;
-  points: readonly TimePoint[];
+  points: readonly TimePoint<Value>[];
   /**
    * Which value axis this line reads. `"left"` (the default) is the only axis unless the
    * chart opts into `rightAxis`; `"right"` binds the line to that second axis. See the
@@ -55,7 +55,7 @@ export interface TimeSeries {
 }
 
 export interface TimeSeriesOptionInput {
-  series: readonly TimeSeries[];
+  series: readonly TimeSeries<number | null>[];
   palette: ChartPalette;
   /**
    * The unit for the left value axis. By default it is the unit for the *whole* chart,
@@ -167,8 +167,12 @@ export const buildTimeSeriesOption = ({
   const directLabels = series.length <= DIRECT_LABEL_LIMIT && !legendRight && !hasRightAxis;
   // The unit that belongs to a series, by the axis it reads — for the tooltip and nothing
   // else. Left is the chart unit; right is the second axis's own unit.
-  const unitFor = (entry: TimeSeries): string =>
+  const unitFor = (entry: TimeSeries<number | null>): string =>
     (entry.axis === "right" ? rightAxis?.unit : unit) ?? "";
+  const formatReading = (value: unknown, readingUnit: string): string =>
+    typeof value === "number" && Number.isFinite(value)
+      ? `${value.toFixed(2)}${readingUnit}`
+      : "--";
   // When the axis is pinned to a fixed window (reports), tilt the time labels so none is dropped
   // for lack of room — 选 12 小时时 22:00 被挤掉就是平排标签相撞被 hideOverlap 丢了。A day axis
   // is wide and its ticks are whole hours, so it stays flat instead.
@@ -240,23 +244,18 @@ export const buildTimeSeriesOption = ({
                 seriesName: string;
                 marker: string;
                 axisValueLabel?: string;
-                value?: [number, number] | number;
+                value?: [number, number | null] | number | null;
               }[];
               const head = items[0]?.axisValueLabel ?? "";
               const rows = items.map((item) => {
                 const raw = Array.isArray(item.value) ? item.value[1] : item.value;
-                const shown = typeof raw === "number" ? raw.toFixed(2) : String(raw ?? "");
                 const entry = series[item.seriesIndex];
-                const u = entry ? unitFor(entry) : "";
-                return `${item.marker}${item.seriesName}: ${shown}${u}`;
+                return `${item.marker}${item.seriesName}: ${formatReading(raw, entry ? unitFor(entry) : "")}`;
               });
               return [head, ...rows].join("<br/>");
             },
           }
-        : {
-            valueFormatter: (value) =>
-              typeof value === "number" ? `${value.toFixed(2)}${unit ?? ""}` : String(value),
-          }),
+        : { valueFormatter: (value) => formatReading(value, unit ?? "") }),
     },
     xAxis: {
       type: "time",
@@ -338,6 +337,7 @@ export const buildTimeSeriesOption = ({
       // Bind to the right axis when the series asks for it; 0 (the left/only axis) otherwise.
       yAxisIndex: entry.axis === "right" ? 1 : 0,
       data: entry.points.map((point) => [point[0], point[1]]),
+      connectNulls: false,
       // Thin marks. The line is 2px; points are drawn only on hover, because a
       // marker on every sample is noise at telemetry density.
       lineStyle: { width: 2 },

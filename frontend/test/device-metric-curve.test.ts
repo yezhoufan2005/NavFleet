@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { nextTick, reactive } from "vue";
 import { createPinia, setActivePinia } from "pinia";
 import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import { fleetApi } from "@/lib/fleet";
@@ -41,6 +42,14 @@ const sample = (ts: string, speed: number, soc: number): HistorySample =>
 
 let store: ReturnType<typeof useFleetStore>;
 let pinia: ReturnType<typeof createPinia>;
+let metricTelemetryByDeviceId: Record<
+  string,
+  { receivedAt: number; speed: number | null; soc: number | null }
+>;
+
+const report = (speed: number | null, deviceId = "agv-01") => {
+  metricTelemetryByDeviceId[deviceId] = { receivedAt: Date.now(), speed, soc: 82 };
+};
 
 const seed = (patch: Record<string, unknown> = {}) =>
   store.ingestPayload(
@@ -88,6 +97,9 @@ beforeEach(() => {
   pinia = createPinia();
   setActivePinia(pinia);
   store = useFleetStore();
+  metricTelemetryByDeviceId = reactive({});
+  Object.assign(store.state, { metricTelemetryByDeviceId });
+  store.state.realtime.linkStatus = "open";
   vi.useFakeTimers();
   vi.setSystemTime(NOW);
   vi.spyOn(fleetApi, "getHistory").mockResolvedValue({
@@ -118,7 +130,11 @@ describe("DeviceMetricCurve 实时", () => {
       to: expect.any(String),
     });
     expect(params).toHaveProperty("sampling", "even");
-    expect(chartOf(wrapper).props("series")[0]?.points).toHaveLength(1);
+    expect(chartOf(wrapper).props("series")[0]?.points).toEqual([
+      [NOW.getTime() - 600_000, 1.1],
+      [NOW.getTime() - 595_000, null],
+    ]);
+    expect(wrapper.text()).toContain("实时速度最近有效读数：1.10 m/s");
   });
 
   it.each(["speed", "soc"] as const)(
@@ -150,7 +166,7 @@ describe("DeviceMetricCurve 实时", () => {
   );
 
   it.each(["resolve", "reject"] as const)(
-    "preserves live ticks while the initial history request is pending and then %s",
+    "preserves telemetry received while the initial history request is pending and then %s",
     async (outcome) => {
       let resolve!: (value: { deviceId: string; items: HistorySample[] }) => void;
       let reject!: (error: Error) => void;
@@ -162,20 +178,47 @@ describe("DeviceMetricCurve 实时", () => {
       );
       seed();
       const wrapper = mountCurve();
-      await vi.advanceTimersByTimeAsync(2000);
+      await vi.advanceTimersByTimeAsync(1000);
+      report(1.25);
+      await vi.advanceTimersByTimeAsync(1000);
+      report(1.25);
       if (outcome === "resolve") {
         resolve({ deviceId: "agv-01", items: [sample(NOW.toISOString(), 1.1, 80)] });
       } else {
         reject(new Error("network unavailable"));
       }
       await flushPromises();
-      const points = chartOf(wrapper).props("series")[0]!.points;
-      expect(points.slice(-2)).toEqual([
+      expect(chartOf(wrapper).props("series")[0]!.points).toEqual([
+        ...(outcome === "resolve" ? [[NOW.getTime(), 1.1]] : []),
         [NOW.getTime() + 1000, 1.25],
         [NOW.getTime() + 2000, 1.25],
       ]);
     },
   );
+
+  it("drops an old seed response after switching devices", async () => {
+    let resolveFirst!: (response: { deviceId: string; items: HistorySample[] }) => void;
+    vi.spyOn(fleetApi, "getHistory")
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          resolveFirst = resolve;
+        }),
+      )
+      .mockResolvedValueOnce({ deviceId: "agv-02", items: [sample(NOW.toISOString(), 2, 60)] });
+    seed();
+    const wrapper = mountCurve();
+    seed({ deviceId: "agv-02" });
+    await wrapper.setProps({ deviceId: "agv-02" });
+    await vi.advanceTimersByTimeAsync(1_000);
+    report(3, "agv-02");
+    resolveFirst({ deviceId: "agv-01", items: [sample(NOW.toISOString(), 1, 80)] });
+    await flushPromises();
+
+    expect(chartOf(wrapper).props("series")[0]!.points).toEqual([
+      [NOW.getTime(), 2],
+      [NOW.getTime() + 1_000, 3],
+    ]);
+  });
 
   it("pins the axis to a trailing 15-minute window; speed anchors at 0 with an auto max", async () => {
     seed();
@@ -208,30 +251,79 @@ describe("DeviceMetricCurve 实时", () => {
     expect(chart.props("yMax")).toBe(100);
   });
 
-  it("appends the live reading once per second and drops nothing valid within the window", async () => {
+  it("samples fresh receipts even at the same speed and ignores cached fleet state", async () => {
     seed();
     const wrapper = mountCurve();
-    await flushPromises();
-    expect(chartOf(wrapper).props("series")[0]?.points).toHaveLength(0);
+    const points = () => chartOf(wrapper).props("series")[0]!.points;
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(points()).toEqual([]);
 
-    vi.advanceTimersByTime(1000);
-    await flushPromises();
+    report(1.25);
+    await vi.advanceTimersByTimeAsync(1_000);
+    report(1.25);
+    await nextTick();
+    expect(points()).toEqual([
+      [NOW.getTime() + 1_000, 1.25],
+      [NOW.getTime() + 2_000, 1.25],
+    ]);
 
-    const points = chartOf(wrapper).props("series")[0]?.points as readonly [number, number][];
-    expect(points).toHaveLength(1);
-    expect(points[0]![1]).toBe(1.25);
+    await vi.advanceTimersByTimeAsync(1_000);
+    // A full snapshot, a status update with a new device stamp, and other devices are not samples.
+    seed({ stamp: new Date().toISOString() });
+    await nextTick();
+    store.ingestPayload({ deviceId: "agv-01", stamp: new Date().toISOString() }, "mqtt-status");
+    report(9, "agv-02");
+    await nextTick();
+    expect(points()).toHaveLength(2);
   });
 
-  it("treats a missing reading as a gap, not a zero", async () => {
-    seed({ vehicle_info: { speed: null } });
+  it.each(["link", "device", "staleness", "missing metric"] as const)(
+    "retains one gap across %s and resumes only on a new numeric report",
+    async (cause) => {
+      seed();
+      const wrapper = mountCurve();
+      const points = () => chartOf(wrapper).props("series")[0]!.points;
+      await vi.advanceTimersByTimeAsync(1000);
+      report(1.25);
+      await nextTick();
+      await vi.advanceTimersByTimeAsync(cause === "staleness" ? 5_000 : 1000);
+      const gapAt = Date.now();
+      if (cause === "link") store.state.realtime.linkStatus = "reconnecting";
+      if (cause === "device") seed({ online: false });
+      if (cause === "missing metric") report(null);
+      await nextTick();
+      expect(points()).toEqual([
+        [NOW.getTime() + 1_000, 1.25],
+        [gapAt, null],
+      ]);
+      expect(wrapper.text()).toContain("实时速度最近有效读数：1.25 m/s");
+
+      await vi.advanceTimersByTimeAsync(1_000);
+      if (cause === "link") store.state.realtime.linkStatus = "open";
+      if (cause === "device") seed();
+      await nextTick();
+      expect(points()).toHaveLength(2);
+
+      report(0);
+      await nextTick();
+      expect(points()).toEqual([
+        [NOW.getTime() + 1_000, 1.25],
+        [gapAt, null],
+        [Date.now(), 0],
+      ]);
+      expect(wrapper.text()).toContain("实时速度最近有效读数：0.00 m/s");
+    },
+  );
+
+  it("keeps an empty window empty when the reported metric is missing", async () => {
+    seed();
     const wrapper = mountCurve();
+    report(null);
     await flushPromises();
 
-    vi.advanceTimersByTime(3000);
-    await flushPromises();
-
-    // Three ticks, no numeric speed: the window stays empty rather than drawing a flat 0 line.
-    expect(chartOf(wrapper).props("series")[0]?.points).toHaveLength(0);
+    expect(chartOf(wrapper).props("series")[0]?.points).toEqual([[NOW.getTime(), null]]);
+    expect(wrapper.text()).toContain("实时速度最近有效读数：--");
+    expect(wrapper.text()).toContain("正在等待实时数据");
   });
 
   it("offers no data table in 实时", async () => {

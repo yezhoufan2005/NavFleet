@@ -1228,15 +1228,8 @@ const cloudLabel = computed(() => (resolvedScene.value.pointCloudUrl ? "点云" 
   height: 16px;
 }
 
-/*
- * No focus ring on the stage. It is keyboard-operable (tabindex + arrow/zoom keys), but
- * a click used to leave a blue box around the whole map — the global `:focus-visible`
- * ring (base.css) applied to the focused svg. The map matches the GPS surface instead,
- * which carries no such outline; this overrides the global ring for this element only.
- */
-.ros-stage:focus,
 .ros-stage:focus-visible {
-  outline: none;
+  outline-offset: -2px;
 }
 
 /*

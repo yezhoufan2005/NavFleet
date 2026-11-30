@@ -1,20 +1,15 @@
 <script setup lang="ts">
 /**
- * 部署 / 编队 — the formation editor (admin; split out of the 设备接入 onboarding page in ).
- * A formation binds a set of configured vehicles under one id; the console reads `formations.json`
- * and writes the whole array back (edit → validate → PUT → atomic write + hot-reload). Writing
- * config is operator-domain, not vehicle control — the read-only red line holds.
- *
- * It reads the vehicle list to populate the member picker, and the backend enforces
- * formation→vehicle referential integrity (a formation cannot reference an unconfigured vehicle);
- * the picker only offers configured vehicles, so the UI guards it up front too.
+ * 部署 / 编队 edits the whole formations array. The member picker uses the configured devices
+ * supplied with the formation config, so it also offers registered devices that have yet to report.
  */
 import UiHelpTip from "@/components/ui/UiHelpTip.vue";
 import { FIELD_HELP } from "@/lib/fieldHelp";
 import { computed, onMounted, ref, nextTick, watch } from "vue";
 import { useDirtySnapshot } from "@/composables/useDirtySnapshot";
+import { useLatestRequest } from "@/composables/useLatestRequest";
 import { fleetApi } from "@/lib/fleet";
-import type { DeviceConfig, FormationConfig } from "@navfleet/shared";
+import type { FormationConfig, FormationConfigResponse } from "@navfleet/shared";
 import PageHeader from "@/components/PageHeader.vue";
 import UiLoading from "@/components/ui/UiLoading.vue";
 import UiErrorState from "@/components/ui/UiErrorState.vue";
@@ -44,31 +39,38 @@ const messageFor = makeMessageFor(ERROR_MESSAGES);
 const status = ref<"loading" | "ready" | "error">("loading");
 /** A re-query of data already on screen (see `UiBusyRegion`); the first load is `status`. */
 const refreshing = ref(false);
-const vehicles = ref<DeviceConfig[]>([]);
+const devices = ref<FormationConfigResponse["devices"]>([]);
 const formations = ref<FormationConfig[]>([]);
 const sceneOptions = ref<{ value: string; label: string }[]>([]);
+const latestRequest = useLatestRequest();
 
 const load = async (): Promise<void> => {
+  const isCurrent = latestRequest.begin();
   if (status.value === "ready") refreshing.value = true;
   else status.value = "loading";
   try {
-    const [v, f] = await Promise.all([fleetApi.getVehicleConfig(), fleetApi.getFormationConfig()]);
-    vehicles.value = v.vehicles;
-    formations.value = f.formations;
-    sceneOptions.value = await loadDefaultSceneOptions();
+    const [config, scenes] = await Promise.all([
+      fleetApi.getFormationConfig(),
+      loadDefaultSceneOptions(),
+    ]);
+    if (!isCurrent()) return;
+    devices.value = config.devices;
+    formations.value = config.formations;
+    sceneOptions.value = scenes;
     refreshing.value = false;
     status.value = "ready";
   } catch {
+    if (!isCurrent()) return;
     refreshing.value = false;
     status.value = "error";
   }
 };
 onMounted(() => void load());
 
-const vehicleOptions = computed(() =>
-  vehicles.value.map((vehicle) => ({
-    value: vehicle.deviceId,
-    label: vehicle.deviceName || vehicle.deviceId,
+const deviceOptions = computed(() =>
+  devices.value.map(({ deviceId, deviceName }) => ({
+    value: deviceId,
+    label: deviceName || deviceId,
   })),
 );
 const countLabel = computed(() =>
@@ -216,10 +218,7 @@ const formDirty = formSnapshot.dirty;
 <template>
   <PageHeader title="部署">
     <template #actions>
-      <UiButton
-        size="sm"
-        :disabled="status !== 'ready' || vehicles.length === 0"
-        @click="openCreate"
+      <UiButton size="sm" :disabled="status !== 'ready' || devices.length === 0" @click="openCreate"
         >新增编队</UiButton
       >
     </template>
@@ -349,7 +348,7 @@ const formDirty = formSnapshot.dirty;
           :tabindex="errors.deviceIds ? -1 : undefined"
         >
           <label
-            v-for="option in vehicleOptions"
+            v-for="option in deviceOptions"
             :key="option.value"
             class="flex items-center gap-2"
           >

@@ -27,13 +27,17 @@ export interface AlertRef {
   id: string;
 }
 
-/** A disposition snapshot as the overlay stores it (what `applyDisposition` takes). */
+/** A disposition snapshot as the overlay stores it. */
 interface DispositionSnapshot {
   claimedBy: string | null;
   claimedAt: string | null;
   ignoredBy: string | null;
   ignoredAt: string | null;
   version: number;
+}
+
+interface DispositionReceipt extends AlertRef {
+  confirmed: DispositionSnapshot | null;
 }
 
 export const useAlertDisposition = () => {
@@ -58,7 +62,7 @@ export const useAlertDisposition = () => {
   };
 
   const snapshotOf = (deviceId: string, id: string): DispositionSnapshot | null => {
-    const entry = fleet.getDispositionEntry(deviceId, id);
+    const entry = fleet.getConfirmedDisposition(deviceId, id);
     return entry
       ? {
           claimedBy: entry.claimedBy,
@@ -88,19 +92,14 @@ export const useAlertDisposition = () => {
     });
   };
 
-  /** Roll the overlay back to a pre-write snapshot (or to unhandled when there was none). */
-  const rollback = (deviceId: string, id: string, prev: DispositionSnapshot | null): void => {
-    fleet.applyDisposition(key(deviceId, id), prev ?? empty());
-  };
-
   /** Map a write failure to a toast; a 409 reconciles the overlay to the backend's holder. */
   const reportFailure = (deviceId: string, id: string, error: unknown, fallback: string): void => {
     if (error instanceof ApiError && error.status === 409) {
       const current = (error.data as { current?: AlertDispositionPayload } | null)?.current ?? null;
       if (current) applyPayload(deviceId, id, current);
-      const who = current?.claimedBy ?? current?.ignoredBy ?? "他人";
+      const who = current?.claimedBy ?? current?.ignoredBy;
       const verb = current?.disposition === "ignored" ? "忽略" : "认领";
-      notify(`操作冲突：该消息已被 ${who} ${verb}`, {
+      notify(who ? `操作冲突：该消息已被 ${who} ${verb}` : "消息状态已变化，请确认后重试", {
         type: "warning",
         dedupeKey: "alert-disposition-conflict",
       });
@@ -113,28 +112,29 @@ export const useAlertDisposition = () => {
     });
   };
 
-  /** Shared optimistic-write wrapper: apply `optimistic`, call `write`, confirm or roll back. */
   const run = async (
     deviceId: string,
     id: string,
     optimistic: DispositionSnapshot,
     write: (version: number | undefined) => Promise<AlertDispositionPayload>,
     fallback: string,
-  ): Promise<boolean> => {
-    if (!deviceId || !id) return false;
-    const prev = snapshotOf(deviceId, id);
-    fleet.applyDisposition(key(deviceId, id), optimistic);
+  ): Promise<AlertDispositionPayload | null> => {
+    if (!deviceId || !id) return null;
+    const eventKey = key(deviceId, id);
+    const token = fleet.beginDisposition(eventKey, optimistic);
+    if (token === null) return null;
     try {
-      applyPayload(deviceId, id, await write(prev?.version));
-      return true;
+      const payload = await write(optimistic.version);
+      if (!fleet.finishDisposition(eventKey, token)) return null;
+      applyPayload(deviceId, id, payload);
+      return payload;
     } catch (error) {
-      rollback(deviceId, id, prev);
-      reportFailure(deviceId, id, error, fallback);
-      return false;
+      if (fleet.finishDisposition(eventKey, token)) reportFailure(deviceId, id, error, fallback);
+      return null;
     }
   };
 
-  const claim = (deviceId: string, id: string): Promise<boolean> => {
+  const claim = (deviceId: string, id: string) => {
     const prev = snapshotOf(deviceId, id);
     return run(
       deviceId,
@@ -150,7 +150,7 @@ export const useAlertDisposition = () => {
     );
   };
 
-  const release = (deviceId: string, id: string): Promise<boolean> => {
+  const release = (deviceId: string, id: string) => {
     const prev = snapshotOf(deviceId, id);
     return run(
       deviceId,
@@ -161,9 +161,23 @@ export const useAlertDisposition = () => {
     );
   };
 
-  const ignore = (deviceId: string, id: string, reason?: string): Promise<boolean> => {
+  const receiptOf = (
+    deviceId: string,
+    id: string,
+    payload: AlertDispositionPayload | null,
+  ): DispositionReceipt | null => {
+    if (!payload) return null;
+    const confirmed = fleet.getConfirmedDisposition(deviceId, id);
+    return { deviceId, id, confirmed: confirmed?.version === payload.version ? confirmed : null };
+  };
+
+  const ignore = async (
+    deviceId: string,
+    id: string,
+    reason?: string,
+  ): Promise<DispositionReceipt | null> => {
     const prev = snapshotOf(deviceId, id);
-    return run(
+    const payload = await run(
       deviceId,
       id,
       {
@@ -175,9 +189,10 @@ export const useAlertDisposition = () => {
       (version) => fleetApi.ignoreAlert(deviceId, id, reason, version),
       "忽略失败，请稍后重试",
     );
+    return receiptOf(deviceId, id, payload);
   };
 
-  const unignore = (deviceId: string, id: string): Promise<boolean> => {
+  const unignore = (deviceId: string, id: string) => {
     const prev = snapshotOf(deviceId, id);
     return run(
       deviceId,
@@ -188,19 +203,31 @@ export const useAlertDisposition = () => {
     );
   };
 
-  /**
-   * Run one action over a set and return the refs that actually changed, so a caller can offer an
-   * undo for exactly those. Each write carries the row's own version, like a single action does;
-   * a failure toasts once per batch (the dedupe key), not once per row.
-   */
-  const many =
-    (action: (deviceId: string, id: string) => Promise<boolean>) =>
-    async (refs: readonly AlertRef[]): Promise<AlertRef[]> => {
-      const results = await Promise.all(
-        refs.map(async (ref) => ((await action(ref.deviceId, ref.id)) ? ref : null)),
-      );
-      return results.filter((ref): ref is AlertRef => ref !== null);
-    };
+  const ignoreMany = async (refs: readonly AlertRef[]): Promise<DispositionReceipt[]> => {
+    const results = await Promise.all(refs.map(({ deviceId, id }) => ignore(deviceId, id)));
+    return results.filter((result): result is DispositionReceipt => result !== null);
+  };
+
+  const unignoreMany = async (refs: readonly AlertRef[]): Promise<DispositionReceipt[]> => {
+    const results = await Promise.all(
+      refs.map(async ({ deviceId, id }) => receiptOf(deviceId, id, await unignore(deviceId, id))),
+    );
+    return results.filter((result): result is DispositionReceipt => result !== null);
+  };
+
+  const undoDisposition = async (
+    receipts: readonly DispositionReceipt[],
+    action: "ignore" | "unignore",
+  ): Promise<void> => {
+    const current = receipts.filter(
+      ({ deviceId, id, confirmed }) =>
+        confirmed && confirmed === fleet.getConfirmedDisposition(deviceId, id),
+    );
+    if (current.length !== receipts.length) {
+      notify("部分消息状态已变化，无法撤销对应操作", { type: "warning" });
+    }
+    await (action === "unignore" ? unignoreMany : ignoreMany)(current);
+  };
 
   return {
     dispositionOf,
@@ -211,7 +238,8 @@ export const useAlertDisposition = () => {
     release,
     ignore,
     unignore,
-    ignoreMany: many((deviceId, id) => ignore(deviceId, id)),
-    unignoreMany: many(unignore),
+    ignoreMany,
+    unignoreMany,
+    undoDisposition,
   };
 };

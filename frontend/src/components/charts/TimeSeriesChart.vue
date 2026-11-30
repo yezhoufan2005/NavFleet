@@ -53,7 +53,7 @@ const {
   streaming = false,
   rightAxis,
 } = defineProps<{
-  series: readonly TimeSeries[];
+  series: readonly TimeSeries<number | null>[];
   /** One unit for the chart — see `timeSeriesOption.ts` for why not per series. */
   unit?: string;
   height?: number;
@@ -298,7 +298,7 @@ const formatStamp = (stamp: number): string =>
  * right axis's own for a right-bound series (`电量 (%)`), else the chart's (`速度 (m/s)`).
  * Built as one string so the name and unit never drift apart across a template line wrap.
  */
-const columnHeader = (entry: TimeSeries): string => {
+const columnHeader = (entry: TimeSeries<number | null>): string => {
   const columnUnit = entry.axis === "right" ? rightAxis?.unit : unit;
   return columnUnit ? `${entry.name} (${columnUnit})` : entry.name;
 };
@@ -329,7 +329,7 @@ const columnHeader = (entry: TimeSeries): string => {
         ref="surface"
         class="h-full min-w-0 flex-1"
         role="img"
-        :aria-label="`${label}（图表；可切换为数据表）`"
+        :aria-label="showTableToggle ? `${label}（图表，可切换为数据表）` : `${label}（图表）`"
         data-testid="chart-surface"
       />
       <!-- Scrollable HTML legend (right position, multi-series): slides, no page triangles. -->
@@ -398,7 +398,7 @@ const columnHeader = (entry: TimeSeries): string => {
           :key="index"
           class="px-3 py-1.5 font-mono text-xs text-ink"
         >
-          {{ value === undefined ? "--" : value.toFixed(2) }}
+          {{ value == null ? "--" : value.toFixed(2) }}
         </td>
       </tr>
     </UiScrollTable>

@@ -676,6 +676,7 @@ export class DashboardStore extends EventEmitter {
   ): Promise<void> {
     const alertRules = this.configRegistry.getAlertRules();
     const checkClock = options.checkDeviceClock === true;
+    const frameMetrics = new Map<string, Pick<DeviceSnapshot["vehicleInfo"], "speed" | "soc">>();
     // Device ids are read from topics with the pattern MQTT subscribed with, not with fleet.json's
     // `topicPattern`, which is only displayed: the two can differ, and the subscription is what
     // decided which topics arrive.
@@ -688,6 +689,7 @@ export class DashboardStore extends EventEmitter {
         ...options,
         rules: alertRules,
         membership: this.ruleMembership,
+        captureMetricTelemetry: (deviceId, metrics) => frameMetrics.set(deviceId, metrics),
         ...(checkClock
           ? {
               clock: {
@@ -762,7 +764,12 @@ export class DashboardStore extends EventEmitter {
         this.lastIngestAt.set(mergedRaw.deviceId, this.now());
         // Broadcast first, persist second: the live view must not wait on the database. The write
         // still runs inside the serial queue (ordering, backpressure) and is time-bounded.
-        this.emitChangeEvents(existingConfigured || null, mergedConfigured, source);
+        this.emitChangeEvents(
+          existingConfigured || null,
+          mergedConfigured,
+          source,
+          frameMetrics.get(device.deviceId),
+        );
         await this.persistRawDevice(mergedRaw);
       }
     } finally {
@@ -901,12 +908,14 @@ export class DashboardStore extends EventEmitter {
     previous: DeviceSnapshot | null,
     current: DeviceSnapshot,
     source: string,
+    metricTelemetry?: Pick<DeviceSnapshot["vehicleInfo"], "speed" | "soc">,
   ): void {
     this.broadcast({
       type: "fleet.delta",
       payload: {
         source,
         device: current,
+        ...(metricTelemetry ? { metricTelemetry } : {}),
         /**
          * Server time for this delta.
          *

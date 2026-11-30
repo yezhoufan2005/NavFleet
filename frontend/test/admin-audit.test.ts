@@ -45,6 +45,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
@@ -111,14 +112,103 @@ describe("AuditView", () => {
     expect(wrapper.text()).toContain("无法加载审计日志");
   });
 
+  it("keeps matching rows on refresh failure and replaces them after a local retry", async () => {
+    const wrapper = await mountView([entry({ actor: "previous-actor" })]);
+    const spy = vi.spyOn(fleetApi, "getAuditLog");
+    spy.mockRejectedValueOnce(new Error("HTTP 503"));
+    window.dispatchEvent(new Event("focus"));
+    await flushPromises();
+
+    expect(wrapper.get("tbody").text()).toContain("previous-actor");
+    expect(wrapper.get('[role="alert"]').text()).toContain("下方为上次结果");
+    spy.mockResolvedValueOnce({ entries: [entry({ actor: "updated-actor" })] });
+    await wrapper
+      .findAll("button")
+      .find((button) => button.text() === "重试")!
+      .trigger("click");
+    await flushPromises();
+    expect(wrapper.get("tbody").text()).toContain("updated-actor");
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+  });
+
+  it("restores route filters on back and discards a delayed response for the other query", async () => {
+    const audit = vi.spyOn(fleetApi, "getAuditLog").mockResolvedValue({ entries: [entry()] });
+    const router = routerFor();
+    await router.push("/admin/audit?actor=root&action=login&from=2026-03-01&to=&pageSize=20");
+    const wrapper = mount(AuditView, { global: { plugins: [router] } });
+    await flushPromises();
+    expect(audit.mock.lastCall?.[0]).not.toHaveProperty("to");
+
+    let resolveOld!: (result: { entries: AuditRecord[] }) => void;
+    audit.mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveOld = resolve;
+      }),
+    );
+    await router.push("/admin/audit?actor=other&action=user_create&from=2026-03-02&to=2026-03-03");
+    await flushPromises();
+    expect(audit).toHaveBeenLastCalledWith(
+      expect.objectContaining({ actor: "other", action: "user_create" }),
+    );
+
+    router.back();
+    await flushPromises();
+    resolveOld({ entries: [entry({ actor: "other" })] });
+    await flushPromises();
+    expect(audit).toHaveBeenCalledTimes(3);
+    expect(audit).toHaveBeenLastCalledWith(
+      expect.objectContaining({ actor: "root", action: "login" }),
+    );
+    expect(router.currentRoute.value.query).toMatchObject({
+      actor: "root",
+      to: "",
+      pageSize: "20",
+    });
+    expect(wrapper.get<HTMLInputElement>('input[type="search"]').element.value).toBe("root");
+    expect(wrapper.getComponent(UiMultiSelect).props("modelValue")).toEqual(["login"]);
+    expect(
+      wrapper.findAll<HTMLInputElement>('input[type="date"]').map((input) => input.element.value),
+    ).toEqual(["2026-03-01", ""]);
+    expect(wrapper.get("tbody").text()).not.toContain("other");
+  });
+
+  it("does not replace a restored route with a pending actor draft", async () => {
+    const audit = vi.spyOn(fleetApi, "getAuditLog").mockResolvedValue({ entries: [entry()] });
+    const router = routerFor();
+    await router.push("/admin/audit?actor=root&from=2026-03-01");
+    await router.push("/admin/audit?actor=root&from=2026-03-02");
+    const wrapper = mount(AuditView, { global: { plugins: [router] } });
+    await flushPromises();
+    vi.useFakeTimers();
+    const search = wrapper.get<HTMLInputElement>('input[type="search"]');
+    await search.setValue("uncommitted");
+    router.back();
+    await flushPromises();
+    await vi.advanceTimersByTimeAsync(300);
+    await flushPromises();
+    expect(search.element.value).toBe("root");
+    expect(router.currentRoute.value.query).toEqual({ actor: "root", from: "2026-03-01" });
+    expect(audit).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not present a previous query's rows as the failed query's results", async () => {
+    const wrapper = await mountView([entry()]);
+    vi.spyOn(fleetApi, "getAuditLog").mockRejectedValueOnce(new Error("HTTP 503"));
+    wrapper.getComponent(UiMultiSelect).vm.$emit("update:modelValue", ["user_create"]);
+    await flushPromises();
+    expect(wrapper.find("tbody").exists()).toBe(false);
+    expect(wrapper.get('[role="alert"]').text()).toBe("无法加载审计日志");
+    expect(wrapper.text()).not.toContain("没有符合当前筛选条件");
+  });
+
   it("re-queries the backend as the actor filter changes (debounced, no 查询 button)", async () => {
     const wrapper = await mountView([entry()]);
     const spy = vi.spyOn(fleetApi, "getAuditLog").mockResolvedValue({ entries: [entry()] });
 
     expect(wrapper.findAll("button").some((b) => b.text() === "查询")).toBe(false);
-    await wrapper.find("input[type=search]").setValue("root");
-    // The free-text filter is debounced (~300ms); wait past it, then let the fetch resolve.
-    await new Promise((resolve) => setTimeout(resolve, 320));
+    vi.useFakeTimers();
+    await wrapper.get("input[type=search]").setValue("root");
+    await vi.advanceTimersByTimeAsync(300);
     await flushPromises();
 
     expect(spy).toHaveBeenCalledWith(expect.objectContaining({ actor: "root" }));
@@ -147,6 +237,7 @@ describe("AuditView", () => {
     const to = dates[1]!;
     await from.setValue("2026-03-05");
     await to.setValue("2026-03-10");
+    await flushPromises();
     // 止 cannot go before the chosen 起, and 起 cannot go past the chosen 止.
     expect(to.attributes("min")).toBe("2026-03-05");
     expect(from.attributes("max")).toBe("2026-03-10");

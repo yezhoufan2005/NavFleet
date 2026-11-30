@@ -103,7 +103,92 @@ describe("NotifyView", () => {
   it("reports an error when the log cannot be loaded", async () => {
     vi.spyOn(fleetApi, "getNotifyLog").mockRejectedValue(new Error("HTTP 500"));
     const wrapper = await mountView();
-    expect(wrapper.find('[role="alert"]').exists()).toBe(true);
+    expect(wrapper.get('[role="alert"]').text()).toContain("无法加载外发记录");
+    expect(wrapper.get('[aria-label="外发渠道"]').text()).toContain(CHANNEL.id);
+  });
+
+  it("retries failed channels without interrupting or reloading the log", async () => {
+    const config = vi.spyOn(fleetApi, "getNotifyConfig");
+    config.mockRejectedValueOnce(new Error("HTTP 500"));
+    const wrapper = await mountView();
+    const channels = wrapper.get('[aria-label="外发渠道"]');
+    expect(channels.get('[role="alert"]').text()).toContain("无法加载外发渠道");
+    expect(wrapper.get("tbody").text()).toContain(RECORD.title);
+    await channels.get("button").trigger("click");
+    await flushPromises();
+    expect(channels.text()).toContain(CHANNEL.id);
+    expect(channels.find('[role="alert"]').exists()).toBe(false);
+    expect(vi.spyOn(fleetApi, "getNotifyLog")).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps both last successful results on focus failure and retries each region separately", async () => {
+    const wrapper = await mountView();
+    vi.spyOn(fleetApi, "getNotifyConfig").mockRejectedValueOnce(new Error("HTTP 503"));
+    vi.spyOn(fleetApi, "getNotifyLog").mockRejectedValueOnce(new Error("HTTP 503"));
+    window.dispatchEvent(new Event("focus"));
+    await flushPromises();
+    const channels = wrapper.get('[aria-label="外发渠道"]');
+    expect(channels.text()).toContain(CHANNEL.id);
+    expect(channels.get('[role="alert"]').text()).toContain("下方为上次结果");
+    expect(wrapper.get("tbody").text()).toContain(RECORD.title);
+    await wrapper
+      .findAll("button")
+      .find((button) => button.text() === "重试发送记录")!
+      .trigger("click");
+    await flushPromises();
+    expect(vi.spyOn(fleetApi, "getNotifyConfig")).toHaveBeenCalledTimes(2);
+    expect(channels.find('[role="alert"]').exists()).toBe(true);
+    expect(wrapper.text()).not.toContain("无法加载外发记录");
+  });
+
+  it("restores date and client-side filters on back, querying the window once", async () => {
+    const alternate: NotifySendRecord = {
+      ...RECORD,
+      channelId: "mail",
+      deviceId: "agv-2",
+      status: "sent",
+      title: "备用渠道",
+    };
+    const log = vi
+      .spyOn(fleetApi, "getNotifyLog")
+      .mockResolvedValue({ items: [RECORD, alternate] });
+    const router = routerFor();
+    await router.push(
+      "/admin/notify?deviceId=agv-1&channelId=ops-webhook&status=failed&q=agv-1&from=2026-03-01&to=",
+    );
+    setActivePinia(createPinia());
+    const wrapper = mount(NotifyView, { global: { plugins: [router] } });
+    await flushPromises();
+    expect(wrapper.get("tbody").text()).toContain(RECORD.title);
+    expect(log.mock.lastCall?.[0]).not.toHaveProperty("to");
+
+    await router.push(
+      "/admin/notify?deviceId=agv-2&channelId=mail&status=sent&q=agv-2&from=2026-03-01&to=",
+    );
+    await flushPromises();
+    expect(wrapper.get("tbody").text()).toContain(alternate.title);
+    expect(log).toHaveBeenCalledTimes(1);
+    log.mockRejectedValueOnce(new Error("HTTP 503"));
+    await router.push(
+      "/admin/notify?deviceId=agv-2&channelId=mail&status=sent&q=agv-2&from=2026-03-02",
+    );
+    await flushPromises();
+    expect(wrapper.find("tbody").exists()).toBe(false);
+    expect(wrapper.text()).toContain("无法加载外发记录");
+
+    router.back();
+    await flushPromises();
+    expect(wrapper.get("tbody").text()).toContain(alternate.title);
+    router.back();
+    await flushPromises();
+    expect(wrapper.get("tbody").text()).toContain(RECORD.title);
+    expect(wrapper.get<HTMLInputElement>('input[type="search"]').element.value).toBe("agv-1");
+    expect(wrapper.get<HTMLInputElement>('input[aria-label="起始日期"]').element.value).toBe(
+      "2026-03-01",
+    );
+    expect(wrapper.get<HTMLInputElement>('input[aria-label="结束日期"]').element.value).toBe("");
+    expect(log).toHaveBeenCalledTimes(3);
+    expect(vi.spyOn(fleetApi, "getNotifyConfig")).toHaveBeenCalledTimes(1);
   });
 
   it("queries the server by time window only, defaulting to the last 10 days", async () => {
@@ -206,6 +291,27 @@ describe("NotifyView — channel editor", () => {
     expect(section.text()).toContain("已就绪");
     const labels = section.findAll("button").map((b) => b.text().trim());
     expect(labels).toEqual(["编辑", "删除"]);
+  });
+
+  it("leaves a draft and its editable configuration intact when the log fails on focus", async () => {
+    asWriter();
+    const raw = vi
+      .spyOn(fleetApi, "getNotifyConfigRaw")
+      .mockResolvedValue({ config: { channels: [RAW_CHANNEL] } });
+    const wrapper = await mountView();
+    await wrapper.get('[aria-label="编辑渠道 ops-webhook"]').trigger("click");
+    await flushPromises();
+    const [idInput] = textInputs();
+    idInput!.value = "ops-draft";
+    idInput!.dispatchEvent(new Event("input"));
+    vi.spyOn(fleetApi, "getNotifyLog").mockRejectedValueOnce(new Error("HTTP 503"));
+    window.dispatchEvent(new Event("focus"));
+    await flushPromises();
+    expect(wrapper.text()).toContain("无法加载外发记录");
+    expect(document.body.querySelector("form")).not.toBeNull();
+    expect(textInputs()[0]!.value).toBe("ops-draft");
+    expect(raw).toHaveBeenCalledTimes(1);
+    expect(vi.spyOn(fleetApi, "getNotifyConfig")).toHaveBeenCalledTimes(1);
   });
 
   it("creates a channel and writes the whole file", async () => {
@@ -443,7 +549,9 @@ describe("NotifyView — channel editor", () => {
 
   it("keeps the read page working when the raw config cannot be fetched", async () => {
     asWriter();
-    vi.spyOn(fleetApi, "getNotifyConfigRaw").mockRejectedValue(new Error("HTTP 500"));
+    const raw = vi
+      .spyOn(fleetApi, "getNotifyConfigRaw")
+      .mockRejectedValueOnce(new Error("HTTP 500"));
     const put = vi.spyOn(fleetApi, "putNotifyConfig");
     const wrapper = await mountView();
     // The send log still renders. The editor says it could not load instead of showing an empty
@@ -452,9 +560,16 @@ describe("NotifyView — channel editor", () => {
     const section = wrapper.find('[aria-label="外发渠道"]');
     expect(section.text()).toContain("ops-webhook");
     expect(section.text()).toContain("无法加载渠道配置");
-    expect(section.findAll("button")).toHaveLength(0);
+    expect(section.findAll("button").map((button) => button.text())).toEqual(["重试渠道配置"]);
     const create = wrapper.findAll("button").find((b) => b.text().trim() === "新建渠道");
     expect(create?.attributes("disabled")).toBeDefined();
+    raw.mockResolvedValueOnce({ config: { channels: [RAW_CHANNEL] } });
+    await section.get("button").trigger("click");
+    await flushPromises();
+    expect(
+      section.get('[aria-label="编辑渠道 ops-webhook"]').attributes("disabled"),
+    ).toBeUndefined();
+    expect(vi.spyOn(fleetApi, "getNotifyLog")).toHaveBeenCalledTimes(1);
     expect(put).not.toHaveBeenCalled();
   });
 });

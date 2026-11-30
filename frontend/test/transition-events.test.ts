@@ -57,25 +57,25 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("transition events", () => {
-  beforeEach(async () => {
-    setActivePinia(createPinia());
-    notified.length = 0;
-    capturedOnMessage = null;
-    const store = useFleetStore();
-    vi.spyOn(fleetApi, "getScenes").mockResolvedValue({ items: [] });
-    vi.spyOn(fleetApi, "getSnapshot").mockResolvedValue({
-      devices: [deviceFrame("agv-a01", "A01 巡检车"), deviceFrame("agv-b07", "B07 巡检车")],
-    });
-    await store.bootstrap();
-    // A fleet to name in the toasts. Sent as a snapshot, which is what a real
-    // connection receives first.
-    send("fleet.snapshot", {
-      devices: [deviceFrame("agv-a01", "A01 巡检车"), deviceFrame("agv-b07", "B07 巡检车")],
-    });
-    notified.length = 0;
+beforeEach(async () => {
+  setActivePinia(createPinia());
+  notified.length = 0;
+  capturedOnMessage = null;
+  const store = useFleetStore();
+  vi.spyOn(fleetApi, "getScenes").mockResolvedValue({ items: [] });
+  vi.spyOn(fleetApi, "getSnapshot").mockResolvedValue({
+    devices: [deviceFrame("agv-a01", "A01 巡检车"), deviceFrame("agv-b07", "B07 巡检车")],
   });
+  await store.bootstrap();
+  // A fleet to name in the toasts. Sent as a snapshot, which is what a real
+  // connection receives first.
+  send("fleet.snapshot", {
+    devices: [deviceFrame("agv-a01", "A01 巡检车"), deviceFrame("agv-b07", "B07 巡检车")],
+  });
+  notified.length = 0;
+});
 
+describe("transition events", () => {
   it("names the device rather than printing its id", () => {
     send("device.offline", { deviceId: "agv-a01", at: "2026-09-09T00:00:00Z" });
     expect(messages()).toEqual(["A01 巡检车 已离线"]);
@@ -204,12 +204,13 @@ describe("disposition events", () => {
     expect(messages()).toEqual([]);
   });
 
-  it("removes the overlay entry when the disposition goes back to unhandled elsewhere", () => {
+  it("retains the release version when another console returns it to unhandled", () => {
     const store = useFleetStore();
     send("alert.disposition", {
       deviceId: "agv-a01",
       alertId: "err-1",
       disposition: "ignored",
+      version: 1,
       ignoredBy: "operator-b",
       ignoredAt: "2026-01-01T00:00:00.000Z",
     });
@@ -219,10 +220,12 @@ describe("disposition events", () => {
       deviceId: "agv-a01",
       alertId: "err-1",
       disposition: "unhandled",
+      version: 2,
       ignoredBy: null,
       ignoredAt: null,
     });
     expect(store.getDisposition("agv-a01", "err-1")).toBe("unhandled");
+    expect(store.getDispositionEntry("agv-a01", "err-1")?.version).toBe(2);
   });
 
   it("drops the overlay entry when its occurrence clears (a re-fire starts unhandled)", () => {

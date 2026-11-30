@@ -39,8 +39,9 @@ import UiFormField from "@/components/ui/UiFormField.vue";
 import UiSelect from "@/components/ui/UiSelect.vue";
 import UiConfirmDialog from "@/components/ui/UiConfirmDialog.vue";
 import UiModal from "@/components/ui/UiModal.vue";
-import { makeMessageFor } from "@/lib/errorMessages";
+import { loadErrorMessage, makeMessageFor } from "@/lib/errorMessages";
 import { notify } from "@/composables/useNotifications";
+import { useLatestRequest } from "@/composables/useLatestRequest";
 import { useAutoRefresh } from "@/composables/useAutoRefresh";
 import { useFieldErrors } from "@/composables/useFieldErrors";
 import { useFleetStore } from "@/stores/fleet";
@@ -56,6 +57,9 @@ const status = ref<"loading" | "ready" | "error">("loading");
 /** A re-query of data already on screen (see `UiBusyRegion`); the first load is `status`. */
 const refreshing = ref(false);
 const scenes = ref<SceneDefinition[]>([]);
+const loadError = ref("");
+const scenesRequest = useLatestRequest();
+const resourcesRequest = useLatestRequest();
 
 /** `url → present`. Absent from the map means "not checked yet". */
 const resourceState = ref<Record<string, boolean | "checking">>({});
@@ -110,16 +114,15 @@ const RESOURCE_KINDS: readonly ResourceKind[] = [
  * both "missing" as far as an operator is concerned — the distinction between a 404
  * and a broken proxy is in the browser's network panel, not on this page.
  */
-const checkResource = async (url: string): Promise<void> => {
-  resourceState.value[url] = "checking";
+const checkResource = async (url: string, isCurrent: () => boolean): Promise<void> => {
   try {
     const response = await fetch(url, {
       cache: "no-store",
       headers: { Range: "bytes=0-0" },
     });
-    resourceState.value[url] = response.ok || response.status === 206;
+    if (isCurrent()) resourceState.value[url] = response.ok || response.status === 206;
   } catch {
-    resourceState.value[url] = false;
+    if (isCurrent()) resourceState.value[url] = false;
   }
 };
 
@@ -129,22 +132,29 @@ const urlsOf = (scene: SceneDefinition): string[] =>
   );
 
 const load = async (): Promise<void> => {
-  // Only before the first successful load: the focus refresh re-reads live, and blanking the
-  // list to 正在读取… each time the window regains focus would make it flicker away.
-  if (status.value === "ready") refreshing.value = true;
-  else status.value = "loading";
+  const isCurrent = scenesRequest.begin();
+  refreshing.value = status.value === "ready";
+  if (!refreshing.value) status.value = "loading";
+  loadError.value = "";
   try {
     const payload = await fleetApi.getScenes();
+    if (!isCurrent()) return;
     scenes.value = [...(payload.items ?? [])].sort((left, right) =>
       String(left.sceneId).localeCompare(String(right.sceneId)),
     );
-    refreshing.value = false;
     status.value = "ready";
-    // Checks run after the list renders, so the page is readable while they land.
-    await Promise.all(scenes.value.flatMap((scene) => urlsOf(scene).map(checkResource)));
-  } catch {
-    refreshing.value = false;
-    status.value = "error";
+    // Only a successful list fetch supersedes its resource checks. A failed refresh leaves the
+    // displayed list and its checks intact.
+    const isLatestProbe = resourcesRequest.begin();
+    const urls = [...new Set(scenes.value.flatMap(urlsOf))];
+    resourceState.value = Object.fromEntries(urls.map((url) => [url, "checking"]));
+    for (const url of urls) void checkResource(url, isLatestProbe);
+  } catch (error) {
+    if (!isCurrent()) return;
+    loadError.value = loadErrorMessage(error, "场景列表加载失败，请稍后重试");
+    if (!refreshing.value) status.value = "error";
+  } finally {
+    if (isCurrent()) refreshing.value = false;
   }
 };
 
@@ -333,6 +343,7 @@ const positive = (value: string): number | null => {
 };
 
 const submit = async (): Promise<void> => {
+  if (!mode.value || !editable.value) return;
   formError.value = "";
   const fieldErrors: Record<string, string> = {};
   const id = fSceneId.value.trim();
@@ -419,17 +430,27 @@ const submit = async (): Promise<void> => {
 
 const confirmDelete = ref<{ id: string; label: string } | null>(null);
 const deleting = ref(false);
+// Writes replace the whole scene list. A stale or still-loading list is for display only.
+const editable = computed(
+  () =>
+    status.value === "ready" &&
+    !loadError.value &&
+    !refreshing.value &&
+    !saving.value &&
+    !deleting.value,
+);
 
 // Re-read the scene list (and re-probe its resources) when the operator returns to the tab,
 // instead of a manual 重新检查 button — but never while a create/edit dialog or the delete
 // confirm is open, so a refresh cannot pull the form out from under an in-progress edit.
 useAutoRefresh(() => void load(), {
-  enabled: () => mode.value === null && confirmDelete.value === null,
+  enabled: () =>
+    mode.value === null && confirmDelete.value === null && !saving.value && !deleting.value,
 });
 
 const runDelete = async (): Promise<void> => {
   const target = confirmDelete.value;
-  if (!target) return;
+  if (!target || !editable.value) return;
   deleting.value = true;
   try {
     const next = scenes.value.filter(
@@ -464,6 +485,7 @@ const formSnapshot = useDirtySnapshot(() => [
   fOriginY.value,
   fOriginYaw.value,
   fAssetKind.value,
+  fAssetFile.value && [fAssetFile.value.name, fAssetFile.value.size, fAssetFile.value.lastModified],
 ]);
 watch(
   () => mode.value !== null,
@@ -477,10 +499,15 @@ const formDirty = formSnapshot.dirty;
 <template>
   <PageHeader title="部署">
     <template #actions>
-      <UiButton size="sm" :disabled="status !== 'ready'" @click="openCreate"> 新增场景 </UiButton>
+      <UiButton size="sm" :disabled="!editable" @click="openCreate"> 新增场景 </UiButton>
     </template>
 
     <AppSectionTabs />
+
+    <div v-if="loadError" class="flex flex-wrap items-center gap-2">
+      <UiErrorState>{{ loadError }}{{ status === "ready" ? "，下方为上次结果" : "" }}</UiErrorState>
+      <UiButton variant="secondary" size="sm" @click="load">重试</UiButton>
+    </div>
 
     <UiLoading
       v-if="status === 'loading'"
@@ -490,9 +517,11 @@ const formDirty = formSnapshot.dirty;
       label="正在加载场景配置"
     />
 
-    <UiErrorState v-else-if="status === 'error'">场景列表加载失败，请稍后重试</UiErrorState>
-
-    <UiBusyRegion v-else :busy="refreshing" content-class="flex flex-col gap-4">
+    <UiBusyRegion
+      v-else-if="status === 'ready'"
+      :busy="refreshing"
+      content-class="flex flex-col gap-4"
+    >
       <p v-if="!scenes.length" class="text-sm text-ink-muted">
         车队没有配置任何场景；设备仍会以 GPS 显示，但场景地图不可用
       </p>
@@ -519,10 +548,13 @@ const formDirty = formSnapshot.dirty;
             </h3>
             <span class="font-mono text-2xs text-ink-subtle">{{ scene.sceneId }}</span>
             <div class="ml-auto flex gap-1">
-              <UiButton variant="ghost" size="sm" @click="openEdit(scene)">编辑</UiButton>
+              <UiButton variant="ghost" size="sm" :disabled="!editable" @click="openEdit(scene)"
+                >编辑</UiButton
+              >
               <UiButton
                 variant="ghost"
                 size="sm"
+                :disabled="!editable"
                 @click="
                   confirmDelete = {
                     id: String(scene.sceneId),
@@ -566,7 +598,7 @@ const formDirty = formSnapshot.dirty;
             <ul class="m-0 flex list-none flex-col gap-1.5 p-0">
               <li
                 v-for="row in rowsOf(scene)"
-                :key="row.url"
+                :key="row.label"
                 class="flex flex-col gap-0.5 rounded-sm border border-border bg-surface p-2.5"
               >
                 <div class="flex flex-wrap items-baseline gap-2">
@@ -740,7 +772,12 @@ const formDirty = formSnapshot.dirty;
         <p class="m-0 text-xs text-ink-muted">
           选类型并上传文件；已引用同类底图时就地替换，否则落到 scene-maps 下
         </p>
-        <UiSelect v-model="fAssetKind" :options="ASSET_KIND_OPTIONS" aria-label="底图类型" />
+        <UiSelect
+          v-model="fAssetKind"
+          :options="ASSET_KIND_OPTIONS"
+          :disabled="saving"
+          aria-label="底图类型"
+        />
         <!-- The native file input renders as unstyled, barely-tappable text; present a real
              button that drives a hidden input, with the chosen filename beside it. -->
         <div class="flex items-center gap-2">
@@ -766,7 +803,7 @@ const formDirty = formSnapshot.dirty;
       <div class="mt-1 flex justify-end gap-2">
         <UiButton variant="secondary" size="sm" :disabled="saving" @click="close">取消</UiButton>
         <UiButton type="submit" size="sm" :disabled="saving">
-          {{ saving ? "提交中…" : "保存" }}
+          {{ saving ? "保存中…" : "保存" }}
         </UiButton>
       </div>
     </form>

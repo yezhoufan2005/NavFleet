@@ -169,10 +169,12 @@ describe("large fleet rendering", () => {
 
     // `agv-0003` is a substring of exactly one id (the 4-digit padding keeps it unique).
     await search.setValue("agv-0003");
+    await search.trigger("keydown.enter");
     await flushPromises();
     expect(wrapper.findAll("tbody tr.device-row")).toHaveLength(1);
 
     await search.setValue("no-such-device");
+    await search.trigger("keydown.enter");
     await flushPromises();
     expect(wrapper.findAll("tbody tr.device-row")).toHaveLength(0);
     expect(wrapper.text()).toContain("没有符合当前筛选条件的设备");
@@ -188,7 +190,9 @@ describe("large fleet rendering", () => {
     expect(wrapper.get("nav[aria-label='分页']").text()).toContain("第 2 / 5 页");
 
     // agv-0010…0019 and agv-0020…0029: 20 matches, two pages.
-    await wrapper.find("input[aria-label='搜索设备']").setValue("agv-001 | agv-002");
+    const search = wrapper.get("input[aria-label='搜索设备']");
+    await search.setValue("agv-001 | agv-002");
+    await search.trigger("keydown.enter");
     await flushPromises();
     expect(wrapper.get("nav[aria-label='分页']").text()).toContain("第 1 / 2 页");
   });

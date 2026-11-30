@@ -2,23 +2,15 @@
 /**
  * One metric (speed or charge) of one vehicle, with a 实时 / 历史 toggle.
  *
- * 实时: a 15-minute sliding window fed from the live store at 1 Hz off the shared clock the
- * freshness labels already use (useNowTicker), never a timer of its own. Each tick appends the
- * current reading and drops anything past the trailing edge of the window; a missing reading is a
- * gap, not a zero (Number(null) is 0, which would draw a flat line at 0). The window is seeded on
- * mount from the last 15 minutes of history so the line is not empty for the first quarter hour.
- * There is no data table here — a flowing live window is not a thing to read row by row.
+ * 实时: seed a 15-minute window from evenly sampled history. Extend it only with actual telemetry
+ * for this device. The shared clock slides the window and detects silence between reports.
  *
  * 历史: the last three calendar days, each day its own line overlaid on one 00:00–24:00 axis
- * (buildMetricHistory), with a per-day table (one column per day) as the data-table alternative.
- * Fetched lazily — a device opened on 实时 costs no history request until 历史 is first selected.
- *
- * Both modes scale the value axis to the data (yScale): speed and charge each sit in a narrow
- * band, and a 0-anchored axis would flatten the variation that is the whole point of the curve.
+ * (buildMetricHistory), with a per-day data table. Load this separate range on first selection.
  */
 import UiLoading from "@/components/ui/UiLoading.vue";
 import { computed, onMounted, ref, watch } from "vue";
-import { fleetApi } from "@/lib/fleet";
+import { fleetApi, formatDateTime } from "@/lib/fleet";
 import type { HistorySample } from "@/lib/fleet";
 import { toNumeric } from "@navfleet/shared";
 import TimeSeriesChart from "@/components/charts/TimeSeriesChart.vue";
@@ -31,7 +23,7 @@ import { useChartTheme } from "@/composables/useChartTheme";
 import { useLatestRequest } from "@/composables/useLatestRequest";
 import { loadErrorMessage } from "@/lib/errorMessages";
 import { buildMetricHistory } from "@/lib/metricHistory";
-import type { TimeSeries } from "@/components/charts/timeSeriesOption";
+import type { TimePoint, TimeSeries } from "@/components/charts/timeSeriesOption";
 
 const { deviceId, metric, unit, realtimeLabel, historyLabel } = defineProps<{
   deviceId: string;
@@ -81,65 +73,118 @@ const historyColors = computed(() => {
 });
 
 /** Reads this metric off a persisted sample; shape-tolerant, value coerced by the caller. */
-const pickSample = (sample: HistorySample): unknown =>
-  (sample.measurements?.vehicleInfo as Record<string, unknown> | undefined)?.[metric];
-
-/** `[epoch ms, value]` pairs from samples, nulls and non-finite stamps dropped, oldest first. */
-const toBufferPoints = (samples: readonly HistorySample[]): [number, number][] => {
-  const points: [number, number][] = [];
-  for (const sample of samples) {
-    const ts = new Date(sample.ts).getTime();
-    const value = toNumeric(pickSample(sample));
-    if (Number.isFinite(ts) && value !== null) points.push([ts, value]);
-  }
-  return points.sort((left, right) => left[0] - right[0]);
-};
+const pickSample = (sample: HistorySample): unknown => sample.measurements?.vehicleInfo?.[metric];
 
 // ── 实时 ──────────────────────────────────────────────────────────
-const liveBuffer = ref<[number, number][]>([]);
+type RealtimePoint = TimePoint<number | null>;
+
+// Allow jitter and a few missed reports at the expected 1 Hz cadence. This is a chart gap,
+// independent of the backend's configurable offline verdict.
+const STALE_AFTER_MS = 5_000;
+
+const telemetry = computed(() => fleet.state.metricTelemetryByDeviceId[deviceId]);
+const canReceive = computed(
+  () => fleet.state.realtime.linkStatus === "open" && fleet.state.devicesById[deviceId]?.online,
+);
+const seededPoints = ref<RealtimePoint[]>([]);
+const seedWasSampled = ref(false);
+const liveBuffer = ref<RealtimePoint[]>([]);
 const seedRequest = useLatestRequest();
 
-/** The current live reading from the store, or null when absent / non-numeric (a gap). */
-const readLive = (): number | null => {
-  const vehicleInfo = fleet.state.devicesById[deviceId]?.vehicleInfo as
-    Record<string, unknown> | undefined;
-  return toNumeric(vehicleInfo?.[metric]);
-};
-
-/** Sample the whole live window within the API cap, retaining ticks received during the fetch. */
+/** Sample the whole live window within the API cap. In-flight live receipts have their own buffer. */
 const seedRealtime = async (id: string): Promise<void> => {
-  if (!id) return;
   const isCurrent = seedRequest.begin();
-  const requestedAt = now.value;
+  if (!id) return;
+  const requestedAt = Date.now();
   const from = new Date(requestedAt - REALTIME_WINDOW_MS).toISOString();
   const to = new Date(requestedAt).toISOString();
   try {
     const payload = await fleetApi.getHistory(id, { from, to, sampling: "even" });
     if (!isCurrent()) return;
-    const floor = now.value - REALTIME_WINDOW_MS;
-    liveBuffer.value = [
-      ...toBufferPoints(payload.items ?? []),
-      ...liveBuffer.value.filter((point) => point[0] > requestedAt),
-    ].filter((point) => point[0] >= floor);
+    const points = new Map<number, number | null>();
+    for (const sample of payload.items ?? []) {
+      const at = Date.parse(sample.ts);
+      if (!Number.isFinite(at) || at > requestedAt) continue;
+      points.set(at, sample.measurements?.online === false ? null : toNumeric(pickSample(sample)));
+    }
+    seededPoints.value = [...points].sort(([left], [right]) => left - right);
+    seedWasSampled.value = payload.sampled === true;
   } catch {
     // History is optional for the live view; preserve readings collected while it was loading.
   }
 };
 
-// One tick: drop points off the trailing edge of the window, append the current reading.
-watch(now, (t) => {
-  const floor = t - REALTIME_WINDOW_MS;
-  const next = liveBuffer.value.filter((point) => point[0] >= floor);
-  const value = readLive();
-  if (value !== null) next.push([t, value]);
-  liveBuffer.value = next;
+const appendLive = (point: RealtimePoint): void => {
+  const last = liveBuffer.value.at(-1);
+  if (last && last[0] > point[0]) return;
+  if (last?.[1] === null && point[1] === null) return;
+  if (last && last[0] === point[0] && last[1] !== null && point[1] !== null) {
+    liveBuffer.value[liveBuffer.value.length - 1] = point;
+  } else {
+    liveBuffer.value.push(point);
+  }
+};
+
+watch([() => deviceId, telemetry, canReceive], ([id, report, connected], previous) => {
+  if (id !== previous[0]) return;
+  if (!connected) {
+    if (previous[2]) appendLive([Date.now(), null]);
+  } else if (report && report !== previous[1]) {
+    // The receipt lives on the same clock as the chart's trailing edge and silence detection.
+    appendLive([report.receivedAt, report[metric]]);
+  }
 });
 
-const realtimeSeries = computed<TimeSeries[]>(() => [
-  { name: realtimeLabel, points: liveBuffer.value },
+watch(now, (t) => {
+  const floor = t - REALTIME_WINDOW_MS;
+  if ((liveBuffer.value[0]?.[0] ?? t) < floor) {
+    liveBuffer.value = liveBuffer.value.filter(([at]) => at >= floor);
+  }
+});
+
+const realtimeXMax = computed(() => Math.max(now.value, liveBuffer.value.at(-1)?.[0] ?? 0));
+const realtimeXMin = computed(() => realtimeXMax.value - REALTIME_WINDOW_MS);
+const realtimePoints = computed(() => {
+  // The history query stops as observation begins. Prefer live receipts (including gaps) if
+  // any share that boundary with persisted history.
+  const firstLiveAt = liveBuffer.value[0]?.[0] ?? Infinity;
+  const historyPoints = seededPoints.value.filter(
+    ([at]) => at >= realtimeXMin.value && at < firstLiveAt,
+  );
+  const points = [...historyPoints, ...liveBuffer.value.filter(([at]) => at >= realtimeXMin.value)];
+  const withGaps: RealtimePoint[] = [];
+  for (const [index, point] of points.entries()) {
+    const prior = withGaps.at(-1);
+    // Even sampling can widen the spacing between reports within the seed.
+    const canInferSilence = index >= historyPoints.length || !seedWasSampled.value;
+    if (canInferSilence && prior && prior[1] !== null && point[0] - prior[0] > STALE_AFTER_MS) {
+      withGaps.push([prior[0] + STALE_AFTER_MS, null]);
+    }
+    if (point[1] !== null || withGaps.at(-1)?.[1] !== null) withGaps.push(point);
+  }
+  const last = withGaps.at(-1);
+  if (last && last[1] !== null && realtimeXMax.value - last[0] >= STALE_AFTER_MS) {
+    withGaps.push([last[0] + STALE_AFTER_MS, null]);
+  }
+  return withGaps;
+});
+const realtimeSeries = computed<TimeSeries<number | null>[]>(() => [
+  { name: realtimeLabel, points: realtimePoints.value },
 ]);
-const realtimeXMin = computed(() => now.value - REALTIME_WINDOW_MS);
-const realtimeXMax = computed(() => now.value);
+const lastValidPoint = computed(() => {
+  const points = realtimePoints.value;
+  for (let i = points.length - 1; i >= 0; i -= 1) {
+    const point = points[i];
+    if (point && point[1] !== null) return point;
+  }
+  return undefined;
+});
+const lastReading = computed(() => {
+  const point = lastValidPoint.value;
+  if (!point || point[1] === null) return "--";
+  const value = point[1].toFixed(2);
+  return `${value}${unit && unit !== "%" ? " " : ""}${unit}（${formatDateTime(point[0])}）`;
+});
 
 // ── 历史 ──────────────────────────────────────────────────────────
 const historySamples = ref<readonly HistorySample[]>([]);
@@ -152,8 +197,8 @@ const historyRequest = useLatestRequest();
 const showTable = ref(false);
 
 const loadHistory = async (id: string): Promise<void> => {
-  if (!id) return;
   const isCurrent = historyRequest.begin();
+  if (!id) return;
   historyStatus.value = "loading";
   historyError.value = "";
   // The three calendar days ending today, from local midnight of the oldest to now. `sampling:
@@ -205,8 +250,11 @@ watch(mode, (next) => {
 watch(
   () => deviceId,
   (id) => {
+    seededPoints.value = [];
+    seedWasSampled.value = false;
     liveBuffer.value = [];
     void seedRealtime(id);
+    historyRequest.begin();
     historySamples.value = [];
     historyStatus.value = "idle";
     showTable.value = false;
@@ -256,8 +304,9 @@ onMounted(() => {
         :x-min="realtimeXMin"
         :x-max="realtimeXMax"
       />
+      <p class="sr-only">{{ realtimeLabel }}最近有效读数：{{ lastReading }}</p>
       <div
-        v-if="!liveBuffer.length"
+        v-if="!lastValidPoint"
         class="pointer-events-none absolute inset-0 flex items-center justify-center text-sm text-ink-muted"
         role="status"
       >

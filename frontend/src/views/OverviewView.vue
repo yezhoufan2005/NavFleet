@@ -296,7 +296,16 @@ const alertRows = computed(() =>
     <template #actions>
       <!-- Freshness belongs beside the numbers it qualifies. The relative age is on
            the browser's clock; the absolute time is the server's own. -->
-      <p class="text-right text-2xs text-ink-muted" role="status">
+      <p class="text-right text-2xs text-ink-muted" data-fleet-freshness>
+        <span
+          v-if="
+            fleet.dataState === 'ready' &&
+            (fleet.connection.tone === 'warning' || fleet.connection.tone === 'critical')
+          "
+          class="block"
+          role="status"
+          >{{ fleet.connection.label }}</span
+        >
         <span class="block">{{ ageLabel }}</span>
         <span class="block font-mono">服务端 {{ serverTimeLabel }}</span>
       </p>
@@ -318,7 +327,7 @@ const alertRows = computed(() =>
     -->
       <section
         class="status-card flex flex-col gap-3 rounded-md border border-border bg-surface-raised p-4"
-        :aria-busy="fleet.bootstrapPending"
+        :aria-busy="fleet.dataState === 'loading'"
         aria-labelledby="status-heading"
       >
         <div class="flex items-baseline justify-between gap-3">
@@ -331,13 +340,13 @@ const alertRows = computed(() =>
           <span class="text-xs text-ink-muted"
             >共
             <strong class="tabular-nums text-ink">{{
-              fleet.bootstrapPending ? "—" : statusTotal
+              fleet.dataState === "loading" ? "—" : statusTotal
             }}</strong>
             台</span
           >
         </div>
 
-        <template v-if="fleet.bootstrapPending">
+        <template v-if="fleet.dataState === 'loading'">
           <UiSkeleton />
           <UiSkeleton />
         </template>
@@ -367,7 +376,7 @@ const alertRows = computed(() =>
         </template>
       </section>
 
-      <div class="grid gap-4 sm:grid-cols-3" :aria-busy="fleet.bootstrapPending">
+      <div class="grid gap-4 sm:grid-cols-3" :aria-busy="fleet.dataState === 'loading'">
         <article
           v-for="tile in tiles"
           :key="tile.key"
@@ -395,7 +404,7 @@ const alertRows = computed(() =>
           <!-- The `value` variant reserves this element's own line box, so the card does
              not resize when the real number lands. -->
           <!-- 数字与第三层说明同一行：数字在左，说明右对齐同基线，再到比例条。字体样式不变。 -->
-          <template v-if="fleet.bootstrapPending">
+          <template v-if="fleet.dataState === 'loading'">
             <div class="flex items-baseline justify-between gap-2">
               <UiSkeleton variant="value" />
               <!--
@@ -458,7 +467,7 @@ const alertRows = computed(() =>
             >
           </div>
 
-          <div v-if="fleet.bootstrapPending" aria-busy="true" class="flex flex-col gap-1">
+          <div v-if="fleet.dataState === 'loading'" aria-busy="true" class="flex flex-col gap-1">
             <!-- Cards rather than lines: this list holds device rows, and a stack of thin
                lines under a 待处理项 heading looks like a short list of real vehicles. -->
             <UiSkeleton :rows="3" variant="card" />
@@ -541,13 +550,13 @@ const alertRows = computed(() =>
                 >查看全部消息</RouterLink
               >
             </div>
-            <dl class="m-0 grid grid-cols-3 gap-2">
+            <dl class="m-0 grid grid-cols-3 gap-2" :aria-busy="fleet.dataState === 'loading'">
               <div v-for="row in alertRows" :key="row.severity" class="flex flex-col">
                 <dt class="font-mono text-2xs text-ink-subtle">
                   {{ row.label }}
                 </dt>
                 <dd class="m-0 text-xl font-semibold tabular-nums text-ink">
-                  {{ row.count }}
+                  {{ fleet.dataState === "ready" ? row.count : "—" }}
                 </dd>
               </div>
             </dl>

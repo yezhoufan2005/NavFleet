@@ -1,23 +1,25 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
 import { createMemoryHistory, createRouter, type Router } from "vue-router";
-import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
+import {
+  DOMWrapper,
+  enableAutoUnmount,
+  flushPromises,
+  mount,
+  type VueWrapper,
+} from "@vue/test-utils";
 import { fleetApi } from "@/lib/fleet";
 import {
+  emptyAlertStatsReport,
   emptyDurationBuckets,
   type AlertStatsReport,
   type AvailabilityReport,
 } from "@navfleet/shared";
 import ReportsView from "@/views/ReportsView.vue";
 import UiMultiSelect from "@/components/ui/UiMultiSelect.vue";
+import { __resetAuth, useAuth } from "@/composables/useAuth";
 import { useFleetStore } from "@/stores/fleet";
 
-/**
- * 报表 — the aggregation-backed report page. Both `fleetApi.getAvailabilityReport`
- * and `getAlertStatsReport` are mocked; the charts are stubbed (their option builders are tested
- * in charts.test.ts), so this file owns the view's own logic: the four states, the KPI band, the
- * honest-empty link when there is no Mongo, CSV export, and refetching when a filter changes.
- */
 enableAutoUnmount(afterEach);
 
 // Charts need a canvas jsdom lacks; stub them and assert the view feeds them the right data.
@@ -138,6 +140,7 @@ const mountView = async (query = "") => {
   await router.push(`/reports${query}`);
   await router.isReady();
   const wrapper = mount(ReportsView, {
+    attachTo: document.body,
     global: {
       plugins: [router],
       stubs: {
@@ -152,14 +155,56 @@ const mountView = async (query = "") => {
   return wrapper;
 };
 
+const mockAvailability = () => vi.spyOn(fleetApi, "getAvailabilityReport");
+const mockAlerts = () => vi.spyOn(fleetApi, "getAlertStatsReport");
+
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-09-02T12:00:00"));
   vi.spyOn(fleetApi, "getAvailabilityReport").mockResolvedValue(availabilityReport());
   vi.spyOn(fleetApi, "getAlertStatsReport").mockResolvedValue(alertStatsReport());
 });
 
 afterEach(() => {
+  __resetAuth();
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
+
+const button = (wrapper: VueWrapper, label: string) => {
+  const match = wrapper.findAll("button").find((candidate) => candidate.text() === label);
+  if (!match) throw new Error(`Button not found: ${label}`);
+  return match;
+};
+const openExports = async (wrapper: VueWrapper) => {
+  const trigger = wrapper.get('button[aria-haspopup="menu"]');
+  if (trigger.attributes("aria-expanded") !== "true") {
+    await trigger.trigger("keydown", { key: "Enter" });
+    await flushPromises();
+  }
+  const menu = document.getElementById(trigger.attributes("aria-controls") ?? "");
+  if (!menu) throw new Error("Export menu did not open");
+  return new DOMWrapper(menu);
+};
+const exportItem = (menu: Awaited<ReturnType<typeof openExports>>, label: string) => {
+  const match = menu.findAll('[role="menuitem"]').find((item) => item.text() === label);
+  if (!match) throw new Error(`Export item not found: ${label}`);
+  return match;
+};
+const messageTotal = (wrapper: VueWrapper) => {
+  const tile = wrapper
+    .findAll("dl > div")
+    .find((entry) => entry.get("dt").text().includes("消息总数"));
+  if (!tile) throw new Error("Message total not found");
+  return tile.get("dd").text();
+};
+const deferred = <T>() => {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+};
 
 describe("报表 状态与内容", () => {
   it("一个报表失败不拖垮另一个：在线率报错，消息照常出图", async () => {
@@ -174,17 +219,146 @@ describe("报表 状态与内容", () => {
     expect(alertChartLabels(wrapper)).toHaveLength(3);
   });
 
-  it("两个报表都 available:false 时说无历史并链到系统状态", async () => {
-    vi.spyOn(fleetApi, "getAvailabilityReport").mockResolvedValue(
-      availabilityReport({ devices: [], available: false }),
-    );
-    vi.spyOn(fleetApi, "getAlertStatsReport").mockResolvedValue(
-      alertStatsReport({ total: 0, available: false }),
-    );
-    const wrapper = await mountView();
+  it.each([
+    { capability: "alerts:ack", canSeeSystem: false },
+    { capability: "reports:write", canSeeSystem: true },
+  ] as const)(
+    "没有历史时仍按路由能力 $capability 控制系统状态链接",
+    async ({ capability, canSeeSystem }) => {
+      useAuth().state.capabilities = [capability];
+      mockAvailability().mockResolvedValue(availabilityReport({ devices: [], available: false }));
+      mockAlerts().mockResolvedValue(emptyAlertStatsReport(false));
+      const wrapper = await mountView();
 
-    expect(wrapper.text()).toContain("暂无历史可聚合");
-    expect(wrapper.find('a[href="/system"]').exists()).toBe(true);
+      expect(wrapper.text()).toContain("暂无历史可聚合");
+      expect(wrapper.find('a[href="/system"]').exists()).toBe(canSeeSystem);
+    },
+  );
+
+  it("消息等待、失败和不可用都显示占位符，成功确认空结果才显示零", async () => {
+    const pending = deferred<AlertStatsReport>();
+    const alerts = mockAlerts().mockReturnValueOnce(pending.promise);
+    const wrapper = await mountView();
+    const messages = wrapper.get('[role="region"][aria-labelledby="alerts-heading"]');
+    expect(messages.find("[data-loading]").exists()).toBe(true);
+    expect(messages.text()).not.toContain("该时间段没有消息");
+    expect(messageTotal(wrapper)).toBe("--");
+    expect(wrapper.findAll(".line-stub")).toHaveLength(2);
+    const menu = await openExports(wrapper);
+    expect(exportItem(menu, "导出在线率").attributes("aria-disabled")).toBeUndefined();
+    expect(exportItem(menu, "导出消息").attributes("aria-disabled")).toBe("true");
+
+    pending.resolve(emptyAlertStatsReport(false));
+    await flushPromises();
+    expect(messages.text()).toContain("暂无历史消息可聚合");
+    expect(messageTotal(wrapper)).toBe("--");
+
+    alerts.mockRejectedValueOnce(new Error("HTTP 503"));
+    await button(wrapper, "刷新报表").trigger("click");
+    await flushPromises();
+    expect(messages.get('[role="alert"]').text()).toContain("消息报表加载失败");
+    expect(messageTotal(wrapper)).toBe("--");
+
+    alerts.mockResolvedValueOnce(emptyAlertStatsReport(true));
+    await button(wrapper, "重试消息报表").trigger("click");
+    await flushPromises();
+    expect(messages.text()).toContain("该时间段没有消息");
+    expect(messageTotal(wrapper)).toBe("0");
+    expect(exportItem(menu, "导出消息").attributes("aria-disabled")).toBe("true");
+  });
+
+  it("消息完成时在线率仍独立加载，确认无样本后才显示空态", async () => {
+    const pending = deferred<AvailabilityReport>();
+    mockAvailability().mockReturnValueOnce(pending.promise);
+    const wrapper = await mountView();
+    const telemetry = wrapper.get('[role="region"][aria-labelledby="avail-heading"]');
+    expect(telemetry.find("[data-loading]").exists()).toBe(true);
+    expect(telemetry.text()).not.toContain("该时间段没有遥测样本");
+    expect(messageTotal(wrapper)).toBe("4");
+    const menu = await openExports(wrapper);
+    expect(exportItem(menu, "导出在线率").attributes("aria-disabled")).toBe("true");
+    expect(exportItem(menu, "导出消息").attributes("aria-disabled")).toBeUndefined();
+
+    pending.resolve(availabilityReport({ devices: [] }));
+    await flushPromises();
+    expect(telemetry.text()).toContain("该时间段没有遥测样本");
+    expect(exportItem(menu, "导出在线率").attributes("aria-disabled")).toBe("true");
+  });
+
+  it("同一查询刷新期间保留结果，失败后标明旧结果并分别重试", async () => {
+    const availability = mockAvailability();
+    const alerts = mockAlerts();
+    const wrapper = await mountView();
+    const pending = deferred<AlertStatsReport>();
+    alerts.mockReturnValueOnce(pending.promise);
+    availability.mockRejectedValueOnce(new Error("HTTP 503"));
+    vi.setSystemTime(new Date("2026-09-03T12:00:00"));
+    await button(wrapper, "刷新报表").trigger("click");
+    await flushPromises();
+    expect(availability.mock.calls[1]).toEqual(availability.mock.calls[0]);
+    expect(alerts.mock.calls[1]).toEqual(alerts.mock.calls[0]);
+    expect(wrapper.text()).toContain("95.0%");
+    expect(wrapper.text()).toContain("当前显示上次查询结果");
+    expect(wrapper.findAll(".line-stub")).toHaveLength(2);
+    expect(wrapper.find("details").exists()).toBe(true);
+    expect(messageTotal(wrapper)).toBe("4");
+    expect(
+      wrapper.get('[role="region"][aria-labelledby="alerts-heading"]').attributes("aria-busy"),
+    ).toBe("true");
+    const menu = await openExports(wrapper);
+    expect(exportItem(menu, "导出在线率").attributes("aria-disabled")).toBe("true");
+    expect(exportItem(menu, "导出消息").attributes("aria-disabled")).toBe("true");
+
+    await button(wrapper, "重试在线率报表").trigger("click");
+    await flushPromises();
+    expect(alerts).toHaveBeenCalledTimes(2);
+    expect(
+      wrapper.find('[role="region"][aria-labelledby="avail-heading"] [role="alert"]').exists(),
+    ).toBe(false);
+    expect(exportItem(menu, "导出在线率").attributes("aria-disabled")).toBeUndefined();
+
+    pending.resolve(alertStatsReport({ total: 8 }));
+    await flushPromises();
+    expect(messageTotal(wrapper)).toBe("8");
+    expect(exportItem(menu, "导出消息").attributes("aria-disabled")).toBeUndefined();
+  });
+
+  it.each([
+    { filter: "设备", query: { device: "agv-01" } },
+    { filter: "时间与粒度", query: { range: "7d" } },
+  ])("切换$filter 后立即隐藏两份旧结果，并忽略后来返回的旧请求", async ({ query }) => {
+    const availability = mockAvailability();
+    const alerts = mockAlerts();
+    const wrapper = await mountView();
+    const oldAvailability = deferred<AvailabilityReport>();
+    const oldAlerts = deferred<AlertStatsReport>();
+    const nextAvailability = deferred<AvailabilityReport>();
+    availability
+      .mockReturnValueOnce(oldAvailability.promise)
+      .mockReturnValueOnce(nextAvailability.promise);
+    alerts.mockReturnValueOnce(oldAlerts.promise).mockRejectedValueOnce(new Error("HTTP 503"));
+    await button(wrapper, "刷新报表").trigger("click");
+    await router.replace({ query });
+    await flushPromises();
+
+    expect(wrapper.text()).not.toContain("95.0%");
+    expect(wrapper.text()).not.toContain("当前显示上次查询结果");
+    expect(wrapper.findAll(".line-stub")).toHaveLength(0);
+    expect(alertChartLabels(wrapper)).toEqual([]);
+    expect(messageTotal(wrapper)).toBe("--");
+    const menu = await openExports(wrapper);
+    expect(exportItem(menu, "导出电量").attributes("aria-disabled")).toBe("true");
+    expect(exportItem(menu, "导出消息").attributes("aria-disabled")).toBe("true");
+
+    nextAvailability.resolve(availabilityReport({ devices: [] }));
+    await flushPromises();
+    oldAvailability.resolve(availabilityReport());
+    oldAlerts.resolve(alertStatsReport());
+    await flushPromises();
+    expect(wrapper.text()).toContain("该时间段没有遥测样本");
+    expect(wrapper.text()).toContain("消息报表加载失败");
+    expect(wrapper.findAll(".line-stub")).toHaveLength(0);
+    expect(messageTotal(wrapper)).toBe("--");
   });
 
   it("渲染 KPI 带、时序图与告警柱图", async () => {
@@ -216,10 +390,7 @@ describe("报表 状态与内容", () => {
       .mockImplementation(() => undefined);
 
     const wrapper = await mountView();
-    const exportButton = wrapper
-      .findAll("button")
-      .find((button) => button.text().includes("导出在线率"));
-    await exportButton!.trigger("click");
+    await exportItem(await openExports(wrapper), "导出在线率").trigger("click");
 
     expect(createUrl).toHaveBeenCalledOnce();
     expect(createUrl.mock.calls[0]![0]).toBeInstanceOf(Blob);
@@ -237,10 +408,7 @@ describe("报表 状态与内容", () => {
       .mockImplementation(() => undefined);
 
     const wrapper = await mountView();
-    await wrapper
-      .findAll("button")
-      .find((button) => button.text().includes("导出电量"))!
-      .trigger("click");
+    await exportItem(await openExports(wrapper), "导出电量").trigger("click");
 
     expect((click.mock.contexts[0] as HTMLAnchorElement | undefined)?.download).toBe(
       "navfleet-电量-12h.csv",
@@ -255,10 +423,7 @@ describe("报表 状态与内容", () => {
       .mockImplementation(() => undefined);
 
     const wrapper = await mountView("?from=2026-10-01&to=2026-10-15");
-    await wrapper
-      .findAll("button")
-      .find((button) => button.text().includes("导出在线率"))!
-      .trigger("click");
+    await exportItem(await openExports(wrapper), "导出在线率").trigger("click");
     expect((click.mock.contexts[0] as HTMLAnchorElement | undefined)?.download).toBe(
       "navfleet-在线率-2026-10-01_2026-10-15.csv",
     );
@@ -325,6 +490,43 @@ describe("报表 状态与内容", () => {
       .filter((button) => button.attributes("aria-pressed") === "true")
       .map((button) => button.text());
     expect(pressed).not.toContain("近 12 小时");
+  });
+
+  it.each([
+    ["?from=2026-03-01", "请选择起始日期和结束日期"],
+    ["?from=2026-02-30&to=2026-03-03", "请输入有效的起始日期和结束日期"],
+    ["?from=invalid&to=2026-03-03", "请输入有效的起始日期和结束日期"],
+    ["?from=2026-03-04&to=2026-03-03", "起始日期不能晚于结束日期"],
+  ])("无效自定义日期 %s 不查询，选择预设后恢复", async (query, message) => {
+    const wrapper = await mountView(query);
+    expect(wrapper.get('[role="alert"]').text()).toBe(message);
+    expect(wrapper.get('input[type="date"]').attributes("aria-invalid")).toBe("true");
+    expect(mockAvailability()).not.toHaveBeenCalled();
+    expect(mockAlerts()).not.toHaveBeenCalled();
+    expect(exportItem(await openExports(wrapper), "导出在线率").attributes("aria-disabled")).toBe(
+      "true",
+    );
+
+    await button(wrapper, "近 7 天").trigger("click");
+    await flushPromises();
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+    expect(mockAvailability()).toHaveBeenCalledOnce();
+    expect(mockAlerts()).toHaveBeenCalledOnce();
+  });
+
+  it("清空后仍显示输入的日期草稿，补全才重新查询", async () => {
+    const wrapper = await mountView("?from=2026-03-01&to=2026-03-03");
+    const from = wrapper.get('input[aria-label="自定义起始日期"]');
+    await from.setValue("");
+    await flushPromises();
+    expect(wrapper.text()).toContain("请选择起始日期和结束日期");
+    expect(wrapper.findAll(".line-stub")).toHaveLength(0);
+    expect(mockAvailability()).toHaveBeenCalledOnce();
+    await from.setValue("2026-03-02");
+    await flushPromises();
+    expect(mockAvailability().mock.lastCall?.[0]?.from).toBe(
+      new Date("2026-03-02T00:00:00").toISOString(),
+    );
   });
 
   it("预设也把生效窗口回填到起止输入，而不是留空", async () => {

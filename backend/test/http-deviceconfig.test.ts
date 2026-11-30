@@ -5,10 +5,8 @@ import { createTestApp, sessionCookie } from "./helpers/testApp";
 import { ConfigConflictError } from "../src/configRegistry";
 
 /**
- * Device-onboarding wizard config API. The admin-only gate on all four routes is
- * pinned in http-rbac; here we cover the router → store wiring: reads list config, a valid PUT
- * validates + writes + audits, an invalid body is a 400 that never touches the store, and a
- * formation naming an unconfigured vehicle is a 400 (unknown_device_in_formation).
+ * Vehicle and formation config API. Covers capability isolation, validate-before-write, audit,
+ * and formation membership restricted to configured devices.
  */
 const ADMIN = sessionCookie("admin", "admin-1");
 
@@ -117,6 +115,69 @@ describe("PUT /api/vehicles", () => {
 
     expect(response.status).toBe(200);
     expect(context.store.writeVehicles).toHaveBeenCalledWith([rich], undefined);
+  });
+});
+
+describe("formation-only capability", () => {
+  it("can read the member catalog and save formations without gaining vehicle config access", async () => {
+    const context = createTestApp();
+    const username = "formation-editor";
+    const editor = sessionCookie("viewer", username);
+    const role = await context.rbacService.createRole({
+      name: "Formation editor",
+      capabilities: ["formations:write"],
+    });
+    if (!role.ok) throw new Error(role.error);
+    const group = await context.rbacService.createGroup({
+      name: "Formation editors",
+      roleIds: [role.value.id],
+      memberUsernames: [username],
+    });
+    if (!group.ok) throw new Error(group.error);
+
+    const unreported = {
+      ...VEHICLE,
+      deviceId: "registered-only",
+      deviceName: "待接入设备",
+      notes: "配置备注",
+    };
+    context.store.listVehicleConfigs.mockReturnValue([VEHICLE, unreported]);
+    context.store.listFormationConfigs.mockReturnValue([FORMATION]);
+    context.store.getConfigVersion.mockImplementation((key) =>
+      key === "formations" ? "formations-version" : "vehicles-version",
+    );
+
+    const api = request(context.app);
+    const read = await api.get("/api/v1/formation-config").set("Cookie", editor);
+    expect(read.status).toBe(200);
+    expect(read.headers.etag).toBe('"formations-version"');
+    expect(read.body).toEqual({
+      formations: [FORMATION],
+      devices: [
+        { deviceId: VEHICLE.deviceId, deviceName: VEHICLE.deviceName },
+        { deviceId: unreported.deviceId, deviceName: unreported.deviceName },
+      ],
+    });
+
+    const formations = [{ ...FORMATION, deviceIds: [VEHICLE.deviceId, unreported.deviceId] }];
+    context.store.writeFormations.mockResolvedValue(formations);
+    const saved = await api
+      .put("/api/v1/formation-config")
+      .set("Cookie", editor)
+      .set("If-Match", read.headers.etag!)
+      .send({ formations });
+    expect(saved.status).toBe(200);
+    expect(saved.headers.etag).toBe(read.headers.etag);
+    expect(saved.body).toEqual({ formations });
+    expect(context.store.writeFormations).toHaveBeenCalledWith(formations, "formations-version");
+
+    const readVehicles = await api.get("/api/v1/vehicles").set("Cookie", editor);
+    const writeVehicles = await api.put("/api/v1/vehicles").set("Cookie", editor).send([VEHICLE]);
+    for (const response of [readVehicles, writeVehicles]) {
+      expect(response.status).toBe(403);
+      expect(response.body).toEqual({ error: "forbidden", requiredCapability: "vehicles:write" });
+    }
+    expect(context.store.writeVehicles).not.toHaveBeenCalled();
   });
 });
 

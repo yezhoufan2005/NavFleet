@@ -125,6 +125,12 @@ export interface FormationConfig {
   color?: string;
 }
 
+/** Formation editor configuration and eligible members, including devices yet to report. */
+export interface FormationConfigResponse {
+  formations: FormationConfig[];
+  devices: Pick<DeviceConfig, "deviceId" | "deviceName">[];
+}
+
 export interface FormationSnapshot {
   formationId: string;
   formationName: string;

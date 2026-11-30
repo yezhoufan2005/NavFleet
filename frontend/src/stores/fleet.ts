@@ -24,7 +24,7 @@
  *   delete. It arrives with the maps that need it.
  */
 
-import { computed, reactive } from "vue";
+import { computed, reactive, ref } from "vue";
 import { defineStore } from "pinia";
 import {
   deviceToneRank,
@@ -46,7 +46,7 @@ import {
   TRAIL_MIN_DISTANCE,
 } from "@/lib/fleet";
 import type { SceneDefinition } from "@/lib/fleet";
-import { offlineAlertId, alertDisposition } from "@navfleet/shared";
+import { offlineAlertId, alertDisposition, toNumeric } from "@navfleet/shared";
 import type {
   AlertClearedPayload,
   AlertCreatedPayload,
@@ -129,6 +129,10 @@ interface FleetState {
   fleetName: string;
   topicPattern: string;
   devicesById: Record<string, DeviceSnapshot>;
+  metricTelemetryByDeviceId: Record<
+    string,
+    { receivedAt: number } & Pick<DeviceSnapshot["vehicleInfo"], "speed" | "soc">
+  >;
   formationsById: Record<string, FormationSnapshot>;
   selectedDeviceId: string;
   selectedFormationId: string;
@@ -160,6 +164,7 @@ export const useFleetStore = defineStore("fleet", () => {
     fleetName: fallbackFleetPayload.fleetName,
     topicPattern: fallbackFleetPayload.topicPattern,
     devicesById: {},
+    metricTelemetryByDeviceId: Object.create(null) as FleetState["metricTelemetryByDeviceId"],
     formationsById: {},
     selectedDeviceId: "",
     selectedFormationId: "",
@@ -185,10 +190,8 @@ export const useFleetStore = defineStore("fleet", () => {
    * it survives a different device / operator / cleared cache and is audited. This map is the
    * console's live view — seeded from `GET /alerts?status=active` and kept current by
    * `alert.disposition` WS events — so every open console agrees on who is handling what. Kept
-   * **sparse**: an entry exists only while a message is claimed or ignored; absent = unhandled.
-   * `version` is the optimistic-lock value last seen, sent back on the next disposition write.
-   *
-   * A reactive Map (not a plain object) so reads track individual keys.
+   * sparse: a released message retains its version until the occurrence ends. Optimistic writes
+   * are kept separately so their failure cannot roll back a newer server confirmation.
    */
   interface DispositionEntry {
     claimedBy: string | null;
@@ -198,71 +201,87 @@ export const useFleetStore = defineStore("fleet", () => {
     version: number;
   }
   const dispositionState = reactive(new Map<string, DispositionEntry>());
+  const pendingDispositions = reactive(
+    new Map<string, { token: number; entry: DispositionEntry }>(),
+  );
+  const dispositionsReady = ref(false);
   const ackEventKey = (deviceId: string, alertId: string): string => `${deviceId}:${alertId}`;
+  let writeToken = 0;
+  let dispositionSeedChanges: Set<string> | null = null;
 
-  const getDispositionEntry = (deviceId: string, alertId: string): DispositionEntry | null =>
+  const getConfirmedDisposition = (deviceId: string, alertId: string): DispositionEntry | null =>
     dispositionState.get(ackEventKey(deviceId, alertId)) ?? null;
+  const getDispositionEntry = (deviceId: string, alertId: string): DispositionEntry | null => {
+    const confirmed = getConfirmedDisposition(deviceId, alertId);
+    const pending = pendingDispositions.get(ackEventKey(deviceId, alertId));
+    return pending && (!confirmed || pending.entry.version >= confirmed.version)
+      ? pending.entry
+      : confirmed;
+  };
   const getDisposition = (deviceId: string, alertId: string): AlertDisposition => {
-    const entry = dispositionState.get(ackEventKey(deviceId, alertId));
+    const entry = getDispositionEntry(deviceId, alertId);
     return entry ? alertDisposition(entry) : "unhandled";
   };
 
-  /** Bumped on every live change to the overlay, so a seed can tell it was overtaken. */
-  let ackGeneration = 0;
-  /** Set or clear the overlay entry for a key. An entry that derives to "unhandled" (neither
-   *  claimed nor ignored) is removed, keeping the map sparse. */
   const applyDisposition = (eventKey: string, entry: DispositionEntry): void => {
-    ackGeneration += 1;
-    if (!entry.claimedBy && !entry.ignoredBy) dispositionState.delete(eventKey);
-    else dispositionState.set(eventKey, entry);
+    const current = dispositionState.get(eventKey);
+    if (current && entry.version <= current.version) return;
+    dispositionSeedChanges?.add(eventKey);
+    dispositionState.set(eventKey, entry);
+  };
+  const clearDisposition = (eventKey: string): void => {
+    dispositionSeedChanges?.add(eventKey);
+    dispositionState.delete(eventKey);
+    pendingDispositions.delete(eventKey);
+  };
+  const beginDisposition = (eventKey: string, entry: DispositionEntry): number | null => {
+    if (pendingDispositions.has(eventKey)) return null;
+    const token = ++writeToken;
+    pendingDispositions.set(eventKey, { token, entry });
+    return token;
+  };
+  const finishDisposition = (eventKey: string, token: number): boolean => {
+    if (pendingDispositions.get(eventKey)?.token !== token) return false;
+    pendingDispositions.delete(eventKey);
+    return true;
   };
 
-  let dispositionSeedInFlight = false;
-  /**
-   * Reload the disposition overlay from the backend. Called from the alerts view on mount
-   * (the one place the overlay is displayed) and whenever the realtime link comes back, so a
-   * disposition made while this console was disconnected — or by another operator — is picked
-   * up; between reads the WS `alert.disposition` events keep it current.
-   *
-   * The read replaces the overlay only when it is the whole truth. If a live event changed
-   * the overlay while the read was in flight, or the server capped the list (`truncated`),
-   * the result is merged in instead: replacing would drop the newer change, or every
-   * disposition beyond the cap. A failure is swallowed: a missing overlay must not blank
-   * the page, and the live stream will still deliver new changes.
-   */
+  /** Seed the active overlay, leaving messages touched by newer live updates alone. */
   const seedDispositions = async (): Promise<void> => {
-    if (dispositionSeedInFlight) return;
-    dispositionSeedInFlight = true;
-    const generation = ackGeneration;
+    if (dispositionSeedChanges) return;
+    const changes = new Set<string>();
+    dispositionSeedChanges = changes;
     try {
-      const { items, truncated } = await fleetApi.getAlerts({
-        status: "active",
-      });
+      const { items, truncated } = await fleetApi.getAlerts({ status: "active" });
+      if (dispositionSeedChanges !== changes) return;
       const next = new Map<string, DispositionEntry>();
       for (const item of items) {
         const eventKey =
           item.eventKey ??
           (item.deviceId && item.alertId ? ackEventKey(item.deviceId, item.alertId) : null);
-        if (eventKey && (item.claimedBy || item.ignoredBy)) {
+        if (eventKey && (item.claimedBy || item.ignoredBy || item.version)) {
           next.set(eventKey, {
             claimedBy: item.claimedBy ?? null,
             claimedAt: item.claimedAt ?? null,
             ignoredBy: item.ignoredBy ?? null,
             ignoredAt: item.ignoredAt ?? null,
-            version: typeof item.version === "number" ? item.version : 0,
+            version: item.version ?? 0,
           });
         }
       }
-      if (generation === ackGeneration && !truncated) dispositionState.clear();
-      for (const [key, entry] of next) {
-        if (generation === ackGeneration || !dispositionState.has(key)) {
-          dispositionState.set(key, entry);
+      if (!truncated) {
+        for (const key of dispositionState.keys()) {
+          if (!next.has(key) && !changes.has(key)) dispositionState.delete(key);
         }
       }
+      for (const [key, entry] of next) {
+        if (!changes.has(key)) applyDisposition(key, entry);
+      }
+      dispositionsReady.value = !truncated;
     } catch {
-      // Keep whatever overlay we have; the WS stream will still deliver new changes.
+      // A seed failure leaves the existing live overlay in place.
     } finally {
-      dispositionSeedInFlight = false;
+      if (dispositionSeedChanges === changes) dispositionSeedChanges = null;
     }
   };
 
@@ -824,13 +843,7 @@ export const useFleetStore = defineStore("fleet", () => {
       // A clear closes that occurrence, disposition included; if the code fires again it is a new,
       // unhandled occurrence under the same eventKey — drop the whole overlay entry (claim and
       // ignore) so the new one does not inherit the old handling. Every severity, before any toast.
-      applyDisposition(eventKey, {
-        claimedBy: null,
-        claimedAt: null,
-        ignoredBy: null,
-        ignoredAt: null,
-        version: 0,
-      });
+      clearDisposition(eventKey);
       // Only if its onset was announced: otherwise a tab that opened mid-incident reports the
       // recovery of something it never reported.
       const announced = announcedAlerts.get(eventKey);
@@ -844,8 +857,11 @@ export const useFleetStore = defineStore("fleet", () => {
     }
   };
 
-  const ingestPayload = (rawPayload: unknown, source: string): void => {
+  const hasSnapshot = ref(false);
+
+  const ingestPayload = (rawPayload: unknown, source: string, expectSnapshot = false): void => {
     const normalized = normalizePayload(rawPayload);
+    if (expectSnapshot && !normalized.replace) throw new Error("缺少车队快照");
     const nextDevicesById: Record<string, DeviceSnapshot> = normalized.replace
       ? {}
       : { ...state.devicesById };
@@ -868,8 +884,27 @@ export const useFleetStore = defineStore("fleet", () => {
       state.formationsById = nextFormationsById;
     }
 
+    for (const device of Object.values(state.devicesById)) {
+      const nextAlerts = nextDevicesById[device.deviceId]?.alerts;
+      if (nextAlerts === device.alerts) continue;
+      for (const alert of device.alerts) {
+        const next = nextAlerts?.find((current) => current.id === alert.id);
+        if (
+          !next ||
+          (alert.firstSeenAt && next.firstSeenAt && next.firstSeenAt !== alert.firstSeenAt)
+        ) {
+          clearDisposition(ackEventKey(device.deviceId, alert.id));
+        }
+      }
+    }
     state.devicesById = nextDevicesById;
     recordAlertOnsets(nextDevicesById);
+    if (normalized.replace) {
+      hasSnapshot.value = true;
+      for (const id of Object.keys(state.metricTelemetryByDeviceId)) {
+        if (!Object.hasOwn(nextDevicesById, id)) delete state.metricTelemetryByDeviceId[id];
+      }
+    }
     recordTrails(normalized.devices, nextDevicesById);
     state.fleetName = normalized.fleetName;
     state.topicPattern = normalized.topicPattern;
@@ -924,15 +959,29 @@ export const useFleetStore = defineStore("fleet", () => {
     if (!envelope?.type) return;
     try {
       if (envelope.type === "fleet.snapshot") {
-        ingestPayload(envelope.payload, "ws");
+        ingestPayload(envelope.payload, "ws", true);
         // The backend broadcasts a snapshot after a config reload, so scene edits (a new
         // backdrop, a moved origin) reach open pages without a reload.
         void loadSceneCatalog();
         return;
       }
       if (envelope.type === "fleet.delta") {
-        const payload = envelope.payload as { device?: unknown; updatedAt?: unknown } | undefined;
+        const payload = envelope.payload as
+          | {
+              device?: { deviceId?: unknown };
+              metricTelemetry?: { speed?: unknown; soc?: unknown };
+              updatedAt?: unknown;
+            }
+          | undefined;
         ingestPayload(payload?.device ?? envelope.payload, "mqtt");
+        const id = payload?.device?.deviceId;
+        if (typeof id === "string" && payload?.metricTelemetry) {
+          state.metricTelemetryByDeviceId[id] = {
+            receivedAt: Date.now(),
+            speed: toNumeric(payload.metricTelemetry.speed),
+            soc: toNumeric(payload.metricTelemetry.soc),
+          };
+        }
         // The envelope's own server time, which `ingestPayload` cannot see: it is handed
         // the device, not the frame around it. Without this the freshness line only moved
         // when a whole snapshot arrived — every second or so of live telemetry left it
@@ -1065,7 +1114,7 @@ export const useFleetStore = defineStore("fleet", () => {
     // that answered promptly sends whoever is on shift to look in the wrong place.
     try {
       state.realtime.apiReady = true;
-      ingestPayload(payload, "api");
+      ingestPayload(payload, "api", true);
       state.realtime.bootstrapFailure = null;
     } catch {
       state.realtime.bootstrapFailure = "unreadable";
@@ -1077,6 +1126,8 @@ export const useFleetStore = defineStore("fleet", () => {
     }
 
     connectRealtime();
+    if (summary.value.alertTotal) void seedDispositions();
+    else dispositionsReady.value = true;
     return true;
   };
 
@@ -1135,6 +1186,14 @@ export const useFleetStore = defineStore("fleet", () => {
   /** Stop retrying (signed out) and drop the socket. */
   const stopRealtime = (): void => {
     sessionEpoch += 1;
+    dispositionSeedChanges = null;
+    dispositionsReady.value = false;
+    pendingDispositions.clear();
+    dispositionState.clear();
+    state.metricTelemetryByDeviceId = Object.create(
+      null,
+    ) as FleetState["metricTelemetryByDeviceId"];
+    hasSnapshot.value = false;
     clearBootstrapRetry();
     bootstrapFailures = 0;
     disconnectRealtime();
@@ -1153,15 +1212,10 @@ export const useFleetStore = defineStore("fleet", () => {
 
   const bootstrapPending = computed(() => state.realtime.bootstrapPending);
 
-  /**
-   * See `FleetDataState`. Anything ingested (snapshot or socket frame) counts as data; before the
-   * first bootstrap starts there is no failure to report, so the state reads `ready`.
-   */
   const dataState = computed<FleetDataState>(() => {
-    if (state.lastUpdateAt !== null) return "ready";
+    if (hasSnapshot.value) return "ready";
     if (state.realtime.bootstrapFailure) return "unavailable";
-    if (state.realtime.bootstrapPending) return "loading";
-    return "ready";
+    return "loading";
   });
 
   /**
@@ -1200,7 +1254,13 @@ export const useFleetStore = defineStore("fleet", () => {
     // actions below.
     getDisposition,
     getDispositionEntry,
+    getConfirmedDisposition,
+    isDispositionPending: (deviceId: string, alertId: string) =>
+      pendingDispositions.has(ackEventKey(deviceId, alertId)),
+    dispositionsReady,
     applyDisposition,
+    beginDisposition,
+    finishDisposition,
     seedDispositions,
     bootstrapPending,
     dataState,

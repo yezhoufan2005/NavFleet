@@ -250,6 +250,16 @@ describe("buildTimeSeriesOption", () => {
     });
   });
 
+  it("passes missing measurements as nulls and never connects across them", () => {
+    const data = [
+      [1_000, 0],
+      [2_000, null],
+      [3_000, 2],
+    ] as const;
+    const option = buildTimeSeriesOption({ series: [{ name: "速度", points: data }], palette });
+    expect(option.series).toMatchObject([{ data, connectNulls: false }]);
+  });
+
   it("passes every point through — sampling is ECharts' job, not a data haircut", () => {
     const option = buildTimeSeriesOption({
       series: seriesOf(1, 1234),
@@ -405,21 +415,15 @@ describe("TimeSeriesChart", () => {
     expect(wrapper.get("caption").text()).toContain("抽样");
   });
 
-  it("with a row cap, floats the header out of the scroll box", async () => {
-    // 回放窗口速度 asks for a short table whose scrollbar runs beside the records only, not
-    // up through the header. That splits the one table into a header table and a scrolling
-    // body table, both table-fixed over the same colgroup so the columns still line up.
+  it("keeps native column headers inside a height-limited scroll area", async () => {
     const wrapper = mountChart(seriesOf(1, 20), { tableMaxRows: 5 });
     await wrapper.get("button").trigger("click");
 
-    const tables = wrapper.findAll("table");
-    expect(tables).toHaveLength(2);
-    expect(tables[0]!.find("thead").exists()).toBe(true);
-    expect(tables[0]!.find("tbody").exists()).toBe(false);
-    // The focusable scroll region is the body wrapper, capped to the five-row height.
     const region = wrapper.get("[role='region']");
     expect(region.attributes("style")).toContain("max-height");
-    expect(wrapper.findAll("tbody tr")).toHaveLength(20);
+    expect(region.findAll("table")).toHaveLength(1);
+    expect(region.get("table").find("thead th[scope='col']").exists()).toBe(true);
+    expect(region.get("table").findAll("tbody tr")).toHaveLength(20);
   });
 
   it("goes back to the chart, and the toggle says which way it goes", async () => {
