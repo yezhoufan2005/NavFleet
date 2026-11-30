@@ -106,21 +106,23 @@ const readLive = (): number | null => {
   return toNumeric(vehicleInfo?.[metric]);
 };
 
-/** Seed the window from the last 15 minutes of history so it is not empty on arrival. */
+/** Sample the whole live window within the API cap, retaining ticks received during the fetch. */
 const seedRealtime = async (id: string): Promise<void> => {
   if (!id) return;
   const isCurrent = seedRequest.begin();
-  const from = new Date(now.value - REALTIME_WINDOW_MS).toISOString();
-  const to = new Date(now.value).toISOString();
+  const requestedAt = now.value;
+  const from = new Date(requestedAt - REALTIME_WINDOW_MS).toISOString();
+  const to = new Date(requestedAt).toISOString();
   try {
-    const payload = await fleetApi.getHistory(id, { from, to });
+    const payload = await fleetApi.getHistory(id, { from, to, sampling: "even" });
     if (!isCurrent()) return;
-    liveBuffer.value = toBufferPoints(payload.items ?? []);
+    const floor = now.value - REALTIME_WINDOW_MS;
+    liveBuffer.value = [
+      ...toBufferPoints(payload.items ?? []),
+      ...liveBuffer.value.filter((point) => point[0] > requestedAt),
+    ].filter((point) => point[0] >= floor);
   } catch {
-    // A failed seed is not worth an error state — the live feed refills the window within the
-    // minute regardless. Start empty rather than block the live view behind a retry.
-    if (!isCurrent()) return;
-    liveBuffer.value = [];
+    // History is optional for the live view; preserve readings collected while it was loading.
   }
 };
 
