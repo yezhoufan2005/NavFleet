@@ -557,7 +557,7 @@ describe("曲线", () => {
     expect(cards[1]?.props("unit")).toBe("%");
   });
 
-  it("opens both cards on 实时, seeded from a plain recent-history window", async () => {
+  it("opens both cards on 实时, seeded across the full recent-history window", async () => {
     const getHistory = vi.spyOn(fleetApi, "getHistory").mockResolvedValue({
       deviceId: "agv-01",
       items: [sample("2026-11-03T11:55:00+08:00", 1.1, 80)],
@@ -565,10 +565,13 @@ describe("曲线", () => {
     seed();
     const wrapper = await mountCharts();
 
-    // Each card shows its live chart straight away, seeded by a from/to query — never the
-    // three-day even-sampled span, which is only fetched when 历史 is selected.
+    // Each card requests the complete recent window; the three-day span stays lazy.
     expect(wrapper.findAllComponents(TimeSeriesChart)).toHaveLength(2);
-    expect(getHistory.mock.calls.every(([, p]) => p?.sampling === undefined)).toBe(true);
+    expect(getHistory).toHaveBeenCalledTimes(2);
+    expect(getHistory.mock.calls.every(([, p]) => p?.sampling === "even")).toBe(true);
+    expect(
+      getHistory.mock.calls.every(([, p]) => Date.parse(p!.to!) - Date.parse(p!.from!) === 900_000),
+    ).toBe(true);
     expect(getHistory.mock.calls[0]?.[1]).toMatchObject({
       from: expect.any(String),
       to: expect.any(String),

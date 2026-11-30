@@ -111,15 +111,71 @@ describe("DeviceMetricCurve 实时", () => {
     const wrapper = mountCurve();
     await flushPromises();
 
-    // The seed is a plain latest/earliest window — no `sampling`, which is the three-day path.
+    // Sampling covers the full live window even when it contains more frames than the API cap.
     const [, params] = getHistory.mock.calls[0]!;
     expect(params).toMatchObject({
       from: expect.any(String),
       to: expect.any(String),
     });
-    expect(params).not.toHaveProperty("sampling");
+    expect(params).toHaveProperty("sampling", "even");
     expect(chartOf(wrapper).props("series")[0]?.points).toHaveLength(1);
   });
+
+  it.each(["speed", "soc"] as const)(
+    "covers the full 15-minute %s window after mounting and refreshing with a 500-frame API cap",
+    async (metric) => {
+      const samples = Array.from({ length: 900 }, (_, index) =>
+        sample(new Date(NOW.getTime() - (900 - index) * 1000).toISOString(), index / 1000, 80),
+      );
+      vi.spyOn(fleetApi, "getHistory").mockImplementation((_id, params) =>
+        Promise.resolve({
+          deviceId: "agv-01",
+          items:
+            params?.sampling === "even"
+              ? samples.filter((_, index) => index % 2 === 0 || index === 899).reverse()
+              : samples.slice(-500).reverse(),
+        }),
+      );
+      seed();
+      for (let visit = 0; visit < 2; visit += 1) {
+        const wrapper = mountCurve({ metric });
+        await flushPromises();
+        const points = chartOf(wrapper).props("series")[0]!.points;
+        expect(points[0]![0]).toBe(NOW.getTime() - 900_000);
+        expect(points.at(-1)![0]).toBe(NOW.getTime() - 1000);
+        expect(points.length).toBeLessThanOrEqual(500);
+        wrapper.unmount();
+      }
+    },
+  );
+
+  it.each(["resolve", "reject"] as const)(
+    "preserves live ticks while the initial history request is pending and then %s",
+    async (outcome) => {
+      let resolve!: (value: { deviceId: string; items: HistorySample[] }) => void;
+      let reject!: (error: Error) => void;
+      vi.spyOn(fleetApi, "getHistory").mockReturnValue(
+        new Promise((res, rej) => {
+          resolve = res;
+          reject = rej;
+        }),
+      );
+      seed();
+      const wrapper = mountCurve();
+      await vi.advanceTimersByTimeAsync(2000);
+      if (outcome === "resolve") {
+        resolve({ deviceId: "agv-01", items: [sample(NOW.toISOString(), 1.1, 80)] });
+      } else {
+        reject(new Error("network unavailable"));
+      }
+      await flushPromises();
+      const points = chartOf(wrapper).props("series")[0]!.points;
+      expect(points.slice(-2)).toEqual([
+        [NOW.getTime() + 1000, 1.25],
+        [NOW.getTime() + 2000, 1.25],
+      ]);
+    },
+  );
 
   it("pins the axis to a trailing 15-minute window; speed anchors at 0 with an auto max", async () => {
     seed();
@@ -202,12 +258,18 @@ describe("DeviceMetricCurve 历史", () => {
     const wrapper = mountCurve();
     await flushPromises();
 
-    // The mount seeded 实时 (no sampling). None of those calls asked for the even three-day span.
-    expect(getHistory.mock.calls.some(([, p]) => p?.sampling === "even")).toBe(false);
+    const initialQuery = getHistory.mock.calls[0]![1]!;
+    expect(Date.parse(initialQuery.to!) - Date.parse(initialQuery.from!)).toBe(15 * 60_000);
+    expect(getHistory).toHaveBeenCalledTimes(1);
 
     await clickButton(wrapper, "历史速度");
 
-    expect(getHistory.mock.calls.some(([, p]) => p?.sampling === "even")).toBe(true);
+    expect(getHistory).toHaveBeenCalledTimes(2);
+    const historyQuery = getHistory.mock.calls[1]![1]!;
+    expect(historyQuery.sampling).toBe("even");
+    expect(Date.parse(historyQuery.to!) - Date.parse(historyQuery.from!)).toBeGreaterThan(
+      2 * 86_400_000,
+    );
     expect(chartOf(wrapper).props("series")).toHaveLength(3);
   });
 
