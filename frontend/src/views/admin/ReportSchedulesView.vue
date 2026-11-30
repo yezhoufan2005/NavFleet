@@ -74,10 +74,12 @@ const config = ref<ReportsConfig | null>(null);
 const status = ref<"loading" | "ready" | "error">("loading");
 /** A re-query of data already on screen (see `UiBusyRegion`); the first load is `status`. */
 const refreshing = ref(false);
+const loadError = ref("");
 
 const schedules = computed(() => config.value?.schedules ?? []);
 
 const load = async (): Promise<void> => {
+  loadError.value = "";
   if (status.value === "ready") refreshing.value = true;
   else status.value = "loading";
   try {
@@ -86,7 +88,12 @@ const load = async (): Promise<void> => {
     status.value = "ready";
   } catch {
     refreshing.value = false;
-    status.value = "error";
+    if (status.value === "ready") {
+      loadError.value = "刷新失败，仍显示上次结果；请重试";
+    } else {
+      status.value = "error";
+      loadError.value = "";
+    }
   }
 };
 onMounted(() => void load());
@@ -278,6 +285,10 @@ const formDirty = formSnapshot.dirty;
 
     <AppSectionTabs />
 
+    <UiErrorState v-if="loadError" role="alert">
+      {{ loadError }}
+      <UiButton class="ml-2" variant="secondary" size="sm" @click="load">重试</UiButton>
+    </UiErrorState>
     <UiLoading v-if="status === 'loading'" label="正在加载定时报表" :columns="5" action />
     <UiErrorState v-else-if="status === 'error'">无法加载定时报表配置</UiErrorState>
 
