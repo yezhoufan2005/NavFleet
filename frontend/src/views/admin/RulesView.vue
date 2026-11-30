@@ -17,7 +17,9 @@ import UiHelpTip from "@/components/ui/UiHelpTip.vue";
 import { FIELD_HELP } from "@/lib/fieldHelp";
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
 import { onBeforeRouteLeave } from "vue-router";
+import { useAutoRefresh } from "@/composables/useAutoRefresh";
 import { useDirtySnapshot } from "@/composables/useDirtySnapshot";
+import { useLatestRequest } from "@/composables/useLatestRequest";
 import { fleetApi } from "@/lib/fleet";
 import { DEFAULT_ALERT_RULES, type AlertRulesConfig, type RuleScope } from "@navfleet/shared";
 import PageHeader from "@/components/PageHeader.vue";
@@ -43,8 +45,13 @@ const messageFor = makeMessageFor(ERROR_MESSAGES);
 const status = ref<"loading" | "ready" | "error">("loading");
 /** A re-query of data already on screen (see `UiBusyRegion`); the first load is `status`. */
 const refreshing = ref(false);
+const refreshError = ref("");
+const rulesRequest = useLatestRequest();
 const saving = ref(false);
 const formError = ref("");
+const formDisabled = computed(
+  () => status.value !== "ready" || saving.value || refreshing.value || Boolean(refreshError.value),
+);
 
 // ── Editable form state (flattened from the config; 设备/编队 scope as id arrays, 标签 as comma text) ──
 const lbEnabled = ref(true);
@@ -118,18 +125,24 @@ const applyConfig = (config: AlertRulesConfig): void => {
 };
 
 const load = async (): Promise<void> => {
+  const isCurrent = rulesRequest.begin();
+  refreshError.value = "";
   if (status.value === "ready") refreshing.value = true;
   else status.value = "loading";
   try {
     const config = (await fleetApi.getAlertRules()).config;
+    if (!isCurrent()) return;
     applyConfig(config);
     lastSaved.value = config;
-    refreshing.value = false;
+    rulesSnapshot.mark();
+    formError.value = "";
     status.value = "ready";
-    void nextTick(rulesSnapshot.mark);
   } catch {
-    refreshing.value = false;
-    status.value = "error";
+    if (!isCurrent()) return;
+    if (status.value === "ready") refreshError.value = "刷新失败，仍显示上次结果；请重试";
+    else status.value = "error";
+  } finally {
+    if (isCurrent()) refreshing.value = false;
   }
 };
 onMounted(() => void load());
@@ -145,6 +158,7 @@ const parsePositive = (text: string, label: string): { value: number } | { error
 };
 
 const submit = async (): Promise<void> => {
+  if (formDisabled.value) return;
   formError.value = "";
   const threshold = parsePositive(lbThreshold.value, "低电量阈值");
   if ("error" in threshold) {
@@ -208,8 +222,13 @@ const undoSave = async (previous: AlertRulesConfig): Promise<void> => {
   saving.value = true;
   try {
     const restored = (await fleetApi.putAlertRules(previous)).config;
+    // A refresh begun before the undo completed could return the config it replaced.
+    rulesRequest.begin();
+    refreshing.value = false;
+    refreshError.value = "";
     applyConfig(restored);
     lastSaved.value = restored;
+    status.value = "ready";
     void nextTick(rulesSnapshot.mark);
     toast("已撤销，恢复上一版消息规则", { type: "info" });
   } catch (error) {
@@ -232,6 +251,9 @@ const rulesSnapshot = useDirtySnapshot(() => [
   offAfter.value,
   offScope.value,
 ]);
+useAutoRefresh(() => void load(), {
+  enabled: () => status.value === "ready" && !rulesSnapshot.dirty.value && !saving.value,
+});
 onBeforeRouteLeave(() =>
   rulesSnapshot.dirty.value ? window.confirm("消息规则有未保存的修改，确定离开吗？") : true,
 );
@@ -247,17 +269,18 @@ onBeforeUnmount(() => window.removeEventListener("beforeunload", warnBeforeUnloa
 <template>
   <PageHeader title="消息">
     <template #actions>
-      <UiButton
-        variant="secondary"
-        size="sm"
-        :disabled="saving || status !== 'ready'"
-        @click="resetToDefaults"
-        >恢复默认</UiButton
-      >
-      <UiButton size="sm" :disabled="saving || status !== 'ready'" @click="submit">保存</UiButton>
+      <UiButton variant="secondary" size="sm" :disabled="formDisabled" @click="resetToDefaults">
+        恢复默认
+      </UiButton>
+      <UiButton size="sm" :disabled="formDisabled" @click="submit">保存</UiButton>
     </template>
 
     <AppSectionTabs />
+
+    <div v-if="refreshError" class="flex flex-wrap items-center gap-2">
+      <UiErrorState>{{ refreshError }}</UiErrorState>
+      <UiButton variant="secondary" size="sm" :disabled="saving" @click="load">重试</UiButton>
+    </div>
 
     <UiLoading
       v-if="status === 'loading'"
@@ -277,7 +300,7 @@ onBeforeUnmount(() => window.removeEventListener("beforeunload", warnBeforeUnloa
           :scope="lbScope"
           :device-options="deviceOptions"
           :formation-options="formationOptions"
-          :disabled="saving"
+          :disabled="formDisabled"
           @update:enabled="(value) => (lbEnabled = value)"
           @update:scope="(value) => (lbScope = value)"
         >
@@ -323,7 +346,7 @@ onBeforeUnmount(() => window.removeEventListener("beforeunload", warnBeforeUnloa
           :scope="offScope"
           :device-options="deviceOptions"
           :formation-options="formationOptions"
-          :disabled="saving"
+          :disabled="formDisabled"
           @update:enabled="(value) => (offEnabled = value)"
           @update:scope="(value) => (offScope = value)"
         >

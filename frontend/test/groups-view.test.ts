@@ -98,6 +98,37 @@ describe("GroupsView — listing", () => {
     const wrapper = await mountView();
     expect(wrapper.text()).toContain("还没有用户组");
   });
+
+  it("shows the first-load error without rendering a group list", async () => {
+    vi.spyOn(fleetApi, "getRbacGroups").mockRejectedValueOnce(new Error("HTTP 503"));
+    const wrapper = await mountView();
+    expect(wrapper.get('[role="alert"]').text()).toBe("无法加载用户组");
+    expect(wrapper.find("table").exists()).toBe(false);
+    expect(wrapper.text()).not.toContain("还没有用户组");
+  });
+
+  it("keeps the last group and role names if a read after saving fails, then retries", async () => {
+    const roles = vi.spyOn(fleetApi, "getRbacRoles");
+    const groups = vi.spyOn(fleetApi, "getRbacGroups");
+    const users = vi.spyOn(fleetApi, "getUsers");
+    const updatedGroup = group({ name: "白班" });
+    vi.spyOn(fleetApi, "updateRbacGroup").mockResolvedValue({ group: updatedGroup });
+    const wrapper = await mountView();
+    roles.mockResolvedValue({ roles: [role({ name: "现场运维" })] });
+    groups.mockResolvedValue({ groups: [updatedGroup] });
+    users.mockRejectedValueOnce(new Error("HTTP 503"));
+    await clickButton(wrapper, "编辑");
+    await submitBodyForm();
+
+    expect(wrapper.get("tbody").text()).toContain("夜班");
+    expect(wrapper.get("tbody").text()).not.toContain("现场运维");
+    expect(wrapper.get('[role="alert"]').text()).toContain("刷新失败，仍显示上次结果");
+
+    await clickButton(wrapper, "重试");
+    expect(wrapper.get("tbody").text()).toContain("白班");
+    expect(wrapper.get("tbody").text()).toContain("现场运维");
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+  });
 });
 
 describe("GroupsView — create group", () => {

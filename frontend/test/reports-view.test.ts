@@ -33,14 +33,14 @@ const barStub = {
 };
 
 const pieStub = {
-  props: { data: Array, label: String, rose: Boolean },
+  props: { data: Array, label: String, rose: Boolean, tableView: Boolean },
   template:
-    '<div class="pie-stub" :data-label="label" :data-rose="String(rose)" :data-count="data.length" />',
+    '<div class="pie-stub" :data-label="label" :data-rose="String(rose)" :data-count="data.length" :data-table="String(tableView)"><div v-if="tableView" class="data-table-stub">数据表</div></div>',
 };
 const stackStub = {
-  props: ["categories", "series", "label"],
+  props: { categories: Array, series: Array, label: String, tableView: Boolean },
   template:
-    "<div class=\"stack-stub\" :data-label=\"label\" :data-categories=\"categories.join('|')\" :data-series=\"series.map((s) => s.name + ':' + s.data.join(',')).join(';')\" />",
+    '<div class="stack-stub" :data-label="label" :data-categories="categories.join(\'|\')" :data-series="series.map((s) => s.name + \':\' + s.data.join(\',\')).join(\';\')"><div v-if="tableView" class="data-table-stub">数据表</div></div>',
 };
 /** The three 消息分析 charts, by accessible label. */
 const alertChartLabels = (wrapper: {
@@ -442,6 +442,13 @@ describe("报表 状态与内容", () => {
     const pie = wrapper.get('.pie-stub[data-label="处置时长分布"]');
     expect(pie.attributes("data-rose")).toBe("true");
     expect(pie.attributes("data-count")).toBe("4");
+    const tableButton = wrapper.findAll("button").find((button) => button.text() === "数据表");
+    expect(tableButton).toBeTruthy();
+    await tableButton!.trigger("click");
+    expect(wrapper.findAll('.pie-stub[data-label="处置时长分布"] .data-table-stub')).toHaveLength(
+      1,
+    );
+
     await wrapper
       .findAll("button")
       .find((button) => button.text() === "柱状图")!

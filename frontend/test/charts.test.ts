@@ -381,6 +381,14 @@ describe("TimeSeriesChart", () => {
     expect(wrapper.get("button").text()).toBe("数据表");
   });
 
+  it("keeps the table claim when a parent controls the view", () => {
+    const wrapper = mountChart(seriesOf(1), { tableView: false });
+    expect(wrapper.get("[data-testid='chart-surface']").attributes("aria-label")).toBe(
+      "电量（图表，可切换为数据表）",
+    );
+    expect(wrapper.find("button").exists()).toBe(false);
+  });
+
   it("switches to a real table, which is what makes the palette compliant", async () => {
     // Three light-mode slots sit below 3:1 on `surface-raised`. The method's relief
     // rule turns that from a warning into an obligation: the values must be readable
@@ -524,7 +532,7 @@ describe("CategoryBarChart", () => {
     const wrapper = mountBar([{ label: "告警", value: 3 }]);
     const surface = wrapper.get("[data-testid='bar-surface']");
     expect(surface.attributes("role")).toBe("img");
-    expect(surface.attributes("aria-label")).toContain("分布");
+    expect(surface.attributes("aria-label")).toBe("分布（柱状图，可切换为数据表）");
     expect(wrapper.get("button").text()).toBe("数据表");
   });
 
@@ -616,7 +624,7 @@ describe("StackedBarChart", () => {
     const wrapper = mountStacked();
     const surface = wrapper.get("[data-testid='stacked-bar-surface']");
     expect(surface.attributes("role")).toBe("img");
-    expect(surface.attributes("aria-label")).toContain("设备");
+    expect(surface.attributes("aria-label")).toBe("设备（堆叠柱状图，可切换为数据表）");
     expect(wrapper.get("button").text()).toBe("数据表");
   });
 
@@ -718,7 +726,7 @@ describe("DateHourHeatmap", () => {
     const wrapper = mountHeatmap();
     const surface = wrapper.get("[data-testid='heatmap-surface']");
     expect(surface.attributes("role")).toBe("img");
-    expect(surface.attributes("aria-label")).toContain("按时间");
+    expect(surface.attributes("aria-label")).toBe("按时间（热力图，可切换为数据表）");
     expect(wrapper.get("button").text()).toBe("数据表");
   });
 
@@ -849,7 +857,7 @@ describe("PieChart", () => {
     const wrapper = mountPie([{ label: "告警", value: 3 }]);
     const surface = wrapper.get("[data-testid='pie-surface']");
     expect(surface.attributes("role")).toBe("img");
-    expect(surface.attributes("aria-label")).toContain("占比");
+    expect(surface.attributes("aria-label")).toBe("占比（饼图，可切换为数据表）");
     expect(wrapper.get("button").text()).toBe("数据表");
   });
 

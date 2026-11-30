@@ -18,16 +18,16 @@ enableAutoUnmount(afterEach);
 
 // The charts need a canvas; stub them and assert the panel feeds them the right data instead.
 const barStub = {
-  props: ["data", "label"],
+  props: { data: Array, label: String, tableView: Boolean },
   template:
-    '<div class="bar-stub" :data-label="label" :data-count="data.length" :data-total="data.reduce((s, d) => s + d.value, 0)"></div>',
+    '<div class="bar-stub" :data-label="label" :data-count="data.length" :data-total="data.reduce((s, d) => s + d.value, 0)"><div v-if="tableView" class="data-table-stub">数据表</div></div>',
 };
 // 按严重度分布 defaults to the pie; same data shape, so a matching stub lets the data assertions
 // read it the same way as the bars.
 const pieStub = {
-  props: ["data", "label"],
+  props: { data: Array, label: String, tableView: Boolean },
   template:
-    '<div class="pie-stub" :data-label="label" :data-count="data.length" :data-total="data.reduce((s, d) => s + d.value, 0)"></div>',
+    '<div class="pie-stub" :data-label="label" :data-count="data.length" :data-total="data.reduce((s, d) => s + d.value, 0)"><div v-if="tableView" class="data-table-stub">数据表</div></div>',
 };
 // 消息最多的设备 is a severity-stacked Top-N bar (categories + series), a different shape.
 const stackStub = {
@@ -243,6 +243,13 @@ describe("the statistics", () => {
     expect(wrapper.find(".pie-stub").exists()).toBe(true);
     const toggle = wrapper.findAll("button").find((button) => button.text() === "柱状图");
     expect(toggle).toBeTruthy();
+
+    const tableButton = wrapper.findAll("button").find((button) => button.text() === "数据表");
+    expect(tableButton).toBeTruthy();
+    await tableButton!.trigger("click");
+    expect(wrapper.findAll('.pie-stub[data-label="按严重度分布"] .data-table-stub')).toHaveLength(
+      1,
+    );
 
     await toggle!.trigger("click");
     await flushPromises();

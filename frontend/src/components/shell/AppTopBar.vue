@@ -32,6 +32,7 @@ import type { SidebarMode } from "@/composables/useSidebar";
 import { useFleetStore } from "@/stores/fleet";
 import type { ConnectionTone } from "@/stores/fleet";
 import { useAlertSound } from "@/composables/useAlertSound";
+import { useNowTicker } from "@/composables/useNowTicker";
 import { vOverflowTitle } from "@/directives/overflowTitle";
 
 const PRODUCT_NAME = "智能车队监控平台";
@@ -83,7 +84,8 @@ const fleetName = computed(() => {
  * the session menu, so during quiet hours clicking still flips mute and the title says
  * which of the two is keeping things silent.
  */
-const sound = useAlertSound();
+const soundClock = useNowTicker();
+const sound = useAlertSound(() => soundClock.value);
 
 /**
  * What the control says, keyed on why it is currently silent.

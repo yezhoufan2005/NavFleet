@@ -102,7 +102,7 @@ const HOURS = Array.from({ length: 24 }, (_unused, hour) => hour);
         class="w-full"
         :style="{ height: `${surfaceHeight}px` }"
         role="img"
-        :aria-label="`${label}（图表；可切换为数据表）`"
+        :aria-label="`${label}（热力图，可切换为数据表）`"
         data-testid="heatmap-surface"
       />
     </div>
