@@ -347,6 +347,11 @@ const durationPie = computed(() =>
 );
 /** 处置时长分布 opens on the rose pie (占比 at a glance); the bar is a toggle away (by severity). */
 const durationView = ref<"pie" | "bar">("pie");
+const showDurationTable = ref(false);
+const switchDurationChart = (): void => {
+  durationView.value = durationView.value === "pie" ? "bar" : "pie";
+  showDurationTable.value = false;
+};
 const hasDurationData = computed(() => (alertStats.value?.duration.count ?? 0) > 0);
 const hasAlertData = computed(() => (alertTotal.value ?? 0) > 0);
 
@@ -896,14 +901,25 @@ const EXPORT_ITEM_CLASS =
             <template v-if="hasDurationData">
               <div class="mb-2 flex items-center justify-between gap-3">
                 <span class="text-sm font-medium text-ink">处置时长分布</span>
-                <UiButton
-                  variant="ghost"
-                  size="sm"
-                  :aria-pressed="durationView === 'bar'"
-                  @click="durationView = durationView === 'pie' ? 'bar' : 'pie'"
-                >
-                  {{ durationView === "pie" ? "柱状图" : "饼图" }}
-                </UiButton>
+                <div class="flex flex-wrap justify-end gap-1">
+                  <UiButton
+                    variant="ghost"
+                    size="sm"
+                    :aria-pressed="durationView === 'bar'"
+                    @click="switchDurationChart"
+                  >
+                    {{ durationView === "pie" ? "柱状图" : "饼图" }}
+                  </UiButton>
+                  <UiButton
+                    variant="ghost"
+                    size="sm"
+                    :aria-label="`处置时长分布：${showDurationTable ? '图表' : '数据表'}`"
+                    :aria-pressed="showDurationTable"
+                    @click="showDurationTable = !showDurationTable"
+                  >
+                    {{ showDurationTable ? "图表" : "数据表" }}
+                  </UiButton>
+                </div>
               </div>
               <PieChart
                 v-if="durationView === 'pie'"
@@ -913,6 +929,7 @@ const EXPORT_ITEM_CLASS =
                 :height="240"
                 rose
                 label-hidden
+                :table-view="showDurationTable"
               />
               <StackedBarChart
                 v-else
@@ -925,6 +942,7 @@ const EXPORT_ITEM_CLASS =
                 orientation="vertical"
                 :height="240"
                 label-hidden
+                :table-view="showDurationTable"
               />
             </template>
             <p v-else class="m-0 py-8 text-center text-sm text-ink-muted">

@@ -231,7 +231,6 @@ describe("DeviceMetricCurve 实时", () => {
     expect(chart.props("yMin")).toBeUndefined();
     expect(chart.props("yMax")).toBeUndefined();
     expect(chart.props("yScale")).toBeFalsy();
-    expect(chart.props("showTableToggle")).toBe(false);
     expect(chart.props("labelHidden")).toBe(true);
     expect((chart.props("xMax") as number) - (chart.props("xMin") as number)).toBe(15 * 60_000);
   });
@@ -326,12 +325,15 @@ describe("DeviceMetricCurve 实时", () => {
     expect(wrapper.text()).toContain("正在等待实时数据");
   });
 
-  it("offers no data table in 实时", async () => {
+  it("offers a data table toggle for the realtime chart", async () => {
     seed();
     const wrapper = mountCurve();
     await flushPromises();
 
-    expect(wrapper.findAll("button").map((b) => b.text())).not.toContain("数据表");
+    expect(wrapper.findAll("button").map((b) => b.text())).toContain("数据表");
+    await clickButton(wrapper, "数据表");
+    expect(wrapper.find("[data-testid='chart-surface']").exists()).toBe(false);
+    expect(wrapper.find("[role='region'] table").exists()).toBe(true);
   });
 });
 

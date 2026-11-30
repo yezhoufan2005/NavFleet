@@ -1,4 +1,5 @@
 import { computed, ref } from "vue";
+import { useLatestRequest } from "@/composables/useLatestRequest";
 import { fleetApi } from "@/lib/fleet";
 import {
   DEFAULT_REPORT_CODES,
@@ -27,27 +28,38 @@ type LoadStatus = "idle" | "loading" | "ready" | "error";
 
 const entries = ref<ReportCodeEntry[]>([...DEFAULT_REPORT_CODES]);
 const status = ref<LoadStatus>("idle");
+const refreshing = ref(false);
+const refreshError = ref("");
+// The cache outlives any one consumer, so this guard belongs to the shared state.
+const codebookRequest = useLatestRequest();
 let inflight: Promise<void> | null = null;
 
 const index = computed(() => buildCodebookIndex(entries.value));
 
 const load = async (force = false): Promise<void> => {
-  if (!force && (status.value === "ready" || inflight)) {
+  if (!force && (inflight || (status.value === "ready" && !refreshError.value))) {
     await inflight;
     return;
   }
-  status.value = "loading";
+  const isCurrent = codebookRequest.begin();
+  refreshError.value = "";
+  if (status.value === "ready") refreshing.value = true;
+  else status.value = "loading";
   inflight = (async () => {
     try {
       const { items } = await fleetApi.getCodebook();
+      if (!isCurrent()) return;
       entries.value = items;
       status.value = "ready";
     } catch {
-      // Keep whatever entries we have (built-in, or a prior successful load) and let the
-      // caller surface the error state; a code lookup still resolves against those.
-      status.value = "error";
+      if (!isCurrent()) return;
+      if (status.value === "ready") refreshError.value = "刷新失败，仍显示上次结果";
+      else status.value = "error";
     } finally {
-      inflight = null;
+      if (isCurrent()) {
+        refreshing.value = false;
+        inflight = null;
+      }
     }
   })();
   await inflight;
@@ -56,20 +68,30 @@ const load = async (force = false): Promise<void> => {
 /** Replace the deployment codebook (admin) and adopt the merged table the backend returns. */
 const importCodebook = async (items: ReportCodeEntry[]): Promise<void> => {
   const result = await fleetApi.importCodebook(items);
+  // A GET started before the write completed must not replace its confirmed result.
+  codebookRequest.begin();
+  inflight = null;
   entries.value = result.items;
   status.value = "ready";
+  refreshing.value = false;
+  refreshError.value = "";
 };
 
 /** Reset module state between tests. */
 export const __resetCodebook = (): void => {
+  codebookRequest.begin();
   entries.value = [...DEFAULT_REPORT_CODES];
   status.value = "idle";
+  refreshing.value = false;
+  refreshError.value = "";
   inflight = null;
 };
 
 export const useCodebook = () => ({
   entries: computed(() => entries.value),
   status: computed(() => status.value),
+  refreshing: computed(() => refreshing.value),
+  refreshError: computed(() => refreshError.value),
   index,
   load,
   importCodebook,

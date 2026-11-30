@@ -32,6 +32,7 @@ const {
   scroll = false,
   labelHidden = false,
   showTableToggle = true,
+  tableView = undefined,
 } = defineProps<{
   data: readonly CategoryDatum[];
   /** Accessible name for the figure, and the table's caption. */
@@ -49,8 +50,10 @@ const {
   scroll?: boolean;
   /** Keep `label` as the accessible name but drop the visible caption (a parent shows the heading). */
   labelHidden?: boolean;
-  /** Show the built-in 图表/数据表 toggle. False when a parent owns the view toggle. */
+  /** Show the built-in 图表/数据表 toggle when the parent does not control the view. */
   showTableToggle?: boolean;
+  /** Parent-controlled view. When set, the parent supplies the data-table control. */
+  tableView?: boolean;
 }>();
 
 const { palette, animate } = useChartTheme();
@@ -75,7 +78,10 @@ const surfaceStyle = computed<CSSProperties>(() => {
 });
 
 const surface = useTemplateRef<HTMLElement>("surface");
-const showTable = ref(false);
+const localTableView = ref(false);
+const showTable = computed(() => tableView ?? (showTableToggle && localTableView.value));
+const showLocalToggle = computed(() => tableView === undefined && showTableToggle);
+const hasTableAlternative = computed(() => tableView !== undefined || showLocalToggle.value);
 
 const option = computed(() =>
   buildCategoryBarOption({
@@ -99,7 +105,7 @@ useEchart({
 <template>
   <figure class="m-0 flex flex-col gap-2">
     <figcaption
-      v-if="!labelHidden || showTableToggle"
+      v-if="!labelHidden || showLocalToggle"
       class="flex items-center justify-between gap-3"
     >
       <div v-if="!labelHidden" class="flex items-center gap-2">
@@ -109,11 +115,11 @@ useEchart({
       </div>
       <span v-else aria-hidden="true" />
       <UiButton
-        v-if="showTableToggle"
+        v-if="showLocalToggle"
         variant="ghost"
         size="sm"
         :aria-pressed="showTable"
-        @click="showTable = !showTable"
+        @click="localTableView = !localTableView"
       >
         {{ showTable ? "图表" : "数据表" }}
       </UiButton>
@@ -128,7 +134,7 @@ useEchart({
         ref="surface"
         :style="surfaceStyle"
         role="img"
-        :aria-label="`${label}（图表；可切换为数据表）`"
+        :aria-label="`${label}（柱状图${hasTableAlternative ? '，可切换为数据表' : ''}）`"
         data-testid="bar-surface"
       />
     </div>

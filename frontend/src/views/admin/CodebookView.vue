@@ -20,6 +20,7 @@ import { useDirtySnapshot } from "@/composables/useDirtySnapshot";
 import PageHeader from "@/components/PageHeader.vue";
 import UiLoading from "@/components/ui/UiLoading.vue";
 import UiErrorState from "@/components/ui/UiErrorState.vue";
+import UiBusyRegion from "@/components/ui/UiBusyRegion.vue";
 import AppSectionTabs from "@/components/shell/AppSectionTabs.vue";
 import UiButton from "@/components/ui/UiButton.vue";
 import UiConfirmDialog from "@/components/ui/UiConfirmDialog.vue";
@@ -52,12 +53,16 @@ const canWrite = computed(() => auth.can("codebook:write"));
 const codebook = useCodebook();
 const entries = codebook.entries;
 const status = codebook.status;
+const refreshing = codebook.refreshing;
+const refreshError = codebook.refreshError;
+const canEdit = computed(
+  () => status.value === "ready" && !refreshing.value && !refreshError.value,
+);
 
-onMounted(() => {
-  // Force a fresh read: a prior device-detail visit may have populated the shared cache,
-  // and an admin opening this page wants what the backend has now.
-  void codebook.load(true);
-});
+// A device-detail visit may have populated the shared cache. Admins need a fresh read
+// before any action that replaces the entire table.
+const load = (): Promise<void> => codebook.load(true);
+onMounted(() => void load());
 
 /** Download the current table as a codebook.json — a valid starting point to edit + re-import. */
 const exportCodebook = (): void => {
@@ -154,7 +159,7 @@ const importSummary = computed(() => {
 
 const confirmImport = async (): Promise<void> => {
   const preview = importPreview.value;
-  if (!preview || importing.value || status.value !== "ready") return;
+  if (!preview || importing.value || !canEdit.value) return;
   importing.value = true;
   try {
     await codebook.importCodebook(preview.entries);
@@ -285,9 +290,8 @@ const buildEntry = (): { entry: ReportCodeEntry } | { errors: Record<string, str
 
 /** Re-send the whole table with `next` swapped in — the same whole-table write import uses. */
 const persistRows = async (next: ReportCodeEntry[]): Promise<void> => {
-  // The write replaces the deployment's whole codebook. Before the table in effect has loaded,
-  // `entries` is the built-in table, and saving it would wipe every deployment code and override.
-  if (status.value !== "ready") throw new Error("报码字典未加载，无法保存");
+  // A whole-table write must not replace deployment entries with fallback or stale data.
+  if (!canEdit.value) throw new Error("报码字典未加载，无法保存");
   // Validate the whole table client-side (mirrors import) before the round-trip.
   await codebook.importCodebook(parseCodebook(next));
 };
@@ -377,13 +381,13 @@ const formDirty = formSnapshot.dirty;
 <template>
   <PageHeader title="部署">
     <template #actions>
-      <UiButton v-if="canWrite" size="sm" :disabled="status !== 'ready'" @click="openCreateRow"
+      <UiButton v-if="canWrite" size="sm" :disabled="!canEdit" @click="openCreateRow"
         >新建报码</UiButton
       >
       <UiButton variant="secondary" size="sm" :disabled="!entries.length" @click="exportCodebook">
         导出 JSON
       </UiButton>
-      <UiButton size="sm" :disabled="importing || status !== 'ready'" @click="pickFile">
+      <UiButton size="sm" :disabled="importing || !canEdit" @click="pickFile">
         {{ importing ? "导入中…" : "导入 JSON" }}
       </UiButton>
       <input
@@ -405,11 +409,20 @@ const formDirty = formSnapshot.dirty;
       {{ importError }}
     </p>
 
+    <div v-if="refreshError" class="flex flex-wrap items-center gap-2">
+      <UiErrorState>刷新失败，仍显示上次结果；请重试</UiErrorState>
+      <UiButton variant="secondary" size="sm" @click="load">重试</UiButton>
+    </div>
+
     <UiLoading v-if="status === 'loading'" label="正在加载报码字典" :columns="6" :rows="8" />
 
     <UiErrorState v-else-if="status === 'error'">报码字典加载失败，请稍后重试</UiErrorState>
 
-    <template v-else>
+    <UiBusyRegion
+      v-else-if="status === 'ready'"
+      :busy="refreshing"
+      content-class="flex flex-col gap-4"
+    >
       <p class="m-0 text-xs text-ink-subtle">{{ overrideHint }}</p>
 
       <!-- Without write access there are no buttons inside, so the region takes focus itself. -->
@@ -467,11 +480,18 @@ const formDirty = formSnapshot.dirty;
               </td>
               <td v-if="canWrite" class="px-3 py-2 whitespace-nowrap">
                 <span class="flex justify-end gap-2">
-                  <UiButton variant="ghost" size="sm" @click="openEditRow(entry)">编辑</UiButton>
+                  <UiButton
+                    variant="ghost"
+                    size="sm"
+                    :disabled="!canEdit"
+                    @click="openEditRow(entry)"
+                    >编辑</UiButton
+                  >
                   <UiButton
                     v-if="originOf(entry) !== 'builtin'"
                     variant="ghost"
                     size="sm"
+                    :disabled="!canEdit"
                     @click="confirmDelete = entry"
                     >{{ originOf(entry) === "overridden" ? "恢复内置" : "删除" }}</UiButton
                   >
@@ -481,7 +501,7 @@ const formDirty = formSnapshot.dirty;
           </tbody>
         </table>
       </div>
-    </template>
+    </UiBusyRegion>
 
     <!-- Row editor (codebook:write). -->
     <UiModal

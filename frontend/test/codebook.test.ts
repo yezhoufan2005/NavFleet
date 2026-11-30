@@ -86,10 +86,34 @@ describe("useCodebook", () => {
     expect(rows[0]?.described.label).toBe("路径规划超时");
   });
 
-  it("adopts the merged table an import returns", async () => {
+  it("ignores a stale response when a forced load succeeds first", async () => {
+    let resolveOld!: (result: { items: ReportCodeEntry[] }) => void;
+    const old = new Promise<{ items: ReportCodeEntry[] }>((resolve) => (resolveOld = resolve));
+    vi.spyOn(fleetApi, "getCodebook")
+      .mockReturnValueOnce(old)
+      .mockResolvedValueOnce({ items: [ENTRY] });
+    const codebook = useCodebook();
+    const first = codebook.load();
+    await codebook.load(true);
+    resolveOld({ items: [] });
+    await first;
+
+    expect(codebook.status.value).toBe("ready");
+    expect(codebook.entries.value).toEqual([ENTRY]);
+  });
+
+  it("adopts the merged table an import returns over an in-flight read", async () => {
+    let resolveOld!: (result: { items: ReportCodeEntry[] }) => void;
+    vi.spyOn(fleetApi, "getCodebook").mockReturnValueOnce(
+      new Promise((resolve) => (resolveOld = resolve)),
+    );
     vi.spyOn(fleetApi, "importCodebook").mockResolvedValue({ items: [ENTRY] });
     const codebook = useCodebook();
+    const first = codebook.load();
     await codebook.importCodebook([ENTRY]);
+    resolveOld({ items: [] });
+    await first;
+
     expect(codebook.entries.value).toEqual([ENTRY]);
   });
 });
@@ -101,6 +125,26 @@ describe("CodebookView", () => {
 
     expect(wrapper.text()).toContain("本厂电池偏高");
     expect(wrapper.text()).toContain("2302");
+  });
+
+  it("keeps the table visible after a refresh fails and retries in place", async () => {
+    const getCodebook = vi.spyOn(fleetApi, "getCodebook").mockResolvedValue({ items: [ENTRY] });
+    const wrapper = await mountView();
+    const codebook = useCodebook();
+    getCodebook.mockRejectedValueOnce(new Error("HTTP 503"));
+    await codebook.load(true);
+
+    expect(wrapper.text()).toContain("本厂电池偏高");
+    expect(wrapper.get('[role="alert"]').text()).toContain("刷新失败，仍显示上次结果");
+
+    getCodebook.mockResolvedValueOnce({ items: [{ ...ENTRY, label: "恢复后的报码" }] });
+    await wrapper
+      .findAll("button")
+      .find((button) => button.text().trim() === "重试")!
+      .trigger("click");
+
+    expect(wrapper.text()).toContain("恢复后的报码");
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false);
   });
 
   it("exports the current table as a JSON blob", async () => {

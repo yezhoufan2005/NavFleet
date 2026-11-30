@@ -194,6 +194,11 @@ const filtered = computed(() =>
  * better tool for comparing the three magnitudes. Per-viewer only; not worth a URL param.
  */
 const severityView = ref<"pie" | "bar">("pie");
+const showSeverityTable = ref(false);
+const switchSeverityChart = (): void => {
+  severityView.value = severityView.value === "pie" ? "bar" : "pie";
+  showSeverityTable.value = false;
+};
 
 // `topN: Infinity` — the per-device chart shows *every* device with cleared messages, not a Top-8.
 // The chart card has a fixed height and scrolls (see the grid comment), so "all of them" costs a
@@ -425,14 +430,25 @@ const pageRows = computed(() =>
              owns the 饼图/柱状图 toggle. Each chart keeps its data-table alternative. -->
             <div class="mb-2 flex items-center justify-between gap-3">
               <span class="text-sm font-medium text-ink">按严重度分布</span>
-              <UiButton
-                variant="ghost"
-                size="sm"
-                :aria-pressed="severityView === 'bar'"
-                @click="severityView = severityView === 'pie' ? 'bar' : 'pie'"
-              >
-                {{ severityView === "pie" ? "柱状图" : "饼图" }}
-              </UiButton>
+              <div class="flex flex-wrap justify-end gap-1">
+                <UiButton
+                  variant="ghost"
+                  size="sm"
+                  :aria-pressed="severityView === 'bar'"
+                  @click="switchSeverityChart"
+                >
+                  {{ severityView === "pie" ? "柱状图" : "饼图" }}
+                </UiButton>
+                <UiButton
+                  variant="ghost"
+                  size="sm"
+                  :aria-label="`按严重度分布：${showSeverityTable ? '图表' : '数据表'}`"
+                  :aria-pressed="showSeverityTable"
+                  @click="showSeverityTable = !showSeverityTable"
+                >
+                  {{ showSeverityTable ? "图表" : "数据表" }}
+                </UiButton>
+              </div>
             </div>
             <PieChart
               v-if="severityView === 'pie'"
@@ -441,6 +457,7 @@ const pageRows = computed(() =>
               unit="条"
               :height="240"
               label-hidden
+              :table-view="showSeverityTable"
             />
             <CategoryBarChart
               v-else
@@ -449,6 +466,7 @@ const pageRows = computed(() =>
               unit="条"
               :height="240"
               label-hidden
+              :table-view="showSeverityTable"
             />
           </section>
           <section class="rounded-md border border-border bg-surface-raised p-4">

@@ -88,7 +88,45 @@ describe("RulesView — load", () => {
   it("reports an error when the rules cannot be loaded", async () => {
     vi.spyOn(fleetApi, "getAlertRules").mockRejectedValue(new Error("HTTP 500"));
     const wrapper = await mountView();
-    expect(wrapper.find('[role="alert"]').exists()).toBe(true);
+    expect(wrapper.get('[role="alert"]').text()).toBe("无法加载消息规则");
+    expect(wrapper.find("form").exists()).toBe(false);
+  });
+
+  it("keeps the loaded rules after a focus refresh fails and updates them on retry", async () => {
+    vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+    const wrapper = await mountView();
+    const rules = vi.spyOn(fleetApi, "getAlertRules").mockRejectedValueOnce(new Error("HTTP 503"));
+    const put = vi.spyOn(fleetApi, "putAlertRules");
+    window.dispatchEvent(new Event("focus"));
+    await flushPromises();
+
+    const threshold = () => numberInputs(wrapper)[0]!.element as HTMLInputElement;
+    expect(threshold().value).toBe("15");
+    expect(threshold().disabled).toBe(true);
+    expect(wrapper.get('[role="alert"]').text()).toContain("刷新失败，仍显示上次结果");
+    await save(wrapper);
+    expect(put).not.toHaveBeenCalled();
+
+    rules.mockResolvedValueOnce({
+      config: { ...RULES, offline: { enabled: true, afterSeconds: 120 } },
+    });
+    await clickButton(wrapper, "重试");
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+    expect(threshold().disabled).toBe(false);
+    expect((numberInputs(wrapper)[2]!.element as HTMLInputElement).value).toBe("120");
+  });
+
+  it("does not refresh over an unsaved edit when the window regains focus", async () => {
+    vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+    const rules = vi.spyOn(fleetApi, "getAlertRules");
+    const wrapper = await mountView();
+    const threshold = numberInputs(wrapper)[0]!;
+    await threshold.setValue("25");
+    window.dispatchEvent(new Event("focus"));
+    await flushPromises();
+
+    expect(rules).toHaveBeenCalledOnce();
+    expect((threshold.element as HTMLInputElement).value).toBe("25");
   });
 });
 

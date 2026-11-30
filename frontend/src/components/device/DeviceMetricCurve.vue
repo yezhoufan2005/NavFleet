@@ -193,7 +193,7 @@ const historyNowMs = ref(0);
 const historyStatus = ref<"idle" | "loading" | "ready" | "error">("idle");
 const historyError = ref("");
 const historyRequest = useLatestRequest();
-/** 图表 ⇆ 数据表 within 历史 only; reset whenever 历史 is left. */
+/** Each mode opens on its chart. */
 const showTable = ref(false);
 
 const loadHistory = async (id: string): Promise<void> => {
@@ -243,7 +243,7 @@ watch(mode, (next) => {
   if (next === "history" && historyStatus.value === "idle") {
     void loadHistory(deviceId);
   }
-  if (next === "realtime") showTable.value = false;
+  showTable.value = false;
 });
 
 // A new device: reseed the live window, and reset history (reload only if 历史 is open).
@@ -277,19 +277,18 @@ onMounted(() => {
         @update:model-value="mode = $event as Mode"
       />
       <UiButton
-        v-if="mode === 'history' && historyStatus === 'ready' && historyHasData"
+        v-if="mode === 'realtime' || (historyStatus === 'ready' && historyHasData)"
         variant="ghost"
         size="sm"
         :aria-pressed="showTable"
+        :aria-label="`${mode === 'realtime' ? realtimeLabel : historyLabel}：${showTable ? '图表' : '数据表'}`"
         @click="showTable = !showTable"
       >
         {{ showTable ? "图表" : "数据表" }}
       </UiButton>
     </header>
 
-    <!-- 实时: the flowing 15-minute window. No data table — see the module comment. The chart
-         stays mounted; while the window holds nothing (no live reading yet, and no last-15-min
-         history to seed from) a hint sits over it so an empty grid does not read as broken. -->
+    <!-- An empty live plot needs a hint while waiting for telemetry to seed the window. -->
     <div v-if="mode === 'realtime'" class="relative">
       <TimeSeriesChart
         :series="realtimeSeries"
@@ -297,7 +296,8 @@ onMounted(() => {
         :label="realtimeLabel"
         :height="CHART_HEIGHT"
         label-hidden
-        :show-table-toggle="false"
+        :table-view="showTable"
+        table-match-height
         :y-min="yMin"
         :y-max="yMax"
         streaming
@@ -306,7 +306,7 @@ onMounted(() => {
       />
       <p class="sr-only">{{ realtimeLabel }}最近有效读数：{{ lastReading }}</p>
       <div
-        v-if="!lastValidPoint"
+        v-if="!lastValidPoint && !showTable"
         class="pointer-events-none absolute inset-0 flex items-center justify-center text-sm text-ink-muted"
         role="status"
       >
@@ -336,7 +336,7 @@ onMounted(() => {
           :label="historyLabel"
           :height="CHART_HEIGHT"
           label-hidden
-          :show-table-toggle="false"
+          :table-view="false"
           :y-min="yMin"
           :y-max="yMax"
           day-axis

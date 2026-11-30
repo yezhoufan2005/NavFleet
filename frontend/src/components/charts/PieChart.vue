@@ -6,9 +6,7 @@
  * builder (`pieOption.ts`) tested without a canvas, colours rebuilt on a theme switch
  * (`useChartTheme`), and a table alternative so identity/value are readable without colour.
  *
- * `labelHidden` / `showTableToggle` are the same opt-outs the time-series chart carries, for when
- * a parent owns the heading and the view toggle — the 消息史 severity card toggles 饼图 ⇆ 柱状图
- * itself and hands this component just the plot.
+ * A parent can own the heading and view controls while using this component's plot and table.
  */
 import { computed, ref, useTemplateRef } from "vue";
 import UiButton from "@/components/ui/UiButton.vue";
@@ -25,6 +23,7 @@ const {
   height = 260,
   labelHidden = false,
   showTableToggle = true,
+  tableView = undefined,
   rose = false,
 } = defineProps<{
   data: readonly CategoryDatum[];
@@ -34,8 +33,10 @@ const {
   height?: number;
   /** Keep `label` as the accessible name but drop the visible caption (a parent shows the heading). */
   labelHidden?: boolean;
-  /** Show the built-in 图表/数据表 toggle. False when a parent owns the view toggle. */
+  /** Show the built-in 图表/数据表 toggle when the parent does not control the view. */
   showTableToggle?: boolean;
+  /** Parent-controlled view. When set, the parent supplies the data-table control. */
+  tableView?: boolean;
   /** Nightingale rose instead of the donut (see `pieOption`). */
   rose?: boolean;
 }>();
@@ -43,7 +44,10 @@ const {
 const { palette, animate } = useChartTheme();
 
 const surface = useTemplateRef<HTMLElement>("surface");
-const showTable = ref(false);
+const localTableView = ref(false);
+const showTable = computed(() => tableView ?? (showTableToggle && localTableView.value));
+const showLocalToggle = computed(() => tableView === undefined && showTableToggle);
+const hasTableAlternative = computed(() => tableView !== undefined || showLocalToggle.value);
 
 const option = computed(() =>
   buildPieOption({
@@ -66,17 +70,17 @@ useEchart({
 <template>
   <figure class="m-0 flex flex-col gap-2">
     <figcaption
-      v-if="!labelHidden || showTableToggle"
+      v-if="!labelHidden || showLocalToggle"
       class="flex items-center justify-between gap-3"
     >
       <span v-if="!labelHidden" class="text-sm font-medium text-ink">{{ label }}</span>
       <span v-else aria-hidden="true" />
       <UiButton
-        v-if="showTableToggle"
+        v-if="showLocalToggle"
         variant="ghost"
         size="sm"
         :aria-pressed="showTable"
-        @click="showTable = !showTable"
+        @click="localTableView = !localTableView"
       >
         {{ showTable ? "图表" : "数据表" }}
       </UiButton>
@@ -87,7 +91,7 @@ useEchart({
         ref="surface"
         class="size-full"
         role="img"
-        :aria-label="`${label}（饼图；可切换为数据表）`"
+        :aria-label="`${label}（${rose ? '玫瑰图' : '饼图'}${hasTableAlternative ? '，可切换为数据表' : ''}）`"
         data-testid="pie-surface"
       />
     </div>

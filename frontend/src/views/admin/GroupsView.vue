@@ -14,6 +14,7 @@
  */
 import { computed, onMounted, ref, nextTick, watch } from "vue";
 import { useDirtySnapshot } from "@/composables/useDirtySnapshot";
+import { useLatestRequest } from "@/composables/useLatestRequest";
 import { fleetApi, type AdminUser } from "@/lib/fleet";
 import { canGrantCapabilities, type RbacGroup, type RbacRole } from "@navfleet/shared";
 import PageHeader from "@/components/PageHeader.vue";
@@ -49,8 +50,12 @@ const users = ref<AdminUser[]>([]);
 const status = ref<"loading" | "ready" | "error">("loading");
 /** A re-query of data already on screen (see `UiBusyRegion`); the first load is `status`. */
 const refreshing = ref(false);
+const refreshError = ref("");
+const groupsRequest = useLatestRequest();
 
 const load = async (): Promise<void> => {
+  const isCurrent = groupsRequest.begin();
+  refreshError.value = "";
   if (status.value === "ready") refreshing.value = true;
   else status.value = "loading";
   try {
@@ -59,14 +64,17 @@ const load = async (): Promise<void> => {
       fleetApi.getRbacGroups(),
       fleetApi.getUsers(),
     ]);
+    if (!isCurrent()) return;
     roles.value = roleResult.roles;
     groups.value = groupResult.groups;
     users.value = userResult.users;
-    refreshing.value = false;
     status.value = "ready";
   } catch {
-    refreshing.value = false;
-    status.value = "error";
+    if (!isCurrent()) return;
+    if (status.value === "ready") refreshError.value = "刷新失败，仍显示上次结果；请重试";
+    else status.value = "error";
+  } finally {
+    if (isCurrent()) refreshing.value = false;
   }
 };
 onMounted(() => void load());
@@ -226,6 +234,11 @@ const formDirty = formSnapshot.dirty;
     </template>
 
     <AppSectionTabs />
+
+    <div v-if="refreshError" class="flex flex-wrap items-center gap-2">
+      <UiErrorState>{{ refreshError }}</UiErrorState>
+      <UiButton variant="secondary" size="sm" @click="load">重试</UiButton>
+    </div>
 
     <UiLoading v-if="status === 'loading'" label="正在加载用户组" :columns="4" action />
     <UiErrorState v-else-if="status === 'error'">无法加载用户组</UiErrorState>

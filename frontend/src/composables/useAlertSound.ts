@@ -297,7 +297,10 @@ const attemptAutoResume = (): void => {
   void resume();
 };
 
-export const useAlertSound = () => {
+const isSilenced = (at: number): boolean =>
+  muted.value || isQuietAt(quietHours.value, new Date(at));
+
+export const useAlertSound = (readStatusTime: () => number = Date.now) => {
   if (armed.value && !unlocked.value) attemptAutoResume();
 
   /**
@@ -311,14 +314,10 @@ export const useAlertSound = () => {
     if (running) {
       armed.value = true;
       write(ARMED_KEY, "1", "session");
-      play();
+      if (!isSilenced(Date.now())) play();
     }
     return running;
   };
-
-  const canSound = computed(
-    () => unlocked.value && !muted.value && !isQuietAt(quietHours.value, new Date()),
-  );
 
   /**
    * Given every currently-active critical alert id, sound if any of them is new.
@@ -338,7 +337,9 @@ export const useAlertSound = () => {
 
     const fresh = criticalIds.filter((id) => !announcedIds.has(id));
     announcedIds = current;
-    if (!fresh.length) return false;
+    // Consume new IDs even during a quiet period so they are not replayed later.
+    const now = Date.now();
+    if (!fresh.length || isSilenced(now)) return false;
 
     /*
      * The moment the optimistic reading stops being true.
@@ -356,11 +357,7 @@ export const useAlertSound = () => {
       return false;
     }
 
-    // Muted / quiet still consumes the ids above: coming back from lunch should not
-    // replay everything that happened while the room was quiet.
-    if (!canSound.value) return false;
-
-    const now = Date.now();
+    if (!unlocked.value) return false;
     if (now - lastSoundAt < SOUND_THROTTLE_MS) return false;
     lastSoundAt = now;
 
@@ -379,13 +376,13 @@ export const useAlertSound = () => {
   const setMuted = (next: boolean): void => {
     muted.value = next;
     write(MUTED_KEY, next ? "1" : "0");
-    if (!next && unlocked.value) play();
+    if (unlocked.value && !isSilenced(Date.now())) play();
   };
 
   const setVolume = (next: SoundVolume): void => {
     volume.value = next;
     write(VOLUME_KEY, next);
-    if (unlocked.value && !muted.value) play();
+    if (unlocked.value && !isSilenced(Date.now())) play();
   };
 
   const setQuietHours = (next: QuietHours): void => {
@@ -435,7 +432,7 @@ export const useAlertSound = () => {
         return missedForGesture.value ? "pending" : "";
       }
       if (muted.value) return "muted";
-      if (isQuietAt(quietHours.value, new Date())) return "quiet";
+      if (isQuietAt(quietHours.value, new Date(readStatusTime()))) return "quiet";
       return "";
     }),
     unlock,

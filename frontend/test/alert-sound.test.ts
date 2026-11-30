@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { ref } from "vue";
 import {
   ALERT_SOUND_KEYS,
   NIGHT_WINDOW,
@@ -500,6 +501,40 @@ describe("the three preferences", () => {
     sound.setQuietHours("night");
 
     expect(sound.silentReason.value).toBe("quiet");
+  });
+
+  it("updates the status and gates new alerts across the quiet-hours boundary", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 7, 30, 21, 59, 59));
+    const statusTime = ref(Date.now());
+    const sound = useAlertSound(() => statusTime.value);
+    await sound.unlock();
+    sound.setQuietHours("night");
+    sound.announce([]);
+    expect(sound.silentReason.value).toBe("");
+    expect(sound.announce(["before"])).toBe(true);
+
+    // Alert delivery checks wall time even if the display ticker has not caught up.
+    vi.setSystemTime(new Date(2026, 7, 30, 22, 0, 10));
+    expect(sound.announce(["before", "during"])).toBe(false);
+    statusTime.value = Date.now();
+    expect(sound.silentReason.value).toBe("quiet");
+
+    vi.setSystemTime(new Date(2026, 7, 31, 8, 0));
+    statusTime.value = Date.now();
+    expect(sound.silentReason.value).toBe("");
+    expect(sound.announce(["before", "during"])).toBe(false);
+    expect(sound.announce(["before", "during", "after"])).toBe(true);
+  });
+
+  it("honors quiet hours for unlock, unmute and volume previews", async () => {
+    const sound = useAlertSound();
+    sound.setQuietHours("all");
+    expect(await sound.unlock()).toBe(true);
+    sound.setMuted(true);
+    sound.setMuted(false);
+    sound.setVolume("high");
+    expect(soundsPlayed()).toBe(0);
   });
 
   it("remembers all three across a reload", () => {

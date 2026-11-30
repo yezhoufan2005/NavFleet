@@ -47,6 +47,7 @@ const {
   yMin,
   yMax,
   showTableToggle = true,
+  tableView = undefined,
   labelHidden = false,
   colors,
   dayAxis = false,
@@ -83,12 +84,10 @@ const {
   /** Fix the value-axis bounds; unset means anchored-at-0 with an auto max (see `timeSeriesOption`). */
   yMin?: number;
   yMax?: number;
-  /**
-   * Show the built-in 图表/数据表 toggle. False when a parent owns the toggle and its own table
-   * (the 曲线 tab's 历史 view renders a per-day table the built-in one cannot express, and its
-   * 实时 view has no table at all), so this stays chart-only and never switches itself.
-   */
+  /** Show the built-in 图表/数据表 toggle when the parent does not control the view. */
   showTableToggle?: boolean;
+  /** Parent-controlled view. Pass false while showing the plot if the parent renders its own table. */
+  tableView?: boolean;
   /**
    * Keep `label` as the accessible name but drop it from the visible figcaption — for when the
    * surrounding card already shows the heading, so the chart would otherwise print it twice.
@@ -124,7 +123,10 @@ const emit = defineEmits<{ rendered: [durationMs: number] }>();
 const { palette, animate } = useChartTheme();
 
 const surface = useTemplateRef<HTMLElement>("surface");
-const showTable = ref(false);
+const localTableView = ref(false);
+const showTable = computed(() => tableView ?? (showTableToggle && localTableView.value));
+const showLocalToggle = computed(() => tableView === undefined && showTableToggle);
+const hasTableAlternative = computed(() => tableView !== undefined || showLocalToggle.value);
 let chart: ECharts | null = null;
 let observer: ResizeObserver | null = null;
 /** When the current option was handed to ECharts; null once its render is timed. */
@@ -307,17 +309,17 @@ const columnHeader = (entry: TimeSeries<number | null>): string => {
 <template>
   <figure class="m-0 flex flex-col gap-2">
     <figcaption
-      v-if="!labelHidden || showTableToggle"
+      v-if="!labelHidden || showLocalToggle"
       class="flex items-center justify-between gap-3"
     >
       <span v-if="!labelHidden" class="text-sm font-medium text-ink">{{ label }}</span>
       <span v-else aria-hidden="true" />
       <UiButton
-        v-if="showTableToggle"
+        v-if="showLocalToggle"
         variant="ghost"
         size="sm"
         :aria-pressed="showTable"
-        @click="showTable = !showTable"
+        @click="localTableView = !localTableView"
       >
         {{ showTable ? "图表" : "数据表" }}
       </UiButton>
@@ -329,7 +331,7 @@ const columnHeader = (entry: TimeSeries<number | null>): string => {
         ref="surface"
         class="h-full min-w-0 flex-1"
         role="img"
-        :aria-label="showTableToggle ? `${label}（图表，可切换为数据表）` : `${label}（图表）`"
+        :aria-label="hasTableAlternative ? `${label}（图表，可切换为数据表）` : `${label}（图表）`"
         data-testid="chart-surface"
       />
       <!-- Scrollable HTML legend (right position, multi-series): slides, no page triangles. -->
