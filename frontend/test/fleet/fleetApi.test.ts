@@ -353,10 +353,9 @@ describe("设备接入向导 config", () => {
     });
     expect(calls.at(-1)?.url).toBe("/api/v1/vehicles");
 
-    stubFetch(200, { formations: [] });
-    await expect(fleetApi.getFormationConfig()).resolves.toEqual({
-      formations: [],
-    });
+    const config = { formations: [], devices: [{ deviceId: "agv-1", deviceName: "一号" }] };
+    stubFetch(200, config);
+    await expect(fleetApi.getFormationConfig()).resolves.toEqual(config);
     expect(calls.at(-1)?.url).toBe("/api/v1/formation-config");
   });
 

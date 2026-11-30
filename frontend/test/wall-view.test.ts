@@ -135,10 +135,12 @@ describe("the alert stream", () => {
 });
 
 describe("the freshness indicator", () => {
-  it("says there is no data before the first ingest, and calls it critical", async () => {
+  it("shows no verdict or counts while waiting for a snapshot", async () => {
     const wrapper = await mountWall();
     expect(wrapper.find(".wall-age").text()).toContain("尚无数据");
-    expect(wrapper.find(".wall-pill").text()).toContain("画面可能已冻结");
+    expect(wrapper.find(".wall-pill").text()).toContain("等待车队数据");
+    expect(wrapper.find(".wall-alerts-empty").text()).toContain("正在加载活跃消息");
+    expect(wrapper.findAll(".wall-tile-value").every((tile) => tile.text() === "--")).toBe(true);
   });
 
   it("moves the age and reddens the pill as the data goes stale", async () => {

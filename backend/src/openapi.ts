@@ -1345,12 +1345,47 @@ const [rbacGroups, rbacGroup] = rbacOperations({
     key: "vehicles",
     invalidError: "invalid_vehicles / unknown_scene_in_vehicle",
   }),
-  "/api/v1/formation-config": configFileOperations({
-    noun: "编队配置 formations.json",
-    capability: "formations:write",
-    key: "formations",
-    invalidError: "invalid_formations / unknown_device_in_formation / unknown_scene_in_formation",
-  }),
+  "/api/v1/formation-config": {
+    ...configFileOperations({
+      noun: "编队配置 formations.json",
+      capability: "formations:write",
+      key: "formations",
+      invalidError: "invalid_formations / unknown_device_in_formation / unknown_scene_in_formation",
+    }),
+    get: {
+      tags: ["config"],
+      summary: "读取编队配置及可选设备（需 formations:write）",
+      responses: {
+        "200": {
+          description: "当前编队配置及可选成员的设备 ID 和名称（包含已配置但尚未上报的设备）",
+          headers: etagHeader,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["formations", "devices"],
+                properties: {
+                  formations: { type: "array", items: jsonObject },
+                  devices: {
+                    type: "array",
+                    items: {
+                      type: "object",
+                      required: ["deviceId", "deviceName"],
+                      additionalProperties: false,
+                      properties: { deviceId: { type: "string" }, deviceName: { type: "string" } },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+        "401": unauthorized,
+        "403": forbidden,
+        ...apiWideResponses,
+      },
+    },
+  },
   "/api/v1/rules/config": configFileOperations({
     noun: "消息规则 rules.json",
     capability: "rules:write",

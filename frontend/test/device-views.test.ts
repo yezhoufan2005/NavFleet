@@ -11,7 +11,12 @@ import UiMultiSelect from "@/components/ui/UiMultiSelect.vue";
 import SceneMap from "@/components/map/SceneMap.vue";
 import GpsMap from "@/components/map/GpsMap.vue";
 import { useFleetStore } from "@/stores/fleet";
-import { MAP_READABLE_LIMIT, __resetDeviceView } from "@/composables/useDeviceView";
+import {
+  DEVICE_LAYOUT_STORAGE_KEY,
+  MAP_READABLE_LIMIT,
+  __resetDeviceView,
+} from "@/composables/useDeviceView";
+import { setViewportWidth } from "./setup";
 import { __resetTheme } from "@/composables/useTheme";
 import { usePointCloudPalette } from "@/composables/usePointCloudPalette";
 
@@ -86,6 +91,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
@@ -693,12 +699,12 @@ describe("the devices page", () => {
    * only moving the map's selection — see the note in `DevicesView.vue`. Without one,
    * `RouterLink` throws from inside its own resolve.
    */
-  const mountPage = async () => {
+  const mountPage = async (location = "/devices") => {
     const router = createRouter({
       history: createMemoryHistory(),
       routes: [{ path: "/:rest(.*)*", component: { template: "<i />" } }],
     });
-    await router.push("/devices");
+    await router.push(location);
     await router.isReady();
     const wrapper = mount(DevicesView, {
       attachTo: document.body,
@@ -832,29 +838,100 @@ describe("the devices page", () => {
     expect(store.state.selectedDeviceId).toBe("agv-02");
   });
 
-  it("distinguishes an empty fleet from one that has not arrived", async () => {
+  it("returns an explicit layout to automatic and remembers that choice", async () => {
+    seed(3);
     const wrapper = await mountPage();
-    expect(wrapper.text()).toContain("暂无设备");
+    const view = wrapper.get("[aria-label='视图']");
+    const choose = (name: string) => view.findAll("button").find((b) => b.text() === name)!;
 
-    store.state.realtime.bootstrapPending = true;
+    await choose("列表").trigger("click");
+    expect(wrapper.find("table").exists()).toBe(true);
+    expect(localStorage.getItem(DEVICE_LAYOUT_STORAGE_KEY)).toBe("list");
+
+    await choose("自动").trigger("click");
+    expect(wrapper.find(".map-surface").exists()).toBe(true);
+    expect(localStorage.getItem(DEVICE_LAYOUT_STORAGE_KEY)).toBe("auto");
+    expect(choose("自动").attributes("aria-pressed")).toBe("true");
+  });
+
+  it("keeps the compact roster collapsed and restores focus after dismissing it", async () => {
+    setViewportWidth(900);
+    seed(3);
+    const wrapper = await mountPage("/devices?q=AGV+2");
+    const toggle = wrapper.get<HTMLButtonElement>("button[aria-controls='device-map-roster']");
+    const roster = wrapper.get("#device-map-roster");
+    const map = wrapper.get(".map-surface").element;
+    const detail = () => wrapper.get("[aria-label^='打开 AGV']");
+    expect(toggle.attributes("aria-expanded")).toBe("false");
+    expect(roster.isVisible()).toBe(false);
+    expect(detail().attributes("href")).toBe("/devices/agv-01");
+
+    await toggle.trigger("click");
+    const row = roster.get("button[aria-pressed='false']");
+    expect(roster.isVisible()).toBe(true);
+    expect(toggle.attributes("aria-expanded")).toBe("true");
+    expect(row.text()).toContain("AGV 2");
+    expect(document.activeElement).toBe(row.element);
+    await row.trigger("click");
+    expect(row.attributes("aria-pressed")).toBe("true");
+    expect(detail().attributes("href")).toBe("/devices/agv-02");
+
+    await row.trigger("keydown", { key: "Escape" });
+    expect(roster.isVisible()).toBe(false);
+    expect(toggle.attributes("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(toggle.element);
+    expect(wrapper.get(".map-surface").element).toBe(map);
+    expect(store.state.selectedDeviceId).toBe("agv-02");
+  });
+
+  it("keeps focus in the device controls when crossing the roster breakpoint", async () => {
+    seed(3);
+    const wrapper = await mountPage();
+    const row = wrapper.get<HTMLButtonElement>("#device-map-roster button[aria-pressed='true']");
+    row.element.focus();
+
+    setViewportWidth(900);
     await flushPromises();
-    // Skeleton rows rather than a centred message: an empty-state card answers "the
-    // fleet is empty" with its layout while its copy says a request is in flight.
-    expect(wrapper.text()).toContain("正在获取车队快照…");
+    expect(row.isVisible()).toBe(true);
+    expect(document.activeElement).toBe(row.element);
+    const toggle = wrapper.get<HTMLButtonElement>("button[aria-controls='device-map-roster']");
+    toggle.element.focus();
+
+    setViewportWidth(1440);
+    await flushPromises();
+    expect(document.activeElement).toBe(row.element);
+  });
+
+  it("distinguishes loading, unavailable, and an empty snapshot", async () => {
+    vi.useFakeTimers();
+    const wrapper = await mountPage();
+    expect(wrapper.get("[aria-busy='true']").text()).toBe("");
     expect(wrapper.text()).not.toContain("暂无设备");
-    expect(wrapper.find("[aria-busy='true']").exists()).toBe(true);
-    expect(wrapper.findAll(".skeleton-card")).toHaveLength(5);
+    expect(wrapper.text()).not.toContain("0 台");
+
+    await vi.advanceTimersByTimeAsync(250);
+    expect(wrapper.get("[role='status']").text()).toBe("正在加载设备");
+
+    store.state.realtime.bootstrapFailure = "unreachable";
+    await flushPromises();
+    expect(wrapper.get("[role='alert']").text()).toContain("无法连接后端");
+    expect(wrapper.text()).not.toContain("暂无设备");
+
+    seed(0);
+    await flushPromises();
+    expect(wrapper.text()).toContain("暂无设备");
+    expect(wrapper.find("[role='alert']").exists()).toBe(false);
   });
 });
 
 describe("what the device list has to answer at a glance", () => {
   /** The list layout directly — the map is not the subject of any of these. */
-  const mountList = async (patch: Record<string, unknown>[] = []) => {
+  const mountList = async (patch: Record<string, unknown>[] = [], location = "/devices") => {
     const router = createRouter({
       history: createMemoryHistory(),
       routes: [{ path: "/:rest(.*)*", component: { template: "<i />" } }],
     });
-    await router.push("/devices");
+    await router.push(location);
     await router.isReady();
     store.ingestPayload(
       {
@@ -920,6 +997,88 @@ describe("what the device list has to answer at a glance", () => {
     expect(values).toContain("yard");
   });
 
+  it("reproduces shared filters and ignores malformed query values", async () => {
+    const wrapper = await mountList(
+      [
+        { sceneId: "yard", deviceName: "北区 1" },
+        { sceneId: "dock", deviceName: "北区 2" },
+        { sceneId: "yard", deviceName: "北区 3", online: false },
+      ],
+      "/devices?q=北区&status=normal&status=bogus&status=normal&scene=yard&scene&formation=constructor",
+    );
+    const names = () => wrapper.findAll("tbody a").map((link) => link.text());
+    const search = wrapper.get<HTMLInputElement>("input[aria-label='搜索设备']");
+    expect(search.element.value).toBe("北区");
+    expect(names()).toEqual(["北区 1"]);
+
+    await wrapper.vm.$router.push("/devices?q=北区&q=dock&scene=&status=bogus");
+    await flushPromises();
+    expect(search.element.value).toBe("");
+    expect(names()).toEqual(["北区 1", "北区 2", "北区 3"]);
+  });
+
+  it("merges nearby filter edits and encodes a scene id as a query value", async () => {
+    const sceneId = "北区&1+2";
+    const wrapper = await mountList([{ sceneId }], "/devices?q=AGV&sort=name&pageSize=20");
+    const multi = (label: string) =>
+      wrapper.findAllComponents(UiMultiSelect).find((c) => c.props("ariaLabel") === label)!;
+    const router = wrapper.vm.$router;
+
+    multi("状态筛选").vm.$emit("update:modelValue", ["normal"]);
+    multi("场景筛选").vm.$emit("update:modelValue", [sceneId]);
+    await flushPromises();
+    const shared = router.resolve(router.currentRoute.value.fullPath);
+    expect(shared.query).toEqual({
+      q: "AGV",
+      sort: "name",
+      pageSize: "20",
+      status: "normal",
+      scene: sceneId,
+    });
+
+    multi("状态筛选").vm.$emit("update:modelValue", []);
+    multi("场景筛选").vm.$emit("update:modelValue", []);
+    await flushPromises();
+    expect(router.currentRoute.value.query).toEqual({ q: "AGV", sort: "name", pageSize: "20" });
+  });
+
+  it("batches search typing and keeps other URL options, input focus and map selection", async () => {
+    const wrapper = await mountList(
+      Array.from({ length: 12 }, () => ({})),
+      "/devices?sort=name&page=2&from=overview#devices",
+    );
+    vi.useFakeTimers();
+    const router = wrapper.vm.$router;
+    const replace = vi.spyOn(router, "replace");
+    const search = wrapper.get<HTMLInputElement>("input[aria-label='搜索设备']");
+    search.element.focus();
+    store.selectDevice("agv-03");
+
+    await search.setValue("A");
+    await vi.advanceTimersByTimeAsync(150);
+    await search.setValue("agv-02");
+    await vi.advanceTimersByTimeAsync(100);
+    expect(replace).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(150);
+    await flushPromises();
+    expect(replace).toHaveBeenCalledTimes(1);
+    expect(router.currentRoute.value.query).toEqual({
+      q: "agv-02",
+      sort: "name",
+      from: "overview",
+    });
+    expect(router.currentRoute.value.hash).toBe("#devices");
+    expect(document.activeElement).toBe(search.element);
+    expect(store.state.selectedDeviceId).toBe("agv-03");
+    expect(wrapper.findAll("tbody a").map((link) => link.text())).toEqual(["AGV 2"]);
+
+    await search.setValue("");
+    await search.trigger("keydown", { key: "Enter" });
+    await flushPromises();
+    expect(router.currentRoute.value.query.q).toBeUndefined();
+  });
+
   it("search is a boolean query over name / id / scene", async () => {
     // Scenes aren't loaded in this harness, so the scene label is the raw id (yard / dock).
     const wrapper = await mountList([
@@ -930,6 +1089,7 @@ describe("what the device list has to answer at a glance", () => {
 
     // `agv-01 and yard` → both terms must hit; only the yard device qualifies.
     await search.setValue("agv-01 and yard");
+    await search.trigger("keydown", { key: "Enter" });
     await flushPromises();
     let rows = wrapper.findAll("tbody tr.device-row");
     expect(rows).toHaveLength(1);
@@ -937,11 +1097,13 @@ describe("what the device list has to answer at a glance", () => {
 
     // `yard or dock` → both devices come back.
     await search.setValue("yard or dock");
+    await search.trigger("keydown", { key: "Enter" });
     await flushPromises();
     expect(wrapper.findAll("tbody tr.device-row")).toHaveLength(2);
 
     // `not dock` → excludes the dock device.
     await search.setValue("not dock");
+    await search.trigger("keydown", { key: "Enter" });
     await flushPromises();
     rows = wrapper.findAll("tbody tr.device-row");
     expect(rows).toHaveLength(1);

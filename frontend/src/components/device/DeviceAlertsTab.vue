@@ -39,10 +39,14 @@ import {
   ALERT_DISPOSITION_LABELS,
 } from "@navfleet/shared";
 import UiDisclosureArrow from "@/components/ui/UiDisclosureArrow.vue";
+import { useAuth } from "@/composables/useAuth";
 import { useLatestRequest } from "@/composables/useLatestRequest";
+import { ADMIN_AREA_CAPABILITIES } from "@/router";
 import { loadErrorMessage } from "@/lib/errorMessages";
 
 const { deviceId } = defineProps<{ deviceId: string }>();
+const { can } = useAuth();
+const canViewSystemStatus = computed(() => ADMIN_AREA_CAPABILITIES.some(can));
 
 type Severity = "critical" | "warning" | "notice";
 
@@ -254,11 +258,14 @@ const toggleDay = (dayKey: string): void => {
       that can tell you which is which is linked from here.
     -->
     <p v-else-if="!rows.length" class="m-0 max-w-prose text-sm text-ink-muted">
-      这台设备没有可显示的消息；已清除的消息需要后端连接 MongoDB 才会留存 ——
-      <RouterLink to="/system" class="text-brand-ink underline-offset-2 hover:underline"
-        >系统 / 状态</RouterLink
+      这台设备没有可显示的消息；已清除的消息需要后端连接 MongoDB 才会留存<template
+        v-if="canViewSystemStatus"
       >
-      会说明它此刻连上了没有
+        可在<RouterLink to="/system" class="text-brand-ink underline-offset-2 hover:underline"
+          >系统 / 状态</RouterLink
+        >
+        · 查看连接状态
+      </template>
     </p>
 
     <ul v-else class="m-0 flex list-none flex-col gap-2 p-0">

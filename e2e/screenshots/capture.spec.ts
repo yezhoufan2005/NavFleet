@@ -17,11 +17,11 @@
  * as 未连接). That is the real UI for that state, captured truthfully.
  */
 
-import { test, expect, chromium } from "@playwright/test";
+import { test, expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { ADMIN, FRONTEND_URL, REPO_ROOT, THEME_KEY } from "../support/harness";
+import { ADMIN, REPO_ROOT, THEME_KEY } from "../support/harness";
 import { buildSeedFrames, SEEDED_DEVICES } from "../support/seed";
 
 const OUT_DIR = join(REPO_ROOT, "docs", "screenshots");
@@ -47,7 +47,9 @@ const signIn = async (page: Page): Promise<void> => {
   await expect(page.getByRole("navigation", { name: "主导航" })).toBeVisible();
 };
 
-test("capture console screenshots for the README", async ({ request }) => {
+test.use({ viewport: { width: 1440, height: 900 }, colorScheme: "light" });
+
+test("capture console screenshots for the README", async ({ request, page }) => {
   mkdirSync(OUT_DIR, { recursive: true });
 
   // 1) Seed the demo fleet exactly as the e2e suite does.
@@ -58,16 +60,8 @@ test("capture console screenshots for the README", async ({ request }) => {
     expect(res.status(), `ingest ${frame.deviceId}`).toBe(200);
   }
 
-  // 2) Drive the console in a single desktop context.
-  const browser = await chromium.launch();
-  const context = await browser.newContext({
-    baseURL: FRONTEND_URL,
-    viewport: { width: 1440, height: 900 },
-  });
-  const page = await context.newPage();
-
   await signIn(page);
-  await shoot(page, "overview");
+  await shoot(page, "overview-light");
 
   await page.goto("/devices");
   await page.getByRole("button", { name: "列表", exact: true }).click();
@@ -77,7 +71,7 @@ test("capture console screenshots for the README", async ({ request }) => {
   await page.getByRole("button", { name: "地图", exact: true }).click();
   await page.getByRole("button", { name: "ROS", exact: true }).click();
   await expect(page.getByRole("img", { name: "ROS 场景地图" })).toBeVisible();
-  await page.getByRole("button", { name: "定位车辆" }).click();
+  await page.getByRole("button", { name: "定位设备" }).click();
   await shoot(page, "devices-map");
 
   await page.goto(`/devices/${firstDevice.deviceId}`);
@@ -91,7 +85,7 @@ test("capture console screenshots for the README", async ({ request }) => {
   await page.goto("/alerts");
   await shoot(page, "alerts");
 
-  await page.goto("/admin/codebook");
+  await page.goto("/deploy/codebook");
   await shoot(page, "admin-codebook");
 
   // Dark theme (GitHub Primer dark_dimmed): flip the stored preference and
@@ -99,7 +93,4 @@ test("capture console screenshots for the README", async ({ request }) => {
   await page.evaluate((key) => localStorage.setItem(key, "dark"), THEME_KEY);
   await page.goto("/");
   await shoot(page, "overview-dark");
-
-  await context.close();
-  await browser.close();
 });

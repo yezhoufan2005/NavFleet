@@ -60,9 +60,10 @@ test.describe("console overview", () => {
     // Subtracting a server timestamp from a browser clock is how a freshness line
     // ends up reading "更新于 -8 秒前", so the relative age is measured on the
     // browser's own clock and the server's value is shown as an absolute time.
-    const freshness = page.getByRole("status").filter({ hasText: "数据" });
-    await expect(freshness).toContainText(/数据\s*(刚刚|\d+ 秒前)/);
+    const freshness = page.locator("[data-fleet-freshness]");
+    await expect(freshness).toContainText(/数据\s*\d+ 秒前/);
     await expect(freshness).toContainText("服务端");
+    await expect(freshness.getByRole("status").filter({ hasText: "秒前" })).toHaveCount(0);
   });
 
   test("sizes the formation panel to exactly three rows", async ({ page }) => {

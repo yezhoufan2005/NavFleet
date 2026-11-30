@@ -701,9 +701,9 @@ MongoDB time series collection，用于保存遥测历史。默认保留时间�
 （`websocket.ts`），客户端在 `lib/realtimeLink.ts` 里做同样的事并在超时后退避重连。用应用层而
 不是只靠 TCP，是因为一条被中间设备静默丢弃的连接在内核看来仍然是「已连接」。
 
-`fleet.delta` 带 `updatedAt` 这一点值得知道：快照一直有这个字段而 delta 一开始没有，于是控制台
-的「数据新鲜度」只在快照到达时才动 —— 在一个每秒都在更新的页面上显示一个冻住的时间，比不显示
-更糟。
+`fleet.delta` 的 `updatedAt` 是服务端更新时刻。浏览器另外记录本地接收时刻，用于显示数据年龄。
+遥测增量携带 `metricTelemetry.speed` 和 `metricTelemetry.soc`。字段值为 `null` 表示本次遥测缺少该指标。
+设备状态、离线判定和配置重载产生的增量省略 `metricTelemetry`。实时曲线据此绘制实际读数及断流空档。
 
 ## 12. Docker 部署架构
 

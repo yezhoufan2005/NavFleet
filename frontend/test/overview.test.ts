@@ -366,11 +366,12 @@ describe("who needs attention", () => {
 
   it("distinguishes an empty fleet from one still loading", async () => {
     const wrapper = await mountPage();
-    expect(wrapper.text()).toContain("后端还没有上报任何设备");
-
-    store.state.realtime.bootstrapPending = true;
-    await flushPromises();
     expect(wrapper.text()).toContain("正在获取车队快照");
+    expect(wrapper.text()).not.toContain("后端还没有上报任何设备");
+
+    store.ingestPayload(snapshot([]), "api");
+    await flushPromises();
+    expect(wrapper.text()).toContain("后端还没有上报任何设备");
   });
 
   it("says the backend is unavailable instead of describing an empty fleet", async () => {
@@ -388,11 +389,6 @@ describe("who needs attention", () => {
     // the moment the data lands — 13px per card in the previous console before this existed. The
     // `value` variant is pinned to the same line box as the number it stands in for.
     const wrapper = await mountPage();
-    expect(wrapper.find(".skeleton").exists()).toBe(false);
-
-    store.state.realtime.bootstrapPending = true;
-    await flushPromises();
-
     // One per tile, and the real number is not also rendered underneath it.
     expect(wrapper.findAll(".skeleton-value")).toHaveLength(3);
     expect(wrapper.findAll("article strong")).toHaveLength(0);
@@ -433,7 +429,7 @@ describe("who needs attention", () => {
     // Each busy region actually owns placeholders — an `aria-busy` with nothing under it
     // announces a wait for content that is not coming.
     for (const region of busy) {
-      expect(region.find(".skeleton").exists()).toBe(true);
+      expect(region.find(".skeleton").exists() || region.text().includes("—")).toBe(true);
     }
   });
 
@@ -468,14 +464,17 @@ describe("freshness", () => {
     store.ingestPayload(snapshot([device()], { updatedAt: "2026-08-30T02:00:00.000Z" }), "api");
     const wrapper = await mountPage();
 
-    expect(wrapper.find("[role='status']").text()).toMatch(/\d+ 秒前/);
+    expect(wrapper.get("[data-fleet-freshness]").text()).toMatch(/\d+ 秒前/);
+    expect(
+      wrapper.findAll("[role='status']").every((entry) => !entry.text().includes("秒前")),
+    ).toBe(true);
     expect(store.state.serverUpdatedAt).toBe("2026-08-30T02:00:00.000Z");
-    expect(wrapper.find("[role='status']").text()).toContain("服务端");
+    expect(wrapper.get("[data-fleet-freshness]").text()).toContain("服务端");
   });
 
   it("says there is no data rather than an age of zero", async () => {
     const wrapper = await mountPage();
-    expect(wrapper.find("[role='status']").text()).toContain("尚无数据");
+    expect(wrapper.get("[data-fleet-freshness]").text()).toContain("尚无数据");
   });
 
   it("counts up as time passes", async () => {
@@ -485,11 +484,11 @@ describe("freshness", () => {
       const wrapper = await mountPage();
       // No 刚刚 band any more: a corner that reads the same for the first fifteen
       // seconds of every visit is what made this line look frozen.
-      expect(wrapper.find("[role='status']").text()).toMatch(/0 秒前/);
+      expect(wrapper.get("[data-fleet-freshness]").text()).toMatch(/0 秒前/);
 
       vi.advanceTimersByTime(90_000);
       await flushPromises();
-      expect(wrapper.find("[role='status']").text()).toContain("分钟前");
+      expect(wrapper.get("[data-fleet-freshness]").text()).toContain("分钟前");
     } finally {
       vi.useRealTimers();
     }

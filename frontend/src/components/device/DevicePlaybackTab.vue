@@ -510,6 +510,7 @@ const onScrub = (event: Event): void => {
           class="min-w-40 flex-1 accent-brand"
           type="range"
           aria-label="回放进度"
+          :aria-valuetext="cursorAt === null ? '没有回放数据' : formatDateTime(cursorAt)"
           min="0"
           :max="Math.max(0, samples.length - 1)"
           :value="cursor"

@@ -1,26 +1,11 @@
 import express from "express";
-import { parseFormations, parseVehicles } from "@navfleet/shared";
+import { parseFormations, parseVehicles, type FormationConfigResponse } from "@navfleet/shared";
 import { requireCapability } from "../auth/middleware";
 import type { DashboardStore } from "../store";
 import type { AuditService } from "../audit/service";
 import { expectedConfigVersion, parseOrRespond, sendConfigVersion } from "./helpers";
 
-/**
- * Device-onboarding wizard config API.
- *
- * The admin console edits `vehicles.json` / `formations.json` through these instead of a
- * human hand-editing files on the server. All four are **admin-only** (unlike the codebook's
- * viewer+ read): this is a management surface, not monitoring data, so even reading the raw
- * config is an admin concern.
- *
- * Writing config files is operator-domain and does **not** breach the read-only red line —
- * that line forbids dispatching commands to vehicles, not persisting configuration. It
- * extends the precedent the codebook import set. `vehicles.json` remains a set
- * of **overrides**: it does not create a live device — one still appears only once it reports.
- *
- * Validate-first, exactly like the codebook route: an invalid body is a 400 that writes
- * nothing; only a genuine write/reload failure falls through to 500.
- */
+/** Vehicle and formation configuration management, gated by capability for each file. */
 export const buildDeviceConfigRouter = (
   store: DashboardStore,
   audit: AuditService,
@@ -68,7 +53,14 @@ export const buildDeviceConfigRouter = (
 
   router.get("/formation-config", requireCapability("formations:write"), (_request, response) => {
     sendConfigVersion(response, store.getConfigVersion("formations"));
-    response.json({ formations: store.listFormationConfigs() });
+    // Use configured identities so devices that have yet to report are eligible too.
+    const payload: FormationConfigResponse = {
+      formations: store.listFormationConfigs(),
+      devices: store
+        .listVehicleConfigs()
+        .map(({ deviceId, deviceName }) => ({ deviceId, deviceName })),
+    };
+    response.json(payload);
   });
 
   router.put(

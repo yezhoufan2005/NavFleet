@@ -276,7 +276,13 @@ const deviceTime = (
 /** Sources of the alerts the backend derives itself; anything else was reported by the vehicle. */
 const DERIVED_ALERT_SOURCES = new Set(["info_code", "warning_code", "error_code", "rule-engine"]);
 
+type CaptureMetricTelemetry = (
+  deviceId: string,
+  metrics: Pick<DeviceSnapshot["vehicleInfo"], "speed" | "soc">,
+) => void;
+
 export interface NormalizeDeviceOptions {
+  captureMetricTelemetry?: CaptureMetricTelemetry;
   /**
    * Take `alerts` as given instead of evaluating codes and rules: the record is a snapshot this
    * backend produced (startup restore, a whole-fleet seed). Never for a vehicle's own frame.
@@ -330,6 +336,8 @@ export const normalizeDevice = (
     : isRecord(raw.vehicleInfo)
       ? raw.vehicleInfo
       : {};
+  const metrics = { speed: toNumeric(vehicleInfo.speed), soc: toNumeric(vehicleInfo.soc) };
+  options.captureMetricTelemetry?.(deviceId, metrics);
   const speedLimit = isRecord(raw.speed_limit)
     ? raw.speed_limit
     : isRecord(raw.speedLimit)
@@ -416,9 +424,9 @@ export const normalizeDevice = (
         existingDevice?.vehicleInfo.controlMode ?? null,
       ),
       gear: toNumeric(vehicleInfo.gear, existingDevice?.vehicleInfo.gear ?? null),
-      speed: toNumeric(vehicleInfo.speed, existingDevice?.vehicleInfo.speed ?? null),
+      speed: metrics.speed ?? existingDevice?.vehicleInfo.speed ?? null,
       omega: toNumeric(vehicleInfo.omega, existingDevice?.vehicleInfo.omega ?? null),
-      soc: toNumeric(vehicleInfo.soc, existingDevice?.vehicleInfo.soc ?? null),
+      soc: metrics.soc ?? existingDevice?.vehicleInfo.soc ?? null,
     },
     taskStatus: toNumeric(raw.task_status ?? raw.taskStatus, existingDevice?.taskStatus ?? null),
     task: parseDeviceTask(raw, existingDevice?.task, (value) => time.at(value)),
@@ -548,6 +556,7 @@ export const mergeDevice = (
 };
 
 export interface NormalizePayloadOptions {
+  captureMetricTelemetry?: CaptureMetricTelemetry;
   /**
    * Whether this source is allowed to submit a **whole-fleet** payload, i.e. one that
    * replaces the in-memory fleet instead of merging into it.
@@ -587,10 +596,11 @@ export const normalizePayload = (
   }
 
   const rules = options.rules ?? DEFAULT_ALERT_RULES;
-  const { membership } = options;
+  const { membership, captureMetricTelemetry } = options;
   // A whole-fleet payload (seed file, debug ingest) may carry snapshots this backend produced.
   const normalizeFleetItem = (item: UnknownRecord): DeviceSnapshot =>
     normalizeDevice(item, null, "", rules, undefined, membership, {
+      captureMetricTelemetry,
       snapshotAlerts: isNormalizedSnapshotRecord(isRecord(item.payload) ? item.payload : item),
     });
 
@@ -652,6 +662,7 @@ export const normalizePayload = (
           rules,
           options.clock,
           membership,
+          { captureMetricTelemetry },
         ),
       ],
     };
@@ -672,6 +683,7 @@ export const normalizePayload = (
         rules,
         options.clock,
         membership,
+        { captureMetricTelemetry },
       ),
     ],
   };

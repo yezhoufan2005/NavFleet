@@ -76,7 +76,12 @@ const fleet = useFleetStore();
  *    3 could have been anything; the link now carries its own accessible name.
  */
 const alertBadge = computed(() => {
-  const { critical, warning, notice } = fleet.groupedAlerts;
+  if (fleet.dataState !== "ready" || !fleet.dispositionsReady) return null;
+  const isUnhandled = ({ deviceId, id }: { deviceId: string; id: string }): boolean =>
+    fleet.getDisposition(deviceId, id) === "unhandled";
+  const critical = fleet.groupedAlerts.critical.filter(isUnhandled);
+  const warning = fleet.groupedAlerts.warning.filter(isUnhandled);
+  const notice = fleet.groupedAlerts.notice.filter(isUnhandled);
   const total = critical.length + warning.length + notice.length;
   if (!total) return null;
   const tone = critical.length ? "critical" : warning.length ? "warning" : "notice";

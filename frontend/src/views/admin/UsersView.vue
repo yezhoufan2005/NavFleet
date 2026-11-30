@@ -25,7 +25,7 @@ import UiSelect from "@/components/ui/UiSelect.vue";
 import UiConfirmDialog from "@/components/ui/UiConfirmDialog.vue";
 import UiModal from "@/components/ui/UiModal.vue";
 import { tableClasses, textClasses } from "@/lib/uiClasses";
-import { makeMessageFor } from "@/lib/errorMessages";
+import { loadErrorMessage, makeMessageFor } from "@/lib/errorMessages";
 import { ROLE_LABELS } from "@/lib/accessLabels";
 import { notify } from "@/composables/useNotifications";
 import { useAutoRefresh } from "@/composables/useAutoRefresh";
@@ -51,19 +51,24 @@ const status = ref<"loading" | "ready" | "error">("loading");
 /** A re-query of data already on screen (see `UiBusyRegion`); the first load is `status`. */
 const refreshing = ref(false);
 
+const usersRequest = useLatestRequest();
+const loadError = ref("");
 const load = async (): Promise<void> => {
-  // Only before the first successful load: the focus refresh re-reads live, and blanking the
-  // table to 加载中… each time the window regains focus would make it flicker away.
-  if (status.value === "ready") refreshing.value = true;
-  else status.value = "loading";
+  const isCurrent = usersRequest.begin();
+  refreshing.value = status.value === "ready";
+  if (!refreshing.value) status.value = "loading";
+  loadError.value = "";
   try {
     const result = await fleetApi.getUsers();
+    if (!isCurrent()) return;
     users.value = result.users;
-    refreshing.value = false;
     status.value = "ready";
-  } catch {
-    refreshing.value = false;
-    status.value = "error";
+  } catch (error) {
+    if (!isCurrent()) return;
+    loadError.value = loadErrorMessage(error, "无法加载用户列表");
+    if (!refreshing.value) status.value = "error";
+  } finally {
+    if (isCurrent()) refreshing.value = false;
   }
 };
 
@@ -197,6 +202,7 @@ const weakPassword = (value: string): boolean =>
   value.length < 8 || !/[A-Za-z]/.test(value) || !/\d/.test(value);
 
 const submitForm = async (): Promise<void> => {
+  if (!mode.value || saving.value) return;
   formError.value = "";
   const fieldErrors: Record<string, string> = {};
   if (mode.value === "create") {
@@ -283,7 +289,7 @@ const confirmCopy = computed(() => {
 
 const runConfirm = async (): Promise<void> => {
   const value = confirm.value;
-  if (!value) return;
+  if (!value || acting.value) return;
   acting.value = true;
   try {
     if (value.kind === "delete") {
@@ -297,7 +303,9 @@ const runConfirm = async (): Promise<void> => {
     } else {
       await fleetApi.revokeUserSession(value.user.username, value.sessionId);
       notify("已下线该会话", { type: "success" });
-      sessionList.value = sessionList.value.filter((s) => s.sessionId !== value.sessionId);
+      if (sessionsFor.value === value.user.username) {
+        sessionList.value = sessionList.value.filter((s) => s.sessionId !== value.sessionId);
+      }
     }
     confirm.value = null;
   } catch (error) {
@@ -311,11 +319,18 @@ const runConfirm = async (): Promise<void> => {
 const sessionsFor = ref<string | null>(null);
 const sessionList = ref<SessionRecordView[]>([]);
 const sessionsStatus = ref<"loading" | "ready" | "error">("loading");
+const sessionsRefreshing = ref(false);
+const sessionsError = ref("");
 
 // Re-fetch the user list when the operator returns to the tab (no manual 刷新 button), but not
 // while a dialog, a confirm, or an expanded sessions panel is open — a refresh must not yank them.
 useAutoRefresh(() => void load(), {
-  enabled: () => mode.value === null && confirm.value === null && sessionsFor.value === null,
+  enabled: () =>
+    mode.value === null &&
+    confirm.value === null &&
+    sessionsFor.value === null &&
+    !saving.value &&
+    !acting.value,
 });
 
 // Switching rows quickly leaves two requests in flight; only the newest may land, or user A's
@@ -323,16 +338,20 @@ useAutoRefresh(() => void load(), {
 const sessionsRequest = useLatestRequest();
 const loadSessions = async (username: string): Promise<void> => {
   const isCurrent = sessionsRequest.begin();
-  sessionsStatus.value = "loading";
-  sessionList.value = [];
+  sessionsRefreshing.value = sessionsStatus.value === "ready";
+  if (!sessionsRefreshing.value) sessionsStatus.value = "loading";
+  sessionsError.value = "";
   try {
     const result = await fleetApi.getUserSessions(username);
     if (!isCurrent()) return;
     sessionList.value = result.sessions;
     sessionsStatus.value = "ready";
-  } catch {
+  } catch (error) {
     if (!isCurrent()) return;
-    sessionsStatus.value = "error";
+    sessionsError.value = loadErrorMessage(error, "无法加载该用户的会话");
+    if (!sessionsRefreshing.value) sessionsStatus.value = "error";
+  } finally {
+    if (isCurrent()) sessionsRefreshing.value = false;
   }
 };
 
@@ -342,6 +361,8 @@ const toggleSessions = (username: string): void => {
     sessionsRequest.begin();
     return;
   }
+  sessionsStatus.value = "loading";
+  sessionList.value = [];
   sessionsFor.value = username;
   void loadSessions(username);
 };
@@ -383,9 +404,16 @@ const formDirty = formSnapshot.dirty;
 
     <AppSectionTabs />
 
+    <div v-if="loadError" class="flex flex-wrap items-center gap-2">
+      <UiErrorState>{{ loadError }}{{ status === "ready" ? "，下方为上次结果" : "" }}</UiErrorState>
+      <UiButton variant="secondary" size="sm" @click="load">重试</UiButton>
+    </div>
     <UiLoading v-if="status === 'loading'" label="正在加载用户" :columns="5" action />
-    <UiErrorState v-else-if="status === 'error'">无法加载用户列表</UiErrorState>
-    <UiBusyRegion v-else :busy="refreshing" content-class="flex flex-col gap-4">
+    <UiBusyRegion
+      v-else-if="status === 'ready'"
+      :busy="refreshing"
+      content-class="flex flex-col gap-4"
+    >
       <p v-if="users.length" class="m-0 text-xs text-ink-subtle">共 {{ users.length }} 条记录</p>
       <div :class="tableClasses.wrapper" tabindex="0" role="region" aria-label="用户列表">
         <table :class="[tableClasses.table, 'table-fixed', 'min-w-[56rem]']">
@@ -495,59 +523,60 @@ const formDirty = formSnapshot.dirty;
                 :class="[tableClasses.row, 'bg-surface-sunken']"
               >
                 <td colspan="5" class="px-3 py-3">
+                  <div v-if="sessionsError" class="flex flex-wrap items-center gap-2">
+                    <UiErrorState
+                      >{{ sessionsError
+                      }}{{ sessionsStatus === "ready" ? "，下方为上次结果" : "" }}</UiErrorState
+                    >
+                    <UiButton variant="secondary" size="sm" @click="loadSessions(user.username)"
+                      >重试会话</UiButton
+                    >
+                  </div>
                   <UiLoading
                     v-if="sessionsStatus === 'loading'"
                     kind="lines"
                     :rows="2"
                     label="正在加载该用户的会话"
                   />
-                  <p
-                    v-else-if="sessionsStatus === 'error'"
-                    class="text-sm text-critical-ink"
-                    role="alert"
-                  >
-                    无法加载该用户的会话
-                  </p>
-                  <p
-                    v-else-if="sessionList.length === 0"
-                    class="text-sm text-ink-muted"
-                    role="status"
-                  >
-                    该用户当前无活跃会话
-                  </p>
-                  <ul v-else class="m-0 flex list-none flex-col gap-2 p-0">
-                    <li
-                      v-for="s in sessionList"
-                      :key="s.sessionId"
-                      class="flex items-center justify-between gap-3 rounded-sm border border-border bg-surface-raised px-3 py-2"
-                    >
-                      <span class="flex min-w-0 flex-col">
-                        <span
-                          v-overflow-title
-                          class="text-sm text-ink"
-                          :class="textClasses.field"
-                          >{{ s.userAgent || "未知设备" }}</span
-                        >
-                        <span class="text-2xs text-ink-muted">
-                          {{ s.ip || "—" }} · 最近活跃
-                          {{ formatTime(s.lastSeenAt) }}
-                        </span>
-                      </span>
-                      <UiButton
-                        variant="ghost"
-                        size="sm"
-                        @click="
-                          confirm = {
-                            kind: 'revoke',
-                            user,
-                            sessionId: s.sessionId,
-                          }
-                        "
+                  <UiBusyRegion v-else-if="sessionsStatus === 'ready'" :busy="sessionsRefreshing">
+                    <p v-if="sessionList.length === 0" class="text-sm text-ink-muted" role="status">
+                      该用户当前无活跃会话
+                    </p>
+                    <ul v-else class="m-0 flex list-none flex-col gap-2 p-0">
+                      <li
+                        v-for="s in sessionList"
+                        :key="s.sessionId"
+                        class="flex items-center justify-between gap-3 rounded-sm border border-border bg-surface-raised px-3 py-2"
                       >
-                        下线
-                      </UiButton>
-                    </li>
-                  </ul>
+                        <span class="flex min-w-0 flex-col">
+                          <span
+                            v-overflow-title
+                            class="text-sm text-ink"
+                            :class="textClasses.field"
+                            >{{ s.userAgent || "未知设备" }}</span
+                          >
+                          <span class="text-2xs text-ink-muted">
+                            {{ s.ip || "—" }} · 最近活跃
+                            {{ formatTime(s.lastSeenAt) }}
+                          </span>
+                        </span>
+                        <UiButton
+                          variant="ghost"
+                          size="sm"
+                          :disabled="sessionsRefreshing"
+                          @click="
+                            confirm = {
+                              kind: 'revoke',
+                              user,
+                              sessionId: s.sessionId,
+                            }
+                          "
+                        >
+                          下线
+                        </UiButton>
+                      </li>
+                    </ul>
+                  </UiBusyRegion>
                 </td>
               </tr>
             </template>
@@ -609,7 +638,7 @@ const formDirty = formSnapshot.dirty;
         </UiFormField>
         <label v-if="mode === 'create' || mode === 'edit'" class="flex flex-col gap-1">
           <span class="text-sm font-medium text-ink">角色</span>
-          <UiSelect v-model="fRole" :options="roleOptions" aria-label="角色" />
+          <UiSelect v-model="fRole" :options="roleOptions" :disabled="saving" aria-label="角色" />
         </label>
         <label v-if="mode === 'create' || mode === 'edit'" class="flex flex-col gap-1">
           <span class="text-sm font-medium text-ink">显示名</span>
@@ -644,7 +673,7 @@ const formDirty = formSnapshot.dirty;
             取消
           </UiButton>
           <UiButton type="submit" size="sm" :disabled="saving">
-            {{ saving ? "提交中…" : "保存" }}
+            {{ saving ? "保存中…" : "保存" }}
           </UiButton>
         </div>
       </form>

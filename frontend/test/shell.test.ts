@@ -66,6 +66,7 @@ const routedFetch = (session: Response, fleet: Response = jsonResponse(FLEET)) =
     const url = requestUrl(input);
     if (url.includes("/scenes")) return Promise.resolve(jsonResponse({ items: [] }));
     if (url.includes("/fleet/snapshot")) return Promise.resolve(fleet);
+    if (url.includes("/api/v1/alerts")) return Promise.resolve(jsonResponse({ items: [] }));
     return Promise.resolve(session);
   });
 
@@ -365,6 +366,33 @@ describe("the alert badge in the navigation", () => {
 
     expect(pill.classes()).toContain("bg-notice");
     expect(pill.classes()).not.toContain("bg-critical");
+  });
+
+  it("excludes investigating and ignored messages even if they are more severe", async () => {
+    const wrapper = await withAlerts({
+      error_code: { code: 5102, info: "" },
+      warning_code: { code: 2301, info: "" },
+      info_code: { code: 1101, info: "" },
+    });
+    const fleet = useFleetStore();
+    const claimed = fleet.groupedAlerts.critical[0]!;
+    const ignored = fleet.groupedAlerts.warning[0]!;
+    fleet.applyDisposition(`${claimed.deviceId}:${claimed.id}`, {
+      claimedBy: "operator-a",
+      claimedAt: null,
+      ignoredBy: null,
+      ignoredAt: null,
+      version: 1,
+    });
+    fleet.applyDisposition(`${ignored.deviceId}:${ignored.id}`, {
+      claimedBy: null,
+      claimedAt: null,
+      ignoredBy: "operator-b",
+      ignoredAt: null,
+      version: 1,
+    });
+    await flushPromises();
+    expect(badge(wrapper).text()).toContain("待处理 1 条（最高提示级）");
   });
 
   it("is absent when there is nothing waiting", async () => {

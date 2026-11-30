@@ -4,6 +4,8 @@ import { createPinia, setActivePinia } from "pinia";
 import { createMemoryHistory, createRouter } from "vue-router";
 import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import type { VueWrapper } from "@vue/test-utils";
+import { __resetAuth, useAuth } from "@/composables/useAuth";
+import type { Capability } from "@navfleet/shared";
 import { fleetApi, formatDateTime } from "@/lib/fleet";
 import type { AlertRecord } from "@/lib/fleet";
 import DeviceAlertsTab from "@/components/device/DeviceAlertsTab.vue";
@@ -75,6 +77,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  __resetAuth();
   vi.restoreAllMocks();
 });
 describe("消息史", () => {
@@ -208,13 +211,20 @@ describe("消息史", () => {
     expect(undatedRow.text()).toContain("--");
   });
 
-  it("空态说清缺的是 MongoDB，并给出能回答这件事的那一页", async () => {
-    getAlerts.mockResolvedValue({ items: [] });
-    const wrapper = await mountTab();
+  it.each([
+    { capabilities: [], canViewSystemStatus: false },
+    { capabilities: ["audit:read"], canViewSystemStatus: true },
+  ] satisfies { capabilities: Capability[]; canViewSystemStatus: boolean }[])(
+    "空态解释 MongoDB 留存条件，并按 $capabilities 显示系统状态链接",
+    async ({ capabilities, canViewSystemStatus }) => {
+      useAuth().state.capabilities = capabilities;
+      getAlerts.mockResolvedValue({ items: [] });
+      const wrapper = await mountTab();
 
-    expect(wrapper.text()).toContain("MongoDB");
-    expect(wrapper.find("a").attributes("href")).toBe("/system");
-  });
+      expect(wrapper.text()).toContain("已清除的消息需要后端连接 MongoDB 才会留存");
+      expect(wrapper.find("a[href='/system']").exists()).toBe(canViewSystemStatus);
+    },
+  );
 
   it("请求失败就说失败，不装成没有历史", async () => {
     getAlerts.mockRejectedValue(new Error("HTTP 503"));

@@ -22,8 +22,9 @@
  */
 import UiHelpTip from "@/components/ui/UiHelpTip.vue";
 import { FIELD_HELP } from "@/lib/fieldHelp";
-import { computed, onBeforeUnmount, onMounted, ref, watch, nextTick } from "vue";
+import { computed, onMounted, ref, watch, nextTick } from "vue";
 import { useLatestRequest } from "@/composables/useLatestRequest";
+import { useDebouncedText } from "@/composables/useDebouncedText";
 import { useDirtySnapshot } from "@/composables/useDirtySnapshot";
 import { useRoute, useRouter } from "vue-router";
 import { dateInputDaysAgo, dateInputToday, localDayBounds } from "@/lib/dateRange";
@@ -63,7 +64,7 @@ import UiEmptyState from "@/components/ui/UiEmptyState.vue";
 import { tableClasses, textClasses } from "@/lib/uiClasses";
 import { vOverflowTitle } from "@/directives/overflowTitle";
 import { useAuth } from "@/composables/useAuth";
-import { makeMessageFor } from "@/lib/errorMessages";
+import { loadErrorMessage, makeMessageFor } from "@/lib/errorMessages";
 import { severityLabel } from "@/lib/severity";
 import { notify as toast } from "@/composables/useNotifications";
 import { useAutoRefresh } from "@/composables/useAutoRefresh";
@@ -98,115 +99,136 @@ const readParamList = (key: string): string[] => {
   const raw = readParam(key);
   return raw ? raw.split(",").filter(Boolean) : [];
 };
-const deviceFilter = ref<string[]>(readParamList("deviceId"));
-const channelFilter = ref<string[]>(readParamList("channelId"));
-const statusFilter = ref(readParam("status"));
-const search = ref(readParam("q"));
+const deviceFilter = computed(() => readParamList("deviceId"));
+const channelFilter = computed(() => readParamList("channelId"));
+const statusFilter = computed(() => readParam("status"));
+const search = computed(() => readParam("q"));
 
-// The log defaults to the last 10 days, like 审计 and 消息史: with no explicit start the window runs
-// from 10 days ago to today, shown in the date boxes; clearing an end removes that bound.
-const NOTIFY_DEFAULT_DAYS = 10;
-const from = ref(readParam("from") || dateInputDaysAgo(NOTIFY_DEFAULT_DAYS));
-const to = ref(readParam("to") || dateInputToday());
+// An absent bound uses the default window; an explicitly empty bound removes it.
+const defaultFrom = dateInputDaysAgo(10);
+const defaultTo = dateInputToday();
+const from = computed(() => (route.query.from === undefined ? defaultFrom : readParam("from")));
+const to = computed(() => (route.query.to === undefined ? defaultTo : readParam("to")));
 
-const channels = ref<NotifyChannelView[]>([]);
-const records = ref<NotifySendRecord[]>([]);
-/** The server's row cap when it cut the log (older matches exist), else null. */
-const cappedAt = ref<number | null>(null);
-const status = ref<"loading" | "ready" | "error">("loading");
-/** A re-query of data already on screen (see `UiBusyRegion`); the first load is `status`. */
-const refreshing = ref(false);
+let pendingNavigation:
+  { filters: Record<string, string | undefined>; fullPath: string } | undefined;
+const setFilters = (patch: Record<string, string | undefined>): void => {
+  // Carry fast consecutive edits through a router replacement that has not landed yet.
+  const filters = { ...pendingNavigation?.filters, ...patch };
+  const location = { query: { ...route.query, ...filters, page: undefined }, hash: route.hash };
+  const navigation = { filters, fullPath: router.resolve(location).fullPath };
+  pendingNavigation = navigation;
+  void router.replace(location).finally(() => {
+    if (pendingNavigation === navigation) pendingNavigation = undefined;
+  });
+};
+const {
+  draft: searchDraft,
+  onInput: onSearchInput,
+  flush: flushSearch,
+} = useDebouncedText(
+  () => search.value,
+  (value) => {
+    if (value !== search.value) setFilters({ q: value || undefined });
+  },
+  300,
+);
+watch(
+  () => route.fullPath,
+  (path) => {
+    if (pendingNavigation?.fullPath === path) return;
+    pendingNavigation = undefined;
+    // A history navigation can change other filters without changing the committed text.
+    onSearchInput(search.value);
+    flushSearch();
+  },
+);
 
-/** The full editable config (raw `urlEnv` names, routing, groups) — writers only. */
-const rawConfig = ref<NotifyConfig | null>(null);
-/**
- * Every write replaces the whole of notify.json, so it is only safe against a config that has
- * actually loaded: built from an empty list, a save would drop every existing channel and group.
- */
-const editable = computed(() => status.value === "ready" && rawConfig.value !== null);
-
-/**
- * Discard a stale response: a slow query must not overwrite the table after a newer filter change
- * (or after this view unmounts). The increment-before / re-check-after-await / bump-on-unmount guard
- * is the house pattern 审计 / 告警 history already use.
- */
-const latestRequest = useLatestRequest();
-
-const load = async (): Promise<void> => {
-  // Only flash the skeleton before the first successful load; filter changes re-query live, so
-  // blanking the page to 加载中… on every keystroke would be noise.
-  if (status.value === "ready") refreshing.value = true;
-  else status.value = "loading";
-  const isCurrent = latestRequest.begin();
+const channels = ref<NotifyChannelView[] | null>(null);
+const channelsLoading = ref(false);
+const channelsError = ref("");
+const channelsRequest = useLatestRequest();
+const loadChannels = async (): Promise<void> => {
+  const isCurrent = channelsRequest.begin();
+  channelsLoading.value = true;
+  channelsError.value = "";
   try {
-    const [config, log] = await Promise.all([
-      fleetApi.getNotifyConfig(),
-      // Only the time window goes to the server; 设备 / 渠道 / 搜索 / 状态 filter the returned
-      // window here, so each dropdown can offer exactly what the others leave (cascading).
-      fleetApi.getNotifyLog({
-        ...localDayBounds(from.value, to.value),
-      }),
-    ]);
-    if (!isCurrent()) return;
-    channels.value = config.channels;
-    records.value = log.items;
-    cappedAt.value = log.truncated ? (log.limit ?? log.items.length) : null;
-    // Writers also pull the raw editable config; a failure here doesn't fail the read page.
-    if (canWrite.value) {
-      try {
-        const raw = (await fleetApi.getNotifyConfigRaw()).config;
-        if (!isCurrent()) return;
-        rawConfig.value = raw;
-      } catch {
-        if (!isCurrent()) return;
-        rawConfig.value = null;
-      }
-    }
-    refreshing.value = false;
-    status.value = "ready";
-  } catch {
-    if (!isCurrent()) return;
-    refreshing.value = false;
-    status.value = "error";
+    const result = await fleetApi.getNotifyConfig();
+    if (isCurrent()) channels.value = result.channels;
+  } catch (error) {
+    if (isCurrent()) channelsError.value = loadErrorMessage(error, "无法加载外发渠道");
+  } finally {
+    if (isCurrent()) channelsLoading.value = false;
   }
 };
 
-/** Mirror the filters into the URL (so a pasted link reproduces the view). */
-const syncQuery = (): void => {
-  void router.replace({
-    query: {
-      ...(deviceFilter.value.length ? { deviceId: deviceFilter.value.join(",") } : {}),
-      ...(channelFilter.value.length ? { channelId: channelFilter.value.join(",") } : {}),
-      ...(search.value ? { q: search.value } : {}),
-      ...(statusFilter.value ? { status: statusFilter.value } : {}),
-      ...(from.value ? { from: from.value } : {}),
-      ...(to.value ? { to: to.value } : {}),
-      // A filter change resets to page 1 (page param dropped) but keeps the chosen density.
-      ...(route.query.pageSize ? { pageSize: route.query.pageSize } : {}),
-    },
-  });
+// A whole-file replacement is safe only after a successful read of the editable config.
+const rawConfig = ref<NotifyConfig | null>(null);
+const rawLoading = ref(false);
+const rawError = ref("");
+const rawRequest = useLatestRequest();
+const loadRawConfig = async (): Promise<void> => {
+  if (!canWrite.value) return;
+  const isCurrent = rawRequest.begin();
+  rawLoading.value = true;
+  rawError.value = "";
+  try {
+    const result = await fleetApi.getNotifyConfigRaw();
+    if (isCurrent()) rawConfig.value = result.config;
+  } catch (error) {
+    if (!isCurrent()) return;
+    rawConfig.value = null;
+    rawError.value = loadErrorMessage(error, "无法加载渠道配置");
+  } finally {
+    if (isCurrent()) rawLoading.value = false;
+  }
 };
+const editable = computed(
+  () =>
+    canWrite.value &&
+    channels.value !== null &&
+    !channelsLoading.value &&
+    !channelsError.value &&
+    rawConfig.value !== null &&
+    !rawLoading.value,
+);
 
-// Filters apply as you change them — no 查询 / 重置 buttons, matching the other tables. Only the
-// dates re-query the server; the rest re-filter the loaded window. The search box is debounced.
-let searchTimer: ReturnType<typeof setTimeout> | undefined;
-const searchDraft = ref(search.value);
-const onSearchInput = (value: string): void => {
-  searchDraft.value = value;
-  clearTimeout(searchTimer);
-  searchTimer = setTimeout(() => (search.value = value), 300);
+const records = ref<NotifySendRecord[]>([]);
+const cappedAt = ref<number | null>(null);
+const status = ref<"loading" | "ready" | "error">("loading");
+const refreshing = ref(false);
+const logError = ref("");
+const logRequest = useLatestRequest();
+const windowKey = computed(() => JSON.stringify([from.value, to.value]));
+const loadedWindow = ref<string>();
+const loadLog = async (): Promise<void> => {
+  // Only the date window goes to the server. The other filters can use a cached window.
+  const key = windowKey.value;
+  const isCurrent = logRequest.begin();
+  refreshing.value = status.value === "ready" || loadedWindow.value === key;
+  status.value = refreshing.value ? "ready" : "loading";
+  logError.value = "";
+  try {
+    const log = await fleetApi.getNotifyLog(localDayBounds(from.value, to.value));
+    if (!isCurrent()) return;
+    records.value = log.items;
+    cappedAt.value = log.truncated ? (log.limit ?? log.items.length) : null;
+    loadedWindow.value = key;
+    status.value = "ready";
+  } catch (error) {
+    if (!isCurrent()) return;
+    logError.value = loadErrorMessage(error, "无法加载外发记录");
+    if (key !== loadedWindow.value) status.value = "error";
+  } finally {
+    if (isCurrent()) refreshing.value = false;
+  }
 };
-const flushSearch = (): void => {
-  clearTimeout(searchTimer);
-  search.value = searchDraft.value;
+watch([from, to], () => void loadLog(), { immediate: true });
+const loadChannelConfig = (): void => {
+  void loadChannels();
+  void loadRawConfig();
 };
-watch([deviceFilter, channelFilter, statusFilter, search], syncQuery, {
-  deep: true,
-});
-watch([from, to], () => {
-  syncQuery();
-  void load();
-});
+onMounted(loadChannelConfig);
 
 // ── Cascading filters ───────────────────────────────────────────────────────────────
 // One predicate per axis, so each dropdown is faceted against the *others*: picking a device trims
@@ -243,9 +265,10 @@ const pageRows = pageItems;
 
 const byLabel = (options: { value: string; label: string }[]) =>
   options.sort((left, right) => left.label.localeCompare(right.label, "zh-Hans-CN"));
+const facetRecords = computed(() => (loadedWindow.value === windowKey.value ? records.value : []));
 const deviceOptions = computed(() => {
   const ids = new Set(deviceFilter.value);
-  for (const record of records.value) {
+  for (const record of facetRecords.value) {
     if (matchChannel(record) && matchStatus(record) && matchSearch(record)) {
       ids.add(record.deviceId);
     }
@@ -254,20 +277,12 @@ const deviceOptions = computed(() => {
 });
 const channelOptions = computed(() => {
   const ids = new Set(channelFilter.value);
-  for (const record of records.value) {
+  for (const record of facetRecords.value) {
     if (matchDevice(record) && matchStatus(record) && matchSearch(record)) {
       ids.add(record.channelId);
     }
   }
   return byLabel([...ids].map((id) => ({ value: id, label: id })));
-});
-
-onMounted(() => void load());
-
-// Drop a pending debounced search once this view goes away, so the
-// timer cannot fire `router.replace` against whatever route replaced it.
-onBeforeUnmount(() => {
-  clearTimeout(searchTimer);
 });
 
 const formatTime = (iso: string): string => formatDateTime(iso);
@@ -461,6 +476,7 @@ const persist = async (nextChannels: NotifyChannelConfig[]): Promise<void> => {
 };
 
 const submitChannel = async (): Promise<void> => {
+  if (!chMode.value || chSaving.value || !editable.value) return;
   const channel = buildChannel();
   const fieldErrors: Record<string, string> = {};
   if (!channel.id) {
@@ -487,10 +503,9 @@ const submitChannel = async (): Promise<void> => {
   chError.value = "";
   try {
     await persist(next);
-    // Refresh the redacted cards + log so `configured` / effective view track the write.
-    await load();
     toast("渠道已保存", { type: "success" });
     closeChannelDialog();
+    await loadChannels();
   } catch (error) {
     chError.value = messageFor(error);
   } finally {
@@ -502,7 +517,7 @@ const confirmDelete = ref<NotifyChannelConfig | null>(null);
 /** Guards the delete confirmation against a double click while the request is in flight. */
 const deletePending = ref(false);
 const deleteChannel = async (): Promise<void> => {
-  if (deletePending.value) return;
+  if (deletePending.value || !editable.value) return;
   deletePending.value = true;
   try {
     const target = confirmDelete.value;
@@ -510,8 +525,8 @@ const deleteChannel = async (): Promise<void> => {
     const next = (rawConfig.value?.channels ?? []).filter((channel) => channel.id !== target.id);
     try {
       await persist(next);
-      await load();
       toast("渠道已删除", { type: "success" });
+      await loadChannels();
     } catch (error) {
       toast(messageFor(error), { type: "error" });
     } finally {
@@ -524,10 +539,17 @@ const deleteChannel = async (): Promise<void> => {
 
 const channelDialogTitle = computed(() => (chMode.value === "edit" ? "编辑渠道" : "新建渠道"));
 
-// Re-fetch when the operator returns to the tab (no manual 刷新 button), but not while the channel
-// editor or a delete confirm is open — a refresh must not discard an in-progress edit.
-useAutoRefresh(() => void load(), {
-  enabled: () => chMode.value === null && confirmDelete.value === null,
+// Focus can refresh the independent log even while the channel configuration is being edited.
+useAutoRefresh(() => {
+  void loadLog();
+  if (
+    chMode.value === null &&
+    confirmDelete.value === null &&
+    !chSaving.value &&
+    !deletePending.value
+  ) {
+    loadChannelConfig();
+  }
 });
 
 // Unsaved-changes guard for the dialog: snapshot the form once it is filled, so Esc / a backdrop
@@ -564,72 +586,86 @@ const formDirty = formSnapshot.dirty;
          on each card, acting on the raw entry of the same id. -->
     <section aria-label="外发渠道" class="flex flex-col gap-2">
       <h2 class="m-0 text-2xs text-ink-muted uppercase">外发渠道</h2>
-      <p
-        v-if="canWrite && status === 'ready' && rawConfig === null"
-        class="m-0 text-sm text-critical-ink"
-        role="alert"
-      >
-        无法加载渠道配置，暂不能新建或修改渠道
-      </p>
-      <p
-        v-if="status === 'ready' && channels.length === 0"
-        class="m-0 text-sm text-ink-muted"
-        role="status"
-      >
-        未配置任何渠道，当前不会外发
-      </p>
-      <ul v-else class="m-0 grid list-none grid-cols-1 gap-4 p-0 md:grid-cols-3">
-        <li
-          v-for="channel in channels"
-          :key="channel.id"
-          class="flex min-w-0 flex-col gap-1 rounded-md border border-border bg-surface-raised p-3"
+      <div v-if="channelsError" class="flex flex-wrap items-center gap-2">
+        <UiErrorState
+          >{{ channelsError }}{{ channels !== null ? "，下方为上次结果" : "" }}</UiErrorState
         >
-          <span class="flex min-w-0 items-baseline gap-2">
-            <span
-              v-overflow-title
-              class="text-sm font-semibold text-ink"
-              :class="textClasses.field"
-              >{{ channel.id }}</span
-            >
-            <span class="font-mono text-2xs text-ink-subtle" :class="textClasses.fixed">{{
-              CHANNEL_TYPE_LABELS[channel.type] ?? channel.type
-            }}</span>
-            <span
-              class="ml-auto font-mono text-2xs"
-              :class="[
-                textClasses.fixed,
-                channel.configured ? 'text-brand-ink' : 'text-ink-subtle',
-              ]"
-              >{{ channel.configured ? "● 已就绪" : "○ 未配 env" }}</span
-            >
-          </span>
-          <span class="flex min-w-0 items-center gap-2">
-            <span class="min-w-0 text-2xs text-ink-muted" :class="textClasses.body">
-              {{ channel.enabled ? "启用" : "停用" }} ·
-              {{ severitiesLabel(channel.severities) }}
-            </span>
-            <span
-              v-if="canWrite && rawById.get(channel.id)"
-              class="-my-1 ml-auto flex shrink-0 gap-1"
-            >
-              <UiButton
-                variant="ghost"
-                size="sm"
-                :aria-label="`编辑渠道 ${channel.id}`"
-                @click="openEditChannel(rawById.get(channel.id)!)"
-                >编辑</UiButton
+        <UiButton variant="secondary" size="sm" @click="loadChannelConfig">重试渠道</UiButton>
+      </div>
+      <div v-if="canWrite && rawError" class="flex flex-wrap items-center gap-2">
+        <UiErrorState>{{ rawError }}，暂不能编辑渠道</UiErrorState>
+        <UiButton variant="secondary" size="sm" @click="loadRawConfig">重试渠道配置</UiButton>
+      </div>
+      <UiLoading
+        v-if="channels === null && channelsLoading"
+        kind="cards"
+        :rows="1"
+        :columns="3"
+        label="正在加载外发渠道"
+      />
+      <UiBusyRegion
+        v-if="channels !== null"
+        :busy="channelsLoading || rawLoading"
+        content-class="flex flex-col gap-2"
+      >
+        <p v-if="channels.length === 0" class="m-0 text-sm text-ink-muted" role="status">
+          未配置任何渠道，当前不会外发
+        </p>
+        <ul v-else class="m-0 grid list-none grid-cols-1 gap-4 p-0 md:grid-cols-3">
+          <li
+            v-for="channel in channels"
+            :key="channel.id"
+            class="flex min-w-0 flex-col gap-1 rounded-md border border-border bg-surface-raised p-3"
+          >
+            <span class="flex min-w-0 items-baseline gap-2">
+              <span
+                v-overflow-title
+                class="text-sm font-semibold text-ink"
+                :class="textClasses.field"
+                >{{ channel.id }}</span
               >
-              <UiButton
-                variant="ghost"
-                size="sm"
-                :aria-label="`删除渠道 ${channel.id}`"
-                @click="confirmDelete = rawById.get(channel.id)!"
-                >删除</UiButton
+              <span class="font-mono text-2xs text-ink-subtle" :class="textClasses.fixed">{{
+                CHANNEL_TYPE_LABELS[channel.type] ?? channel.type
+              }}</span>
+              <span
+                class="ml-auto font-mono text-2xs"
+                :class="[
+                  textClasses.fixed,
+                  channel.configured ? 'text-brand-ink' : 'text-ink-subtle',
+                ]"
+                >{{ channel.configured ? "● 已就绪" : "○ 未配 env" }}</span
               >
             </span>
-          </span>
-        </li>
-      </ul>
+            <span class="flex min-w-0 items-center gap-2">
+              <span class="min-w-0 text-2xs text-ink-muted" :class="textClasses.body">
+                {{ channel.enabled ? "启用" : "停用" }} ·
+                {{ severitiesLabel(channel.severities) }}
+              </span>
+              <span
+                v-if="canWrite && rawById.get(channel.id)"
+                class="-my-1 ml-auto flex shrink-0 gap-1"
+              >
+                <UiButton
+                  variant="ghost"
+                  size="sm"
+                  :aria-label="`编辑渠道 ${channel.id}`"
+                  :disabled="!editable"
+                  @click="openEditChannel(rawById.get(channel.id)!)"
+                  >编辑</UiButton
+                >
+                <UiButton
+                  variant="ghost"
+                  size="sm"
+                  :aria-label="`删除渠道 ${channel.id}`"
+                  :disabled="!editable"
+                  @click="confirmDelete = rawById.get(channel.id)!"
+                  >删除</UiButton
+                >
+              </span>
+            </span>
+          </li>
+        </ul>
+      </UiBusyRegion>
     </section>
 
     <!-- Left to right: 设备 / 渠道 / 搜索 / 起止时间 / 状态. 设备 and 渠道 cascade against each
@@ -637,18 +673,20 @@ const formDirty = formSnapshot.dirty;
     <UiFilterBar>
       <UiFilterField label="设备">
         <UiMultiSelect
-          v-model="deviceFilter"
+          :model-value="deviceFilter"
           :options="deviceOptions"
           placeholder="全部设备"
           aria-label="设备筛选"
+          @update:model-value="(value) => setFilters({ deviceId: value.join(',') || undefined })"
         />
       </UiFilterField>
       <UiFilterField label="渠道">
         <UiMultiSelect
-          v-model="channelFilter"
+          :model-value="channelFilter"
           :options="channelOptions"
           placeholder="全部渠道"
           aria-label="渠道筛选"
+          @update:model-value="(value) => setFilters({ channelId: value.join(',') || undefined })"
         />
       </UiFilterField>
       <UiFilterField label="搜索">
@@ -659,19 +697,43 @@ const formDirty = formSnapshot.dirty;
           @enter="flushSearch"
         />
       </UiFilterField>
-      <UiFilterField label="起始时间">
-        <UiInput v-model="from" type="date" :max="to || undefined" aria-label="起始日期" />
+      <UiFilterField label="起始日期">
+        <UiInput
+          :model-value="from"
+          type="date"
+          :max="to || undefined"
+          aria-label="起始日期"
+          @update:model-value="(value) => setFilters({ from: value })"
+        />
       </UiFilterField>
-      <UiFilterField label="结束时间">
-        <UiInput v-model="to" type="date" :min="from || undefined" aria-label="结束日期" />
+      <UiFilterField label="结束日期">
+        <UiInput
+          :model-value="to"
+          type="date"
+          :min="from || undefined"
+          aria-label="结束日期"
+          @update:model-value="(value) => setFilters({ to: value })"
+        />
       </UiFilterField>
       <UiFilterField label="状态">
-        <UiSegmented v-model="statusFilter" :options="STATUS_SEGMENTS" aria-label="按状态筛选" />
+        <UiSegmented
+          :model-value="statusFilter"
+          :options="STATUS_SEGMENTS"
+          aria-label="按状态筛选"
+          @update:model-value="(value) => setFilters({ status: value || undefined })"
+        />
       </UiFilterField>
     </UiFilterBar>
+    <div v-if="logError" class="flex flex-wrap items-center gap-2">
+      <UiErrorState>{{ logError }}{{ status === "ready" ? "，下方为上次结果" : "" }}</UiErrorState>
+      <UiButton variant="secondary" size="sm" @click="loadLog">重试发送记录</UiButton>
+    </div>
     <UiLoading v-if="status === 'loading'" label="正在加载发送记录" :columns="9" />
-    <UiErrorState v-else-if="status === 'error'">无法加载外发记录</UiErrorState>
-    <UiBusyRegion v-else :busy="refreshing" content-class="flex flex-col gap-4">
+    <UiBusyRegion
+      v-else-if="status === 'ready'"
+      :busy="refreshing"
+      content-class="flex flex-col gap-4"
+    >
       <UiEmptyState v-if="visibleRecords.length === 0">
         没有符合当前筛选条件的发送记录
       </UiEmptyState>
@@ -802,6 +864,7 @@ const formDirty = formSnapshot.dirty;
             <span class="text-sm font-medium text-ink">类型</span>
             <UiSelect
               :model-value="cType"
+              :disabled="chSaving"
               :options="CHANNEL_TYPE_OPTIONS"
               aria-label="渠道类型"
               @update:model-value="(value) => (cType = value as NotifyChannelType)"
@@ -882,7 +945,12 @@ const formDirty = formSnapshot.dirty;
               ><span class="text-sm font-medium text-ink">静默窗口</span
               ><UiHelpTip :text="FIELD_HELP.notify.silence"
             /></span>
-            <UiButton variant="secondary" size="sm" type="button" @click="addSilenceRow"
+            <UiButton
+              variant="secondary"
+              size="sm"
+              type="button"
+              :disabled="chSaving"
+              @click="addSilenceRow"
               >添加窗口</UiButton
             >
           </legend>
@@ -917,6 +985,7 @@ const formDirty = formSnapshot.dirty;
                 size="sm"
                 type="button"
                 class="ml-auto"
+                :disabled="chSaving"
                 @click="removeSilenceRow(index)"
                 >移除</UiButton
               >
@@ -952,7 +1021,9 @@ const formDirty = formSnapshot.dirty;
             @click="closeChannelDialog"
             >取消</UiButton
           >
-          <UiButton size="sm" type="submit" :disabled="chSaving || !cId.trim()">保存</UiButton>
+          <UiButton size="sm" type="submit" :disabled="chSaving || !cId.trim()">{{
+            chSaving ? "保存中…" : "保存"
+          }}</UiButton>
         </div>
       </form>
     </UiModal>

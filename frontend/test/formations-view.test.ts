@@ -1,33 +1,22 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi, type MockInstance } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
-import { createMemoryHistory, createRouter } from "vue-router";
+import { createMemoryHistory, RouterView } from "vue-router";
 import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
-import { fleetApi } from "@/lib/fleet";
-import FormationsView from "@/views/admin/FormationsView.vue";
+import { __resetAuth, useAuth } from "@/composables/useAuth";
+import { ApiError, fleetApi } from "@/lib/fleet";
+import { createAppRouter } from "@/router";
+import { createAuthGuard } from "@/router/guards";
 
 /**
- * 部署 / 编队 (split out of the 设备接入 onboarding page). The view reads the vehicle list for
- * its member picker and writes the whole formation array back; the backend validates
- * formation→vehicle integrity. Here we cover the view: list + count, a create that writes the
- * whole array, and the client-side "at least one vehicle" guard. Reka dialogs teleport to <body>.
+ * 部署 / 编队 reads the member catalog with the formation config and writes the whole formation
+ * array back. Reka dialogs teleport to <body>.
  */
 enableAutoUnmount(afterEach);
 
-const VEHICLES = [
-  {
-    deviceId: "agv-1",
-    deviceName: "一号车",
-    gpsEnabled: true,
-    rosMapEnabled: true,
-    tags: [],
-  },
-  {
-    deviceId: "agv-2",
-    deviceName: "二号车",
-    gpsEnabled: false,
-    rosMapEnabled: true,
-    tags: [],
-  },
+const DEVICES = [
+  { deviceId: "agv-1", deviceName: "一号设备" },
+  { deviceId: "agv-2", deviceName: "二号设备" },
+  { deviceId: "registered-only", deviceName: "待接入设备" },
 ];
 const FORMATIONS = [
   {
@@ -38,26 +27,31 @@ const FORMATIONS = [
 ];
 
 const mountView = async () => {
-  const router = createRouter({
-    history: createMemoryHistory(),
-    routes: [{ path: "/deploy/formations", component: FormationsView }],
-  });
-  await router.push("/deploy/formations");
+  const router = createAppRouter(createMemoryHistory());
+  router.beforeEach(createAuthGuard(useAuth().state));
+  await router.push("/deploy");
   await router.isReady();
-  const wrapper = mount(FormationsView, { global: { plugins: [router] } });
+  expect(router.currentRoute.value.name).toBe("deploy-formations");
+  const wrapper = mount(RouterView, { global: { plugins: [router] } });
   await flushPromises();
   return wrapper;
 };
 
 const bodyText = (): string => document.body.textContent ?? "";
+let getVehicleConfig: MockInstance<typeof fleetApi.getVehicleConfig>;
 
 beforeEach(() => {
   setActivePinia(createPinia());
-  vi.spyOn(fleetApi, "getVehicleConfig").mockResolvedValue({
-    vehicles: [...VEHICLES],
-  });
+  const { state } = useAuth();
+  state.status = "authenticated";
+  state.user = { username: "formation-editor", role: "viewer" };
+  state.capabilities = ["formations:write"];
+  getVehicleConfig = vi
+    .spyOn(fleetApi, "getVehicleConfig")
+    .mockRejectedValue(new ApiError("forbidden", 403));
   vi.spyOn(fleetApi, "getFormationConfig").mockResolvedValue({
     formations: [...FORMATIONS],
+    devices: [...DEVICES],
   });
   vi.spyOn(fleetApi, "getScenes").mockResolvedValue({
     items: [{ sceneId: "yard", sceneName: "北区" }] as never,
@@ -65,6 +59,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  __resetAuth();
   vi.restoreAllMocks();
 });
 
@@ -77,12 +72,10 @@ describe("FormationsView — list", () => {
 });
 
 describe("FormationsView — create", () => {
-  it("选中设备后保存，把整份编队数组写回", async () => {
+  it("从编队设备目录选择尚未上报的设备，保存时写回整份数组", async () => {
+    const added = { formationId: "f-b", formationName: "编队乙", deviceIds: ["registered-only"] };
     const put = vi.spyOn(fleetApi, "putFormationConfig").mockResolvedValue({
-      formations: [
-        ...FORMATIONS,
-        { formationId: "f-b", formationName: "f-b", deviceIds: ["agv-1"] },
-      ],
+      formations: [...FORMATIONS, added],
     });
     const wrapper = await mountView();
 
@@ -94,17 +87,16 @@ describe("FormationsView — create", () => {
     // 名称 is required (点 4); fill it or the save is blocked client-side.
     nameInput!.value = "编队乙";
     nameInput!.dispatchEvent(new Event("input"));
-    document.body
-      .querySelector<HTMLInputElement>("input[type='checkbox']")!
-      .dispatchEvent(new Event("change"));
+    const member = [...document.body.querySelectorAll("fieldset label")].find(
+      (label) => label.textContent?.trim() === "待接入设备",
+    );
+    member!.querySelector("input")!.dispatchEvent(new Event("change"));
     await flushPromises();
     document.body.querySelector("form")!.dispatchEvent(new Event("submit"));
     await flushPromises();
 
-    expect(put).toHaveBeenCalledTimes(1);
-    const arg = put.mock.calls[0]![0];
-    expect(arg.map((f) => f.formationId)).toContain("f-b");
-    expect(arg.find((f) => f.formationId === "f-b")!.deviceIds.length).toBeGreaterThan(0);
+    expect(getVehicleConfig).not.toHaveBeenCalled();
+    expect(put).toHaveBeenCalledExactlyOnceWith([...FORMATIONS, added]);
   });
 
   it("未选设备时被前端拦下", async () => {

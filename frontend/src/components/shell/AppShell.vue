@@ -75,8 +75,9 @@ const mainRegion = useTemplateRef<HTMLElement>("mainRegion");
  */
 const stopNavigationFocus = router.afterEach((to, from) => {
   closeDrawer();
-  if (from === START_LOCATION || to.path === from.path) return;
-  mainRegion.value?.focus();
+  if (from === START_LOCATION || to.path === from.path || !mainRegion.value) return;
+  mainRegion.value.scrollTop = 0;
+  mainRegion.value.focus({ preventScroll: true });
 });
 
 onBeforeUnmount(stopNavigationFocus);

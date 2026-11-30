@@ -60,6 +60,15 @@ const {
 const emit = defineEmits<{ "update:open": [boolean] }>();
 
 const confirmingDiscard = ref(false);
+const discardPrompt = ref<HTMLElement | null>(null);
+let focusBeforePrompt: HTMLElement | null = null;
+
+const continueEditing = (): void => {
+  confirmingDiscard.value = false;
+  const target = focusBeforePrompt;
+  focusBeforePrompt = null;
+  target?.focus();
+};
 watch(
   () => open,
   () => {
@@ -75,7 +84,13 @@ const guardDismiss = (event: Event): void => {
   }
   if (!dirty) return;
   event.preventDefault();
+  if (confirmingDiscard.value) {
+    continueEditing();
+    return;
+  }
+  focusBeforePrompt = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   confirmingDiscard.value = true;
+  void nextTick(() => discardPrompt.value?.focus());
 };
 
 const discard = (): void => {
@@ -87,9 +102,7 @@ const onOpenAutoFocus = (event: Event): void => {
   if (autofocus) return;
   // Keep focus on the panel (tabindex -1) instead of the first field.
   event.preventDefault();
-  void nextTick(() => {
-    (document.querySelector(".ui-dialog-surface") as HTMLElement | null)?.focus();
-  });
+  if (event.target instanceof HTMLElement) event.target.focus();
 };
 
 const MAX_WIDTH: Record<"md" | "lg" | "xl", string> = {
@@ -118,11 +131,13 @@ const MAX_WIDTH: Record<"md" | "lg" | "xl", string> = {
         <DialogDescription class="sr-only">{{ description || title }}</DialogDescription>
         <div
           v-if="confirmingDiscard"
+          ref="discardPrompt"
+          tabindex="-1"
           role="alert"
           class="flex flex-wrap items-center gap-2 rounded-sm border border-warning bg-warning-wash px-3 py-2 text-sm text-ink"
         >
           <span class="mr-auto">有未保存的修改，确定放弃吗？</span>
-          <UiButton variant="secondary" size="sm" type="button" @click="confirmingDiscard = false"
+          <UiButton variant="secondary" size="sm" type="button" @click="continueEditing"
             >继续编辑</UiButton
           >
           <UiButton variant="danger" size="sm" type="button" @click="discard">放弃修改</UiButton>

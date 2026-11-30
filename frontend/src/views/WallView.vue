@@ -60,7 +60,7 @@ const serverTimeLabel = computed(() =>
 );
 
 /** Before any snapshot the counts are all zero, and 「全部在线 · 无告警级」 would be a claim. */
-const unavailable = computed(() => fleet.dataState === "unavailable");
+const ready = computed(() => fleet.dataState === "ready");
 
 const tiles = computed(() =>
   buildWallTiles(
@@ -74,7 +74,7 @@ const tiles = computed(() =>
     fleet.groupedAlerts.warning.length,
     fleet.formations.length,
   ).map((tile) =>
-    unavailable.value ? { ...tile, value: "--", note: "--", tone: "muted" as const } : tile,
+    ready.value ? tile : { ...tile, value: "--", note: "--", tone: "muted" as const },
   ),
 );
 
@@ -130,7 +130,13 @@ watch(activeAlerts, () => {
       <div class="wall-freshness">
         <span class="wall-pill" :class="FRESHNESS_PILL[freshness.tone]">
           <span class="wall-pill-dot" :class="FRESHNESS_DOT[freshness.tone]" aria-hidden="true" />
-          <span>{{ FRESHNESS_WORD[freshness.tone] }}</span>
+          <span>{{
+            fleet.dataState === "loading"
+              ? "等待车队数据"
+              : fleet.dataState === "unavailable"
+                ? "车队数据不可用"
+                : FRESHNESS_WORD[freshness.tone]
+          }}</span>
         </span>
         <div class="wall-freshness-meta">
           <span class="wall-age">{{ freshness.ageLabel }}</span>
@@ -156,14 +162,11 @@ watch(activeAlerts, () => {
 
       <aside class="wall-alerts" aria-label="活跃消息">
         <h2 class="wall-alerts-title">
-          活跃消息<span class="wall-alerts-count">{{
-            unavailable ? "--" : activeAlerts.length
-          }}</span>
+          活跃消息<span class="wall-alerts-count">{{ ready ? activeAlerts.length : "--" }}</span>
         </h2>
-        <FleetUnavailable v-if="unavailable" bare class="wall-alerts-empty" />
-        <p v-else-if="activeAlerts.length === 0" class="wall-alerts-empty">
-          全部正常，当前无活跃消息
-        </p>
+        <FleetUnavailable v-if="fleet.dataState === 'unavailable'" bare class="wall-alerts-empty" />
+        <p v-else-if="!ready" class="wall-alerts-empty" role="status">正在加载活跃消息</p>
+        <p v-else-if="activeAlerts.length === 0" class="wall-alerts-empty">当前无活跃消息</p>
         <div v-else ref="viewport" class="wall-alerts-viewport">
           <div
             class="wall-alerts-track"

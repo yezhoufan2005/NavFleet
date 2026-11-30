@@ -37,7 +37,11 @@ export default defineConfig({
   projects: [
     {
       name: "screenshots",
-      use: { ...devices["Desktop Chrome"], baseURL: FRONTEND_URL },
+      use: {
+        ...devices["Desktop Chrome"],
+        baseURL: FRONTEND_URL,
+        channel: process.env.E2E_BROWSER_CHANNEL ?? (!process.env.CI ? "chrome" : undefined),
+      },
     },
   ],
   webServer: [

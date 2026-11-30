@@ -439,6 +439,59 @@ describe("场景", () => {
     expect(wrapper.text()).not.toContain("HTTP 503");
   });
 
+  it("刷新失败时保留场景和资源状态，重试成功前暂停整档写入", async () => {
+    const probe = stubResources();
+    const wrapper = await mountScenes([scene({ imageUrl: "/scene-maps/yard.png" })]);
+    const list = vi.spyOn(fleetApi, "getScenes");
+    list.mockRejectedValueOnce(new Error("HTTP 503"));
+    Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });
+    window.dispatchEvent(new Event("focus"));
+    await flushPromises();
+
+    expect(wrapper.text()).toContain("可取得");
+    expect(wrapper.get('[role="alert"]').text()).toContain("下方为上次结果");
+    expect(
+      wrapper
+        .findAll("button")
+        .find((b) => b.text() === "编辑")!
+        .attributes("disabled"),
+    ).toBeDefined();
+    expect(probe).toHaveBeenCalledTimes(1);
+    await wrapper
+      .findAll("button")
+      .find((button) => button.text() === "重试")!
+      .trigger("click");
+    await flushPromises();
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+    expect(
+      wrapper
+        .findAll("button")
+        .find((b) => b.text() === "编辑")!
+        .attributes("disabled"),
+    ).toBeUndefined();
+    expect(probe).toHaveBeenCalledTimes(2);
+  });
+
+  it("忽略同一资源的旧检查结果", async () => {
+    const probe = stubResources();
+    let resolveOld!: (response: Response) => void;
+    probe.mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveOld = resolve;
+      }),
+    );
+    const wrapper = await mountScenes([scene({ imageUrl: "/scene-maps/yard.png" })]);
+    expect(wrapper.text()).toContain("检查中");
+    Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });
+    window.dispatchEvent(new Event("focus"));
+    await flushPromises();
+    expect(wrapper.text()).toContain("可取得");
+    resolveOld(new Response(null, { status: 404 }));
+    await flushPromises();
+    expect(wrapper.text()).toContain("可取得");
+    expect(wrapper.text()).not.toContain("取不到");
+  });
+
   it("不再提供手动「重新检查」按钮，改为焦点自动刷新", async () => {
     stubResources();
     const wrapper = await mountScenes([scene()]);

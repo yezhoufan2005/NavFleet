@@ -23,6 +23,7 @@ import UiMultiSelect from "@/components/ui/UiMultiSelect.vue";
 import UiFilterBar from "@/components/ui/UiFilterBar.vue";
 import UiFilterField from "@/components/ui/UiFilterField.vue";
 import UiEmptyState from "@/components/ui/UiEmptyState.vue";
+import UiLoading from "@/components/ui/UiLoading.vue";
 import { SEVERITY_BADGE, SEVERITY_LABELS } from "@/lib/severity";
 import { flattenActiveAlerts } from "@/lib/wallView";
 import { compileSearch } from "@/lib/searchQuery";
@@ -357,7 +358,7 @@ const ignoreFiltered = async (): Promise<void> => {
     type: "success",
     action: {
       label: "撤销",
-      handler: () => void disp.unignoreMany(changed),
+      handler: () => void disp.undoDisposition(changed, "unignore"),
     },
   });
 };
@@ -395,23 +396,28 @@ watch(allAlerts, (alerts) => {
 });
 
 /**
- * Ignore the ticked rows (minus any already ignored), then clear the selection. Same undo-toast
- * contract as 忽略当前筛选 — `ignoreMany` returns only what actually landed.
+ * Ignore the ticked rows and keep failed rows selected for retry.
  */
 const ignoreSelected = async (): Promise<void> => {
   const refs = [...selected.value.values()].filter(
     (entry) => disp.dispositionOf(entry.deviceId, entry.id) !== "ignored",
   );
-  selected.value = new Map();
   const changed = await disp.ignoreMany(refs);
+  const remaining = new Map(selected.value);
+  for (const ref of changed) remaining.delete(selectionKey(ref));
+  selected.value = remaining;
   if (!changed.length) return;
-  notify(`已忽略 ${changed.length} 条消息`, {
-    type: "success",
-    action: {
-      label: "撤销",
-      handler: () => void disp.unignoreMany(changed),
+  const failed = refs.length - changed.length;
+  notify(
+    failed ? `已忽略 ${changed.length} 条，${failed} 条可重试` : `已忽略 ${changed.length} 条消息`,
+    {
+      type: "success",
+      action: {
+        label: "撤销",
+        handler: () => void disp.undoDisposition(changed, "unignore"),
+      },
     },
-  });
+  );
 };
 
 /** Claim one message for investigation (认领 / 我来处理). */
@@ -432,13 +438,13 @@ const unignoreOne = (alert: { deviceId: string; id: string }): void => {
  * and a failed or conflicting write already toasts from `useAlertDisposition`).
  */
 const ignoreOne = async (alert: { deviceId: string; id: string }): Promise<void> => {
-  const ok = await disp.ignore(alert.deviceId, alert.id);
-  if (!ok) return;
+  const receipt = await disp.ignore(alert.deviceId, alert.id);
+  if (!receipt) return;
   notify("已忽略 1 条消息", {
     type: "success",
     action: {
       label: "撤销",
-      handler: () => void disp.unignore(alert.deviceId, alert.id),
+      handler: () => void disp.undoDisposition([receipt], "unignore"),
     },
   });
 };
@@ -469,7 +475,7 @@ const clearIgnored = async (): Promise<void> => {
   if (!cleared.length) return;
   notify(`已取消忽略 ${cleared.length} 条消息`, {
     type: "info",
-    action: { label: "撤销", handler: () => void disp.ignoreMany(cleared) },
+    action: { label: "撤销", handler: () => void disp.undoDisposition(cleared, "ignore") },
   });
 };
 
@@ -490,8 +496,7 @@ const {
 );
 
 // Seed the disposition overlay when the page that displays it opens. Any role may read it; only
-// the actions are operator+. Between reads the WS stream keeps it live. Kept out of the global
-// bootstrap so pages that never show messages do not issue the request.
+// the actions are operator+. Between reads the WS stream keeps it live.
 onMounted(() => {
   void fleet.seedDispositions();
 });
@@ -499,40 +504,6 @@ onMounted(() => {
 
 <template>
   <PageHeader title="消息">
-    <template #actions>
-      <!-- 忽略选中 — the ticked rows (see the per-row checkboxes). Explicit counterpart to
-           忽略当前筛选: the operator chose exactly these, possibly across pages. -->
-      <UiButton
-        v-if="isLive && canAck && selectedCount"
-        variant="primary"
-        size="sm"
-        @click="ignoreSelected"
-      >
-        忽略选中 {{ selectedCount }} 条
-      </UiButton>
-
-      <!-- 忽略当前筛选 acts on the whole filtered set, not just the page, with feedback and an
-           undo so the wider scope is safe. -->
-      <UiButton
-        v-if="isLive && canAck && ignorableFiltered.length"
-        variant="secondary"
-        size="sm"
-        @click="ignoreFiltered"
-      >
-        忽略当前筛选 {{ ignorableFiltered.length }} 条
-      </UiButton>
-
-      <!-- Put every ignored message back to 待处理, for when a filter was too broad. -->
-      <UiButton
-        v-if="isLive && canAck && ignoredPresent"
-        variant="secondary"
-        size="sm"
-        @click="clearIgnored"
-      >
-        取消忽略 {{ ignoredPresent }} 条
-      </UiButton>
-    </template>
-
     <AppSectionTabs />
 
     <UiFilterBar>
@@ -618,9 +589,58 @@ onMounted(() => {
       <!-- The live list and its pager are one 分区: grouped at gap-2 (8px) so the pager hugs the
            list, matching 消息史 (AlertHistoryPanel). The rest of the page keeps the 16px rhythm. -->
       <div class="flex flex-col gap-2">
+        <div
+          v-if="
+            canAck &&
+            fleet.dataState === 'ready' &&
+            (selectedCount || ignorableFiltered.length || ignoredPresent)
+          "
+          class="flex flex-wrap items-center gap-2"
+          role="group"
+          aria-label="批量处理消息"
+        >
+          <span v-if="selectedCount" class="mr-1 text-sm text-ink-muted"
+            >已选 {{ selectedCount }} 条（含其他页）</span
+          >
+          <!-- 忽略选中 — the ticked rows (see the per-row checkboxes). Explicit counterpart to
+               忽略当前筛选: the operator chose exactly these, possibly across pages. -->
+          <UiButton v-if="selectedCount" variant="primary" size="sm" @click="ignoreSelected">
+            忽略选中 {{ selectedCount }} 条
+          </UiButton>
+          <UiButton v-if="selectedCount" variant="ghost" size="sm" @click="selected = new Map()">
+            清除选择
+          </UiButton>
+
+          <!-- 忽略当前筛选 acts on the whole filtered set, not just the page, with feedback and an
+               undo so the wider scope is safe. -->
+          <UiButton
+            v-if="!selectedCount && ignorableFiltered.length"
+            variant="secondary"
+            size="sm"
+            @click="ignoreFiltered"
+          >
+            忽略当前筛选 {{ ignorableFiltered.length }} 条
+          </UiButton>
+
+          <!-- Put every ignored message back to 待处理, for when a filter was too broad. -->
+          <UiButton
+            v-if="!selectedCount && ignoredPresent"
+            variant="secondary"
+            size="sm"
+            @click="clearIgnored"
+          >
+            取消忽略 {{ ignoredPresent }} 条
+          </UiButton>
+        </div>
         <!-- A live region: filtering down to nothing has to be announced, not leave a
            blank panel behind. -->
         <FleetUnavailable v-if="fleet.dataState === 'unavailable'" />
+        <UiLoading
+          v-else-if="fleet.dataState === 'loading'"
+          kind="cards"
+          :rows="3"
+          label="正在加载活跃消息"
+        />
         <UiEmptyState v-else-if="!pageRows.length">
           {{ allAlerts.length ? "没有符合当前筛选条件的消息" : "当前车队没有活跃消息" }}
         </UiEmptyState>
@@ -693,11 +713,16 @@ onMounted(() => {
             <!-- Per-row handling controls (operator+). The set shown depends on the state: 待处理
                offers 我来处理 + 忽略; 处理中 offers 释放认领 to the claimant or an admin; 已忽略
                offers 取消忽略. The backend enforces the same rules. -->
-            <div v-if="canAck" class="flex shrink-0 gap-1">
+            <div
+              v-if="canAck"
+              class="flex shrink-0 gap-1"
+              :aria-busy="fleet.isDispositionPending(alert.deviceId, alert.id)"
+            >
               <template v-if="disp.dispositionOf(alert.deviceId, alert.id) === 'unhandled'">
                 <UiButton
                   size="sm"
                   variant="primary"
+                  :disabled="fleet.isDispositionPending(alert.deviceId, alert.id)"
                   :aria-label="`我来处理：${alert.title}`"
                   @click="claimOne(alert)"
                 >
@@ -706,6 +731,7 @@ onMounted(() => {
                 <UiButton
                   size="sm"
                   variant="secondary"
+                  :disabled="fleet.isDispositionPending(alert.deviceId, alert.id)"
                   :aria-label="`忽略消息：${alert.title}`"
                   @click="ignoreOne(alert)"
                 >
@@ -719,6 +745,7 @@ onMounted(() => {
                 "
                 size="sm"
                 variant="secondary"
+                :disabled="fleet.isDispositionPending(alert.deviceId, alert.id)"
                 :aria-label="`释放认领：${alert.title}`"
                 @click="releaseOne(alert)"
               >
@@ -728,6 +755,7 @@ onMounted(() => {
                 v-else-if="disp.dispositionOf(alert.deviceId, alert.id) === 'ignored'"
                 size="sm"
                 variant="secondary"
+                :disabled="fleet.isDispositionPending(alert.deviceId, alert.id)"
                 :aria-label="`取消忽略：${alert.title}`"
                 @click="unignoreOne(alert)"
               >
@@ -780,10 +808,10 @@ onMounted(() => {
  */
 
 /*
- * Ignored rows recede rather than disappear: they are expected/noise, so they stay visible (and
- * filterable) but step back from the firing ones that still need attention.
+ * Ignored rows use a quieter surface while their text and actions retain full contrast.
  */
 .alert-row[data-disposition="ignored"] {
-  opacity: 0.55;
+  background-color: var(--color-surface-sunken);
+  border-color: var(--color-border);
 }
 </style>

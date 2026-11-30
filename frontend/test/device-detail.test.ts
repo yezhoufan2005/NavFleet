@@ -453,14 +453,13 @@ describe("遥测面板", () => {
 describe("找不到设备", () => {
   it("distinguishes a missing device from a fleet that has not arrived", async () => {
     const wrapper = await mountDetail("ghost");
-    expect(wrapper.text()).toContain("找不到这台设备");
-    expect(wrapper.text()).toContain("ghost");
-
-    store.state.realtime.bootstrapPending = true;
-    await flushPromises();
-    // A skeleton in the page's shape, not the not-found message.
     expect(wrapper.find("[data-loading]").exists()).toBe(true);
     expect(wrapper.text()).not.toContain("找不到这台设备");
+
+    seed();
+    await flushPromises();
+    expect(wrapper.text()).toContain("找不到这台设备");
+    expect(wrapper.text()).toContain("ghost");
   });
 });
 

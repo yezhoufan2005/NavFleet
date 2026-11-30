@@ -24,11 +24,13 @@ const {
   modelValue,
   size = "sm",
   invalid = false,
+  ariaInvalid,
 } = defineProps<{
   modelValue: string;
   size?: Size;
   /** Mark the field as failing validation: red border (idle + hover) and `aria-invalid`. */
   invalid?: boolean;
+  ariaInvalid?: boolean | "true" | "false" | "grammar" | "spelling";
 }>();
 
 defineEmits<{ "update:modelValue": [string] }>();
@@ -45,10 +47,12 @@ const SIZES: Record<Size, string> = {
   <input
     :value="modelValue"
     v-bind="$attrs"
-    :aria-invalid="invalid || undefined"
+    :aria-invalid="invalid || ariaInvalid"
     :class="[
       'ui-field rounded-sm border bg-surface-raised text-ink',
-      invalid ? 'border-critical hover:border-critical' : 'border-border-strong hover:border-brand',
+      invalid || ariaInvalid === true || ariaInvalid === 'true'
+        ? 'border-critical hover:border-critical'
+        : 'border-border-strong hover:border-brand',
       'placeholder:text-ink-subtle transition-colors duration-150 ease-standard',
       'disabled:cursor-not-allowed disabled:opacity-55',
       SIZES[size],

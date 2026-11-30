@@ -71,6 +71,43 @@ test.describe("console devices", () => {
     expect(map / main).toBeGreaterThan(0.8);
   });
 
+  test("tablet map keeps its size and gives keyboard access to devices and details", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 900, height: 800 });
+    await page.getByRole("button", { name: "ROS", exact: true }).click();
+    const map = page.locator(".map-surface");
+    await expect(map.getByRole("img", { name: "ROS 场景地图" })).toBeVisible();
+    const initialBox = await map.boundingBox();
+    const toggle = page.getByRole("button", { name: "设备列表", exact: true });
+    const roster = page.getByRole("complementary", { name: "设备列表" });
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect(roster).toBeHidden();
+    await expect(page.getByRole("link", { name: /^打开 .+ 详情$/ })).toBeVisible();
+
+    await toggle.focus();
+    await page.keyboard.press("Enter");
+    await expect(roster).toBeVisible();
+    await expect(roster.getByRole("button", { pressed: true })).toBeFocused();
+    expect(await map.boundingBox()).toEqual(initialBox);
+    await map.getByRole("button", { name: "适应场景" }).click();
+
+    const device = SEEDED_DEVICES[1];
+    const row = roster.getByRole("button", { name: new RegExp(device.deviceName) });
+    await row.focus();
+    await page.keyboard.press("Space");
+    await expect(row).toHaveAttribute("aria-pressed", "true");
+    await page.keyboard.press("Escape");
+    await expect(roster).toBeHidden();
+    await expect(toggle).toBeFocused();
+    expect(await map.boundingBox()).toEqual(initialBox);
+
+    const detail = page.getByRole("link", { name: `打开 ${device.deviceName} 详情` });
+    await detail.focus();
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(new RegExp(`/devices/${device.deviceId}$`));
+  });
+
   test("the scene map opens framed on the whole scene", async ({ page }) => {
     // The devices map opens on 适应场景 (whole scene in frame), so the vehicle sits
     // wherever it is rather than pinned to the centre; 定位设备 is what centres it.

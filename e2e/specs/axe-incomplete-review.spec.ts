@@ -1,7 +1,6 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import type { Page } from "@playwright/test";
-import { signIn, test } from "../support/fixtures";
+import { expect, signIn, test } from "../support/fixtures";
 import { collectIncomplete, type IncompleteFinding } from "../support/axe";
 import { REPO_ROOT } from "../support/harness";
 
@@ -41,10 +40,6 @@ const ROUTES: readonly { path: string; heading: string | RegExp }[] = [
   { path: "/wall", heading: /活跃消息/ },
 ];
 
-const useTheme = async (page: Page, theme: "light" | "dark"): Promise<void> => {
-  await page.addInitScript((value) => window.localStorage.setItem("navfleet:theme", value), theme);
-};
-
 const REPORT_PATH = path.join(REPO_ROOT, "playwright-report", "axe-incomplete.md");
 
 const renderReport = (findings: readonly IncompleteFinding[]): string => {
@@ -78,14 +73,15 @@ test("collect the axe incomplete bucket across every console surface", async ({ 
   test.setTimeout(180_000);
   const findings: IncompleteFinding[] = [];
 
+  await signIn(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
   for (const theme of ["light", "dark"] as const) {
     const label = theme === "dark" ? "深色" : "浅色";
-    await useTheme(page, theme);
-    await signIn(page);
-    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.evaluate((value) => localStorage.setItem("navfleet:theme", value), theme);
 
     for (const route of ROUTES) {
       await page.goto(route.path);
+      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
       await page
         .getByRole("heading", { name: route.heading })
         .first()
