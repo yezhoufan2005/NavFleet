@@ -140,7 +140,7 @@ services:
   # for a container healthcheck would only add a flakier second answer.
 
   mongodb-exporter:
-    image: percona/mongodb_exporter:0.54.0
+    image: percona/mongodb_exporter:0.55.0
     # URI (with the root credential) via env, not a --mongodb.uri flag, so the
     # password stays out of the command baked into `docker inspect` — same posture
     # as the backend's MONGO_URI and the mongo healthcheck's $$-expansion.
