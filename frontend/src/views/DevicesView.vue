@@ -581,7 +581,7 @@ watch(
         v-show="isDesktop || rosterOpen"
         :id="ROSTER_ID"
         ref="roster"
-        class="absolute inset-y-12 left-2 z-10 flex w-64 max-w-[60%] shrink-0 flex-col overflow-hidden rounded-md border border-border bg-surface-raised xl:static xl:max-w-none"
+        class="absolute top-12 left-2 z-10 flex max-h-[calc(100%-6rem)] w-64 max-w-[60%] shrink-0 flex-col overflow-hidden rounded-md border border-border bg-surface-raised xl:static xl:max-h-none xl:max-w-none"
         aria-label="设备列表"
         @keydown.esc="onRosterEscape"
       >

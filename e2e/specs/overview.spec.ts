@@ -56,6 +56,20 @@ test.describe("console overview", () => {
     await expect(page).toHaveURL(new RegExp(`/devices/${SEEDED_ALERTING.deviceId}$`));
   });
 
+  test("keeps the attention list readable across the stacked layout breakpoint", async ({
+    page,
+  }) => {
+    const list = page.locator(".attention-list");
+    const alertingDevice = list.getByRole("link", { name: new RegExp(SEEDED_ALERTING.deviceName) });
+    await expect(alertingDevice).toBeVisible();
+
+    for (const width of [834, 1279, 1280]) {
+      await page.setViewportSize({ width, height: 1000 });
+      await expect.poll(() => list.evaluate((element) => element.clientHeight)).toBeGreaterThan(0);
+      await expect(alertingDevice).toBeInViewport();
+    }
+  });
+
   test("shows both clocks, and neither of them backwards", async ({ page }) => {
     // Subtracting a server timestamp from a browser clock is how a freshness line
     // ends up reading "更新于 -8 秒前", so the relative age is measured on the

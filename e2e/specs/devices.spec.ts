@@ -89,6 +89,8 @@ test.describe("console devices", () => {
     await page.keyboard.press("Enter");
     await expect(roster).toBeVisible();
     await expect(roster.getByRole("button", { pressed: true })).toBeFocused();
+    const rosterBox = await roster.boundingBox();
+    expect(rosterBox!.height).toBeLessThan(initialBox!.height / 2);
     expect(await map.boundingBox()).toEqual(initialBox);
     await map.getByRole("button", { name: "适应场景" }).click();
 
