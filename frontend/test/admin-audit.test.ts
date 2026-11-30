@@ -172,6 +172,65 @@ describe("AuditView", () => {
     expect(wrapper.get("tbody").text()).not.toContain("other");
   });
 
+  it("rejects an impossible date on navigation and ignores the preceding response", async () => {
+    let resolveOld!: (result: { entries: AuditRecord[] }) => void;
+    const audit = vi.spyOn(fleetApi, "getAuditLog").mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveOld = resolve;
+      }),
+    );
+    audit.mockResolvedValue({ entries: [entry({ actor: "current-actor" })] });
+    const router = routerFor();
+    await router.push("/admin/audit?actor=root&from=2026-02-25&to=2026-03-02");
+    const wrapper = mount(AuditView, { global: { plugins: [router] } });
+    await router.push("/admin/audit?actor=root&from=2026-02-30&to=2026-03-02&page=3#logs");
+    resolveOld({ entries: [entry({ actor: "stale-actor" })] });
+    window.dispatchEvent(new Event("focus"));
+    await flushPromises();
+
+    expect(audit).toHaveBeenCalledTimes(1);
+    expect(wrapper.get('[role="alert"]').text()).toBe("请选择有效的起始日期");
+    expect(wrapper.find("tbody").exists()).toBe(false);
+    expect(wrapper.text()).not.toContain("没有符合当前筛选条件");
+
+    await wrapper.get('input[type="date"]').setValue("2026-02-28");
+    await flushPromises();
+    expect(audit).toHaveBeenCalledTimes(2);
+    expect(audit).toHaveBeenLastCalledWith({
+      actor: "root",
+      action: undefined,
+      from: new Date("2026-02-28T00:00:00").toISOString(),
+      to: new Date("2026-03-02T23:59:59.999").toISOString(),
+    });
+    expect(router.currentRoute.value.fullPath).toBe(
+      "/admin/audit?actor=root&from=2026-02-28&to=2026-03-02#logs",
+    );
+    expect(wrapper.get("tbody").text()).toContain("current-actor");
+  });
+
+  it("does not remove the bound while a native date edit is incomplete", async () => {
+    const audit = vi.spyOn(fleetApi, "getAuditLog").mockResolvedValue({ entries: [] });
+    const router = routerFor();
+    await router.push("/admin/audit?from=2026-03-01&to=2026-03-02");
+    const wrapper = mount(AuditView, { global: { plugins: [router] } });
+    const start = wrapper.get<HTMLInputElement>('input[type="date"]');
+    const validity = vi.spyOn(start.element, "validity", "get");
+    const nativeValidity = start.element.validity;
+    validity.mockReturnValue({ ...nativeValidity, badInput: true });
+
+    await start.setValue("");
+    await flushPromises();
+    expect(router.currentRoute.value.query.from).toBe("2026-03-01");
+    expect(audit).toHaveBeenCalledTimes(1);
+
+    validity.mockRestore();
+    await start.setValue("");
+    await flushPromises();
+    expect(router.currentRoute.value.query.from).toBe("");
+    expect(audit).toHaveBeenCalledTimes(2);
+    expect(audit.mock.lastCall?.[0]).not.toHaveProperty("from");
+  });
+
   it("does not replace a restored route with a pending actor draft", async () => {
     const audit = vi.spyOn(fleetApi, "getAuditLog").mockResolvedValue({ entries: [entry()] });
     const router = routerFor();

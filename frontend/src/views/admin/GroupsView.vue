@@ -304,7 +304,12 @@ const formDirty = formSnapshot.dirty;
         }
       "
     >
-      <form class="flex flex-col gap-3" :aria-busy="groupSaving" @submit.prevent="submitGroup">
+      <form
+        novalidate
+        class="flex flex-col gap-3"
+        :aria-busy="groupSaving"
+        @submit.prevent="submitGroup"
+      >
         <UiFormField id="group-name" label="名称" required :error="errors.name">
           <template #default="{ controlAttrs }">
             <UiInput

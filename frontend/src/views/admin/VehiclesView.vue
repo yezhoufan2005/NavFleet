@@ -92,6 +92,7 @@ const fNotes = ref("");
 clearOn(fDeviceId, "deviceId");
 clearOn(fDeviceName, "deviceName");
 clearOn(fMaxLoadKg, "maxLoadKg");
+clearOn(fCommissionedAt, "commissionedAt");
 
 const openCreate = (): void => {
   mode.value = "create";
@@ -169,8 +170,9 @@ const persist = async (next: DeviceConfig[]): Promise<boolean> => {
   }
 };
 
-const submit = async (): Promise<void> => {
+const submit = async (event: SubmitEvent): Promise<void> => {
   formError.value = "";
+  const form = event.currentTarget as HTMLFormElement;
   const id = fDeviceId.value.trim();
   const fieldErrors: Record<string, string> = {};
   if (!id) {
@@ -181,10 +183,17 @@ const submit = async (): Promise<void> => {
   if (!fDeviceName.value.trim()) {
     fieldErrors.deviceName = "请输入名称";
   }
+  // Number and date controls expose an empty value for incomplete input as well as for blanks.
+  const load = form.querySelector<HTMLInputElement>("#vehicle-max-load");
   const loadRaw = fMaxLoadKg.value.trim();
-  if (loadRaw && (!Number.isFinite(Number(loadRaw)) || Number(loadRaw) < 0)) {
+  if (
+    load?.validity.badInput ||
+    (loadRaw && (!Number.isFinite(Number(loadRaw)) || Number(loadRaw) < 0))
+  ) {
     fieldErrors.maxLoadKg = "额定载重需为不小于 0 的数字";
   }
+  const date = form.querySelector<HTMLInputElement>("#vehicle-commissioned-at");
+  if (date?.validity.badInput) fieldErrors.commissionedAt = "请输入完整的投产日期";
   if (report(fieldErrors)) return;
   saving.value = true;
   const entry = buildVehicle();
@@ -346,10 +355,9 @@ const formDirty = formSnapshot.dirty;
       }
     "
   >
-    <form class="flex flex-col gap-3" :aria-busy="saving" @submit.prevent="submit">
+    <form novalidate class="flex flex-col gap-3" :aria-busy="saving" @submit.prevent="submit">
       <UiFormField id="vehicle-device-id" label="设备 ID" required :error="errors.deviceId">
-        <template #label>
-          <span>设备 ID</span>
+        <template #label-action>
           <UiHelpTip :text="FIELD_HELP.vehicle.deviceId" />
         </template>
         <template #default="{ controlAttrs }">
@@ -413,8 +421,7 @@ const formDirty = formSnapshot.dirty;
           />
         </label>
         <UiFormField id="vehicle-max-load" label="额定载重（kg）" :error="errors.maxLoadKg">
-          <template #label>
-            <span>额定载重（kg）</span>
+          <template #label-action>
             <UiHelpTip :text="FIELD_HELP.vehicle.maxLoadKg" />
           </template>
           <template #default="{ controlAttrs }">
@@ -423,16 +430,24 @@ const formDirty = formSnapshot.dirty;
               v-bind="controlAttrs"
               type="number"
               min="0"
+              step="any"
               :disabled="saving"
               :invalid="!!errors.maxLoadKg"
               size="sm"
             />
           </template>
         </UiFormField>
-        <label class="flex flex-col gap-1">
-          <span class="text-sm font-medium text-ink">投产日期</span>
-          <UiInput v-model="fCommissionedAt" type="date" :disabled="saving" size="sm" />
-        </label>
+        <UiFormField id="vehicle-commissioned-at" label="投产日期" :error="errors.commissionedAt">
+          <template #default="{ controlAttrs }">
+            <UiInput
+              v-model="fCommissionedAt"
+              v-bind="controlAttrs"
+              type="date"
+              :disabled="saving"
+              size="sm"
+            />
+          </template>
+        </UiFormField>
       </div>
       <label class="flex flex-col gap-1">
         <span class="text-sm font-medium text-ink">备注</span>

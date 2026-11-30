@@ -30,7 +30,13 @@ import { useLatestRequest } from "@/composables/useLatestRequest";
 import { useAutoRefresh } from "@/composables/useAutoRefresh";
 import { useListPagination } from "@/composables/useListPagination";
 import { ACTION_LABELS, actionLabel, auditObject } from "@/lib/auditLog";
-import { dateInputDaysAgo, dateInputToday, localDayBounds } from "@/lib/dateRange";
+import {
+  applyDateFilterInput,
+  dateFilterInput,
+  dateInputDaysAgo,
+  dateInputToday,
+  localDayBounds,
+} from "@/lib/dateRange";
 
 const route = useRoute();
 const router = useRouter();
@@ -56,8 +62,12 @@ const action = computed(() => readParamList("action"));
 // An absent bound uses the default window; an explicitly empty bound removes it.
 const defaultFrom = dateInputDaysAgo(10);
 const defaultTo = dateInputToday();
-const from = computed(() => (route.query.from === undefined ? defaultFrom : readParam("from")));
-const to = computed(() => (route.query.to === undefined ? defaultTo : readParam("to")));
+const from = computed(() => (route.query.from === undefined ? defaultFrom : route.query.from));
+const to = computed(() => (route.query.to === undefined ? defaultTo : route.query.to));
+const fromInput = computed(() => dateFilterInput(from.value));
+const toInput = computed(() => dateFilterInput(to.value));
+const dateRange = computed(() => localDayBounds(from.value, to.value));
+const dateError = computed(() => dateRange.value.error);
 
 let pendingNavigation:
   { filters: Record<string, string | undefined>; fullPath: string } | undefined;
@@ -114,14 +124,20 @@ let loadedKey: string | undefined;
 const load = async (): Promise<void> => {
   const key = JSON.stringify([actor.value, actionParam.value, from.value, to.value]);
   const isCurrent = latestRequest.begin();
+  const { bounds } = dateRange.value;
+  loadError.value = "";
+  if (!bounds) {
+    status.value = "error";
+    refreshing.value = false;
+    return;
+  }
   refreshing.value = status.value === "ready" || key === loadedKey;
   status.value = refreshing.value ? "ready" : "loading";
-  loadError.value = "";
   try {
     const result = await fleetApi.getAuditLog({
       actor: actor.value || undefined,
       action: actionParam.value || undefined,
-      ...localDayBounds(from.value, to.value),
+      ...bounds,
     });
     if (!isCurrent()) return;
     entries.value = result.entries;
@@ -166,26 +182,39 @@ const formatTime = (iso: string): string => formatDateTime(iso);
           @update:model-value="(value) => setFilters({ action: value.join(',') || undefined })"
         />
       </UiFilterField>
-      <!-- 起 ≤ 止 enforced with native min/max so an inverted range cannot be picked at all. -->
       <UiFilterField label="起始日期">
         <UiInput
-          :model-value="from"
+          :model-value="fromInput"
           type="date"
-          :max="to || undefined"
-          @update:model-value="(value) => setFilters({ from: value })"
+          :max="toInput || undefined"
+          :invalid="Boolean(dateError)"
+          :aria-describedby="dateError ? 'audit-date-error' : undefined"
+          @input="applyDateFilterInput($event, (value) => setFilters({ from: value }))"
         />
       </UiFilterField>
       <UiFilterField label="结束日期">
         <UiInput
-          :model-value="to"
+          :model-value="toInput"
           type="date"
-          :min="from || undefined"
-          @update:model-value="(value) => setFilters({ to: value })"
+          :min="fromInput || undefined"
+          :invalid="Boolean(dateError)"
+          :aria-describedby="dateError ? 'audit-date-error' : undefined"
+          @input="applyDateFilterInput($event, (value) => setFilters({ to: value }))"
         />
       </UiFilterField>
     </UiFilterBar>
 
-    <div v-if="loadError" class="flex flex-wrap items-center gap-2">
+    <div v-if="dateError" class="flex flex-wrap items-center gap-2">
+      <UiErrorState id="audit-date-error">{{ dateError }}</UiErrorState>
+      <UiButton
+        variant="secondary"
+        size="sm"
+        @click="setFilters({ from: undefined, to: undefined })"
+      >
+        重置日期
+      </UiButton>
+    </div>
+    <div v-else-if="loadError" class="flex flex-wrap items-center gap-2">
       <UiErrorState>{{ loadError }}{{ status === "ready" ? "，下方为上次结果" : "" }}</UiErrorState>
       <UiButton variant="secondary" size="sm" @click="load">重试</UiButton>
     </div>

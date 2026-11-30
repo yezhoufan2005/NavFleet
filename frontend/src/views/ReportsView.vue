@@ -52,7 +52,12 @@ import {
   type RangePreset,
 } from "@/lib/reportsView";
 import { loadErrorMessage } from "@/lib/errorMessages";
-import { dateInputFromIso, localDayBounds } from "@/lib/dateRange";
+import {
+  applyDateFilterInput,
+  dateFilterInput,
+  dateInputFromIso,
+  localDayBounds,
+} from "@/lib/dateRange";
 import { summarizeAvailability } from "@navfleet/shared";
 import { vOverflowTitle } from "@/directives/overflowTitle";
 import { textClasses } from "@/lib/uiClasses";
@@ -86,37 +91,28 @@ const range = computed<RangePreset>(() => {
 const deviceFilter = computed(() => readParam("device").split(",").filter(Boolean));
 const deviceKey = computed(() => [...new Set(deviceFilter.value)].sort().join(","));
 
-const customFrom = computed(() => readParam("from"));
-const customTo = computed(() => readParam("to"));
-const isCustom = computed(() => route.query.from !== undefined || route.query.to !== undefined);
-
-const isCalendarDate = (value: string): boolean => {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith("0000")) return false;
-  const date = new Date(`${value}T00:00:00Z`);
-  // JavaScript normalizes some impossible dates instead of rejecting them.
-  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
-};
+const customFrom = computed(() => route.query.from);
+const customTo = computed(() => route.query.to);
+const isCustom = computed(() => customFrom.value !== undefined || customTo.value !== undefined);
+const customDates = computed(() => localDayBounds(customFrom.value, customTo.value));
 const dateError = computed(() => {
   if (!isCustom.value) return "";
-  if (!customFrom.value || !customTo.value) return "请选择起始日期和结束日期";
-  if (!isCalendarDate(customFrom.value) || !isCalendarDate(customTo.value)) {
-    return "请输入有效的起始日期和结束日期";
-  }
-  return customFrom.value > customTo.value ? "起始日期不能晚于结束日期" : "";
+  const { bounds, error } = customDates.value;
+  if (error) return error;
+  return bounds?.from && bounds.to ? "" : "请选择起始日期和结束日期";
 });
 
 // Resolve each preset once per selection. Refresh and retry use the same bounds as the result
 // they can retain; the date inputs and chart axis also use those bounds.
 const reportWindow = computed(() => {
-  if (dateError.value) return null;
   if (isCustom.value) {
-    const { from, to } = localDayBounds(customFrom.value, customTo.value);
-    if (!from || !to) return null;
+    const { bounds } = customDates.value;
+    if (!bounds?.from || !bounds.to) return null;
     return {
-      from,
-      to,
-      bucket: defaultBucketForSpanMs(Date.parse(to) - Date.parse(from)),
-      tag: `${customFrom.value}_${customTo.value}`,
+      from: bounds.from,
+      to: bounds.to,
+      bucket: defaultBucketForSpanMs(Date.parse(bounds.to) - Date.parse(bounds.from)),
+      tag: `${dateFilterInput(customFrom.value)}_${dateFilterInput(customTo.value)}`,
     };
   }
   return {
@@ -139,18 +135,20 @@ const query = computed<ReportQuery | null>(() => {
 });
 
 const effectiveDates = computed(() => {
-  if (isCustom.value) return { from: customFrom.value, to: customTo.value };
+  if (isCustom.value) {
+    return { from: dateFilterInput(customFrom.value), to: dateFilterInput(customTo.value) };
+  }
   const window = reportWindow.value!;
   return { from: dateInputFromIso(window.from), to: dateInputFromIso(window.to) };
 });
 
 const setFilter = (patch: Record<string, string | undefined>): void => {
-  void router.replace({ query: { ...route.query, ...patch } });
+  void router.replace({ query: { ...route.query, ...patch }, hash: route.hash });
 };
 
 const setCustom = (patch: { from?: string; to?: string }): void => {
   // Editing one bound of a preset starts with the other bound already shown in the form.
-  setFilter({ ...effectiveDates.value, ...patch, range: undefined });
+  setFilter({ ...(isCustom.value ? {} : effectiveDates.value), ...patch, range: undefined });
 };
 
 const nameOf = (deviceId: string): string =>
@@ -479,7 +477,7 @@ const EXPORT_ITEM_CLASS =
           :invalid="Boolean(dateError)"
           :aria-describedby="dateError ? 'report-date-error' : undefined"
           aria-label="自定义起始日期"
-          @update:model-value="(value) => setCustom({ from: value })"
+          @input="applyDateFilterInput($event, (value) => setCustom({ from: value }))"
         />
       </UiFilterField>
       <UiFilterField label="结束日期">
@@ -490,7 +488,7 @@ const EXPORT_ITEM_CLASS =
           :invalid="Boolean(dateError)"
           :aria-describedby="dateError ? 'report-date-error' : undefined"
           aria-label="自定义结束日期"
-          @update:model-value="(value) => setCustom({ to: value })"
+          @input="applyDateFilterInput($event, (value) => setCustom({ to: value }))"
         />
       </UiFilterField>
 

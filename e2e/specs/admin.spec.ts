@@ -168,6 +168,65 @@ test.describe("console admin", () => {
     await expect(row).toContainText("长期");
   });
 
+  test("device form shows inline errors and focuses the first invalid field on save", async ({
+    page,
+  }) => {
+    await page.goto("/deploy");
+    await page.getByRole("button", { name: "新增设备" }).click();
+    const dialog = page.getByRole("dialog", { name: "新增设备" });
+    const id = dialog.getByRole("textbox", { name: /设备 ID/ });
+    const name = dialog.getByRole("textbox", { name: /^名称/ });
+    const load = dialog.getByRole("spinbutton", { name: "额定载重（kg）" });
+    const save = dialog.getByRole("button", { name: "保存" });
+
+    await save.click();
+
+    await expect(id).toHaveAccessibleDescription("请输入设备 ID");
+    await expect(name).toHaveAccessibleDescription("请输入名称");
+    await expect(id).toBeFocused();
+
+    await id.fill("e2e-device-validation");
+    await name.fill("校验用设备");
+    await load.fill("-1");
+    await save.click();
+
+    await expect(load).toHaveAttribute("aria-invalid", "true");
+    await expect(load).toHaveAccessibleDescription("额定载重需为不小于 0 的数字");
+    await expect(load).toBeFocused();
+    await load.fill("1.5");
+    await expect(load).not.toHaveAttribute("aria-invalid", "true");
+  });
+
+  test("formation form focuses the group when no device is selected", async ({ page }) => {
+    await page.goto("/deploy/formations");
+    await page.getByRole("button", { name: "新增编队" }).click();
+    const dialog = page.getByRole("dialog", { name: "新增编队" });
+    await dialog.getByRole("textbox", { name: /编队 ID/ }).fill("e2e-formation-validation");
+    await dialog.getByRole("textbox", { name: /^名称/ }).fill("校验用编队");
+    await dialog.getByRole("button", { name: "保存" }).click();
+
+    const devices = dialog.getByRole("group", { name: /^设备/ });
+    await expect(devices).toHaveAccessibleDescription("请至少选择一台设备");
+    await expect(devices).toBeFocused();
+  });
+
+  test("profile form shows and focuses the email error returned by the API", async ({
+    page,
+    browserIssues,
+  }) => {
+    browserIssues.allowHttpFailure(400, /\/api\/auth\/profile$/);
+    await page.goto("/profile");
+    await page.getByRole("button", { name: "编辑资料" }).click();
+    const dialog = page.getByRole("dialog", { name: "编辑资料" });
+    const email = dialog.getByRole("textbox", { name: "邮箱", exact: true });
+    await email.fill("invalid-email");
+    await dialog.getByRole("button", { name: "保存" }).click();
+
+    await expect(email).toHaveAttribute("aria-invalid", "true");
+    await expect(email).toHaveAccessibleDescription("邮箱格式不正确");
+    await expect(email).toBeFocused();
+  });
+
   test("scenes report each configured resource as reachable or not", async ({ page }) => {
     await page.goto("/deploy/scenes");
 

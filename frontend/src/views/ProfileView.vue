@@ -118,10 +118,10 @@ const openEdit = (): void => {
 };
 
 const submitProfile = async (): Promise<void> => {
-  const displayName = fDisplayName.value.trim();
-  if (report(displayName ? {} : { displayName: "显示名不能为空" })) return;
-  saving.value = true;
   editError.value = "";
+  const displayName = fDisplayName.value.trim();
+  if (report(displayName ? {} : { displayName: "请输入显示名" })) return;
+  saving.value = true;
   try {
     const result = await auth.updateProfile({
       displayName,
@@ -813,7 +813,13 @@ watch(editing, (open) => {
         }
       "
     >
-      <form class="flex flex-col gap-3" :aria-busy="saving" @submit.prevent="submitProfile">
+      <!-- Let the profile API return its field-specific email and contact messages. -->
+      <form
+        novalidate
+        class="flex flex-col gap-3"
+        :aria-busy="saving"
+        @submit.prevent="submitProfile"
+      >
         <UiFormField id="profile-display-name" label="显示名" required :error="errors.displayName">
           <template #default="{ controlAttrs }">
             <UiInput

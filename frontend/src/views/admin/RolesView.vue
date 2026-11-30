@@ -284,7 +284,12 @@ const formDirty = formSnapshot.dirty;
         }
       "
     >
-      <form class="flex flex-col gap-3" :aria-busy="roleSaving" @submit.prevent="submitRole">
+      <form
+        novalidate
+        class="flex flex-col gap-3"
+        :aria-busy="roleSaving"
+        @submit.prevent="submitRole"
+      >
         <UiFormField id="role-name" label="名称" required :error="errors.name">
           <template #default="{ controlAttrs }">
             <UiInput

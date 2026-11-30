@@ -597,7 +597,7 @@ const formDirty = formSnapshot.dirty;
         }
       "
     >
-      <form class="flex flex-col gap-3" :aria-busy="saving" @submit.prevent="submitForm">
+      <form novalidate class="flex flex-col gap-3" :aria-busy="saving" @submit.prevent="submitForm">
         <UiFormField
           v-if="mode === 'create'"
           id="user-username"

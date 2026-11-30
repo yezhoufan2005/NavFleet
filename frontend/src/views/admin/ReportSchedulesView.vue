@@ -353,7 +353,7 @@ const formDirty = formSnapshot.dirty;
         }
       "
     >
-      <form class="flex flex-col gap-3" :aria-busy="saving" @submit.prevent="submit">
+      <form novalidate class="flex flex-col gap-3" :aria-busy="saving" @submit.prevent="submit">
         <div class="grid grid-cols-2 gap-3">
           <UiFormField id="schedule-id" label="报表 ID" required :error="errors.id">
             <template #default="{ controlAttrs }">
@@ -382,8 +382,7 @@ const formDirty = formSnapshot.dirty;
         </div>
         <div class="grid grid-cols-2 gap-3">
           <UiFormField id="schedule-time" label="发送时刻" required :error="errors.time">
-            <template #label>
-              <span>发送时刻</span>
+            <template #label-action>
               <UiHelpTip :text="FIELD_HELP.reportSchedule.time" />
             </template>
             <template #default="{ controlAttrs }">
@@ -423,8 +422,7 @@ const formDirty = formSnapshot.dirty;
           :error="errors.smtpEnv"
           help="装 SMTP 连接串的环境变量名；连接串本身不落配置文件"
         >
-          <template #label>
-            <span>SMTP 环境变量名</span>
+          <template #label-action>
             <UiHelpTip :text="FIELD_HELP.reportSchedule.smtpEnv" />
           </template>
           <template #default="{ controlAttrs }">

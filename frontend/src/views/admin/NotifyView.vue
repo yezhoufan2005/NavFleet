@@ -27,7 +27,13 @@ import { useLatestRequest } from "@/composables/useLatestRequest";
 import { useDebouncedText } from "@/composables/useDebouncedText";
 import { useDirtySnapshot } from "@/composables/useDirtySnapshot";
 import { useRoute, useRouter } from "vue-router";
-import { dateInputDaysAgo, dateInputToday, localDayBounds } from "@/lib/dateRange";
+import {
+  applyDateFilterInput,
+  dateFilterInput,
+  dateInputDaysAgo,
+  dateInputToday,
+  localDayBounds,
+} from "@/lib/dateRange";
 import { fleetApi, formatDateTime } from "@/lib/fleet";
 import {
   NOTIFY_CHANNEL_TYPES,
@@ -107,8 +113,12 @@ const search = computed(() => readParam("q"));
 // An absent bound uses the default window; an explicitly empty bound removes it.
 const defaultFrom = dateInputDaysAgo(10);
 const defaultTo = dateInputToday();
-const from = computed(() => (route.query.from === undefined ? defaultFrom : readParam("from")));
-const to = computed(() => (route.query.to === undefined ? defaultTo : readParam("to")));
+const from = computed(() => (route.query.from === undefined ? defaultFrom : route.query.from));
+const to = computed(() => (route.query.to === undefined ? defaultTo : route.query.to));
+const fromInput = computed(() => dateFilterInput(from.value));
+const toInput = computed(() => dateFilterInput(to.value));
+const dateRange = computed(() => localDayBounds(from.value, to.value));
+const dateError = computed(() => dateRange.value.error);
 
 let pendingNavigation:
   { filters: Record<string, string | undefined>; fullPath: string } | undefined;
@@ -205,11 +215,17 @@ const loadLog = async (): Promise<void> => {
   // Only the date window goes to the server. The other filters can use a cached window.
   const key = windowKey.value;
   const isCurrent = logRequest.begin();
+  const { bounds } = dateRange.value;
+  logError.value = "";
+  if (!bounds) {
+    status.value = "error";
+    refreshing.value = false;
+    return;
+  }
   refreshing.value = status.value === "ready" || loadedWindow.value === key;
   status.value = refreshing.value ? "ready" : "loading";
-  logError.value = "";
   try {
-    const log = await fleetApi.getNotifyLog(localDayBounds(from.value, to.value));
+    const log = await fleetApi.getNotifyLog(bounds);
     if (!isCurrent()) return;
     records.value = log.items;
     cappedAt.value = log.truncated ? (log.limit ?? log.items.length) : null;
@@ -699,20 +715,24 @@ const formDirty = formSnapshot.dirty;
       </UiFilterField>
       <UiFilterField label="起始日期">
         <UiInput
-          :model-value="from"
+          :model-value="fromInput"
           type="date"
-          :max="to || undefined"
+          :max="toInput || undefined"
+          :invalid="Boolean(dateError)"
+          :aria-describedby="dateError ? 'notify-date-error' : undefined"
           aria-label="起始日期"
-          @update:model-value="(value) => setFilters({ from: value })"
+          @input="applyDateFilterInput($event, (value) => setFilters({ from: value }))"
         />
       </UiFilterField>
       <UiFilterField label="结束日期">
         <UiInput
-          :model-value="to"
+          :model-value="toInput"
           type="date"
-          :min="from || undefined"
+          :min="fromInput || undefined"
+          :invalid="Boolean(dateError)"
+          :aria-describedby="dateError ? 'notify-date-error' : undefined"
           aria-label="结束日期"
-          @update:model-value="(value) => setFilters({ to: value })"
+          @input="applyDateFilterInput($event, (value) => setFilters({ to: value }))"
         />
       </UiFilterField>
       <UiFilterField label="状态">
@@ -724,7 +744,17 @@ const formDirty = formSnapshot.dirty;
         />
       </UiFilterField>
     </UiFilterBar>
-    <div v-if="logError" class="flex flex-wrap items-center gap-2">
+    <div v-if="dateError" class="flex flex-wrap items-center gap-2">
+      <UiErrorState id="notify-date-error">{{ dateError }}</UiErrorState>
+      <UiButton
+        variant="secondary"
+        size="sm"
+        @click="setFilters({ from: undefined, to: undefined })"
+      >
+        重置日期
+      </UiButton>
+    </div>
+    <div v-else-if="logError" class="flex flex-wrap items-center gap-2">
       <UiErrorState>{{ logError }}{{ status === "ready" ? "，下方为上次结果" : "" }}</UiErrorState>
       <UiButton variant="secondary" size="sm" @click="loadLog">重试发送记录</UiButton>
     </div>
@@ -846,7 +876,12 @@ const formDirty = formSnapshot.dirty;
         }
       "
     >
-      <form class="flex flex-col gap-3" :aria-busy="chSaving" @submit.prevent="submitChannel">
+      <form
+        novalidate
+        class="flex flex-col gap-3"
+        :aria-busy="chSaving"
+        @submit.prevent="submitChannel"
+      >
         <div class="grid grid-cols-2 gap-3">
           <UiFormField id="notify-channel-id" label="渠道 ID" required :error="errors.id">
             <template #default="{ controlAttrs }">

@@ -191,6 +191,30 @@ describe("NotifyView", () => {
     expect(vi.spyOn(fleetApi, "getNotifyConfig")).toHaveBeenCalledTimes(1);
   });
 
+  it("blocks duplicate date parameters and resets to the default window without changing other filters", async () => {
+    const log = vi.spyOn(fleetApi, "getNotifyLog");
+    const wrapper = await mountView(
+      "/admin/notify?from=2026-03-01&to=2026-03-02&to=2026-03-03&status=failed#logs",
+    );
+    expect(log).not.toHaveBeenCalled();
+    expect(wrapper.get('[role="alert"]').text()).toBe("请选择有效的结束日期");
+    expect(wrapper.get('[aria-label="外发渠道"]').text()).toContain(CHANNEL.id);
+    expect(wrapper.find("tbody").exists()).toBe(false);
+
+    await wrapper
+      .findAll("button")
+      .find((button) => button.text() === "重置日期")!
+      .trigger("click");
+    await flushPromises();
+    expect(log).toHaveBeenCalledExactlyOnceWith({
+      from: expect.any(String),
+      to: expect.any(String),
+    });
+    expect(wrapper.vm.$route.fullPath).toBe("/admin/notify?status=failed#logs");
+    expect(wrapper.get("tbody").text()).toContain(RECORD.title);
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+  });
+
   it("queries the server by time window only, defaulting to the last 10 days", async () => {
     const spy = vi.spyOn(fleetApi, "getNotifyLog").mockResolvedValue({ items: [] });
     await mountView("/admin/notify?status=failed&deviceId=agv-1");

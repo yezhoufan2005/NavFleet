@@ -650,7 +650,7 @@ const formDirty = formSnapshot.dirty;
       }
     "
   >
-    <form class="flex flex-col gap-3" :aria-busy="saving" @submit.prevent="submit">
+    <form novalidate class="flex flex-col gap-3" :aria-busy="saving" @submit.prevent="submit">
       <UiFormField id="scene-id" label="场景 ID" required :error="errors.sceneId">
         <template #default="{ controlAttrs }">
           <UiInput
@@ -688,8 +688,7 @@ const formDirty = formSnapshot.dirty;
       </label>
       <div class="grid grid-cols-3 gap-2">
         <UiFormField id="scene-resolution" label="分辨率 m/px" required :error="errors.resolution">
-          <template #label>
-            <span>分辨率 m/px</span>
+          <template #label-action>
             <UiHelpTip :text="FIELD_HELP.scene.resolution" />
           </template>
           <template #default="{ controlAttrs }">
@@ -704,8 +703,7 @@ const formDirty = formSnapshot.dirty;
           </template>
         </UiFormField>
         <UiFormField id="scene-width" label="宽 px" required :error="errors.width">
-          <template #label>
-            <span>宽 px</span>
+          <template #label-action>
             <UiHelpTip :text="FIELD_HELP.scene.width" />
           </template>
           <template #default="{ controlAttrs }">
@@ -720,8 +718,7 @@ const formDirty = formSnapshot.dirty;
           </template>
         </UiFormField>
         <UiFormField id="scene-height" label="高 px" required :error="errors.height">
-          <template #label>
-            <span>高 px</span>
+          <template #label-action>
             <UiHelpTip :text="FIELD_HELP.scene.height" />
           </template>
           <template #default="{ controlAttrs }">

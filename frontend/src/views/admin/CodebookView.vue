@@ -498,11 +498,15 @@ const formDirty = formSnapshot.dirty;
         }
       "
     >
-      <form class="flex flex-col gap-3" :aria-busy="rowSaving" @submit.prevent="submitRow">
+      <form
+        novalidate
+        class="flex flex-col gap-3"
+        :aria-busy="rowSaving"
+        @submit.prevent="submitRow"
+      >
         <div class="grid grid-cols-2 gap-3">
           <UiFormField id="codebook-code" label="报码" required :error="errors.code">
-            <template #label>
-              <span>报码</span>
+            <template #label-action>
               <UiHelpTip :text="FIELD_HELP.codebook.code" />
             </template>
             <template #default="{ controlAttrs }">
@@ -567,8 +571,7 @@ const formDirty = formSnapshot.dirty;
           </label>
         </div>
         <UiFormField id="codebook-description" label="说明" required :error="errors.description">
-          <template #label>
-            <span>说明</span>
+          <template #label-action>
             <UiHelpTip :text="FIELD_HELP.codebook.description" />
           </template>
           <template #default="{ controlAttrs }">
@@ -582,8 +585,7 @@ const formDirty = formSnapshot.dirty;
           </template>
         </UiFormField>
         <UiFormField id="codebook-hint" label="处理建议" required :error="errors.hint">
-          <template #label>
-            <span>处理建议</span>
+          <template #label-action>
             <UiHelpTip :text="FIELD_HELP.codebook.hint" />
           </template>
           <template #default="{ controlAttrs }">
