@@ -21,7 +21,7 @@
  *   row of equipment blocks it, so the KPI band, freshness and alert stream all live
  *   up top and the map takes the slack below.
  */
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
 import GpsMap from "@/components/map/GpsMap.vue";
 import FleetUnavailable from "@/components/FleetUnavailable.vue";
 import { useFleetStore } from "@/stores/fleet";
@@ -49,11 +49,17 @@ const FRESHNESS_DOT: Record<WallTone, string> = {
   warning: "bg-warning",
   critical: "bg-critical",
 };
-const FRESHNESS_WORD: Record<WallTone, string> = {
-  ok: "实时",
-  warning: "数据延迟",
-  critical: "画面可能已冻结",
-};
+const pill = computed<{ tone: WallTone; label: string }>(() => {
+  if (fleet.dataState === "loading") return { tone: "warning", label: "等待车队数据" };
+  if (fleet.dataState === "unavailable") return { tone: "critical", label: "车队数据不可用" };
+  if (freshness.value.tone === "critical") return { tone: "critical", label: "画面可能已冻结" };
+  if (fleet.connection.tone === "critical")
+    return { tone: "critical", label: fleet.connection.label };
+  if (fleet.connection.tone !== "ok") return { tone: "warning", label: fleet.connection.label };
+  return freshness.value.tone === "warning"
+    ? { tone: "warning", label: "数据延迟" }
+    : { tone: "ok", label: "实时" };
+});
 
 const serverTimeLabel = computed(() =>
   fleet.state.serverUpdatedAt ? formatDateTime(fleet.state.serverUpdatedAt) : "--",
@@ -90,34 +96,31 @@ const activeAlerts = computed(() => flattenActiveAlerts(fleet.groupedAlerts));
 const viewport = ref<HTMLElement | null>(null);
 const list = ref<HTMLElement | null>(null);
 const scrolling = ref(false);
-let observer: ResizeObserver | null = null;
-
-const measure = (): void => {
-  const vp = viewport.value;
-  const listEl = list.value;
-  scrolling.value = !!vp && !!listEl && listEl.scrollHeight > vp.clientHeight + 1;
-};
 
 /** Slower with more rows, so per-row dwell stays roughly constant and readable at 2m. */
 const scrollSeconds = computed(() => Math.max(24, activeAlerts.value.length * 6));
 
-onMounted(() => {
-  if (typeof ResizeObserver !== "undefined") {
-    observer = new ResizeObserver(() => measure());
-    if (viewport.value) observer.observe(viewport.value);
-    if (list.value) observer.observe(list.value);
-  }
-  void nextTick(measure);
-});
+// The stream mounts only once there are messages, and remounts after an empty interval.
+watch(
+  [viewport, list],
+  ([vp, listEl], _previous, onCleanup) => {
+    if (!vp || !listEl) {
+      scrolling.value = false;
+      return;
+    }
 
-onBeforeUnmount(() => {
-  observer?.disconnect();
-});
-
-// Re-measure when the set of alerts changes: a burst can push a fitting list into overflow.
-watch(activeAlerts, () => {
-  void nextTick(measure);
-});
+    const measure = (): void => {
+      scrolling.value = listEl.scrollHeight > vp.clientHeight + 1;
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(vp);
+    observer.observe(listEl);
+    onCleanup(() => observer.disconnect());
+  },
+  { flush: "post" },
+);
 </script>
 
 <template>
@@ -128,15 +131,9 @@ watch(activeAlerts, () => {
         <h1 class="wall-fleet-name">{{ fleet.state.fleetName }}</h1>
       </div>
       <div class="wall-freshness">
-        <span class="wall-pill" :class="FRESHNESS_PILL[freshness.tone]">
-          <span class="wall-pill-dot" :class="FRESHNESS_DOT[freshness.tone]" aria-hidden="true" />
-          <span>{{
-            fleet.dataState === "loading"
-              ? "等待车队数据"
-              : fleet.dataState === "unavailable"
-                ? "车队数据不可用"
-                : FRESHNESS_WORD[freshness.tone]
-          }}</span>
+        <span class="wall-pill" :class="FRESHNESS_PILL[pill.tone]" role="status">
+          <span class="wall-pill-dot" :class="FRESHNESS_DOT[pill.tone]" aria-hidden="true" />
+          <span>{{ pill.label }}</span>
         </span>
         <div class="wall-freshness-meta">
           <span class="wall-age">{{ freshness.ageLabel }}</span>
@@ -221,7 +218,7 @@ watch(activeAlerts, () => {
   display: grid;
   grid-template-rows: auto auto minmax(0, 1fr);
   gap: clamp(0.75rem, 1.6vh, 1.75rem);
-  min-height: 100dvh;
+  height: 100dvh;
   /* Extra bottom room on purpose — the lower third of a wall is blocked by the front
      row of equipment, so nothing important is allowed to land there. */
   padding: clamp(1rem, 2.4vh, 2.5rem) clamp(1rem, 2.4vw, 2.5rem) clamp(2.5rem, 9vh, 6rem);

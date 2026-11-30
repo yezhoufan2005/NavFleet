@@ -1,3 +1,4 @@
+import type { WebSocketRoute } from "@playwright/test";
 import { expect, signIn, test } from "../support/fixtures";
 
 /**
@@ -164,6 +165,72 @@ test.describe("console shell", () => {
     // Stamped before the first paint by the inline script in index.html, so this
     // also covers "no flash of the light baseline".
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  });
+
+  test("the wall distinguishes a reconnect from live data and retains its last reading", async ({
+    page,
+  }) => {
+    const connections: WebSocketRoute[] = [];
+    let admitReconnect = true;
+    await page.routeWebSocket("**/ws", (socket) => {
+      connections.push(socket);
+      if (!admitReconnect) void socket.close();
+    });
+    await signIn(page);
+    await page.goto("/wall");
+    const pill = page.locator(".wall-pill");
+    const online = page.locator(".wall-tile").filter({ hasText: "在线设备" });
+    await expect(pill).toHaveText("实时");
+    const lastReading = await online.locator(".wall-tile-value").textContent();
+    expect(lastReading).toMatch(/\d+ \/ \d+/);
+
+    admitReconnect = false;
+    await connections.at(-1)!.close();
+    await expect(pill).toHaveText("重连中");
+    await expect(online.locator(".wall-tile-value")).toHaveText(lastReading!);
+
+    admitReconnect = true;
+    await expect(pill).toHaveText("实时");
+  });
+
+  test("the wall remeasures messages that arrive after an empty interval", async ({ page }) => {
+    let connection: WebSocketRoute | undefined;
+    await page.routeWebSocket("**/ws", (socket) => {
+      connection = socket;
+    });
+    await signIn(page);
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await page.goto("/wall");
+    await expect(page.locator(".wall-pill")).toHaveText("实时");
+
+    const sendSnapshot = (count: number): void => {
+      connection!.send(
+        JSON.stringify({
+          type: "fleet.snapshot",
+          payload: {
+            devices: Array.from({ length: count }, (_unused, index) => ({
+              deviceId: `wall-device-${index}`,
+              online: true,
+              error_code: { code: 5102, info: "路径规划超时" },
+            })),
+          },
+        }),
+      );
+    };
+
+    sendSnapshot(0);
+    await expect(page.getByText("当前无活跃消息")).toBeVisible();
+    sendSnapshot(12);
+    const track = page.locator(".wall-alerts-track");
+    const alertCount = page.locator(".wall-alerts-count");
+    await expect(alertCount).toHaveText("12");
+    await page.setViewportSize({ width: 1920, height: 1800 });
+    await expect(track).not.toHaveClass(/wall-alerts-track--scroll/);
+    await page.setViewportSize({ width: 1920, height: 720 });
+    await expect(track).toHaveClass(/wall-alerts-track--scroll/);
+    await expect(track.locator("ul[aria-hidden='true']")).toHaveCount(1);
+    await page.setViewportSize({ width: 1920, height: 1800 });
+    await expect(track).not.toHaveClass(/wall-alerts-track--scroll/);
   });
 
   test("the wall display renders without the shell", async ({ page }) => {

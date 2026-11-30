@@ -312,7 +312,7 @@ const formDirty = formSnapshot.dirty;
       }
     "
   >
-    <form class="flex flex-col gap-3" :aria-busy="saving" @submit.prevent="submit">
+    <form novalidate class="flex flex-col gap-3" :aria-busy="saving" @submit.prevent="submit">
       <UiFormField id="formation-id" label="编队 ID" required :error="errors.formationId">
         <template #default="{ controlAttrs }">
           <UiInput
@@ -337,15 +337,19 @@ const formDirty = formSnapshot.dirty;
           />
         </template>
       </UiFormField>
-      <fieldset class="flex flex-col gap-1">
+      <fieldset
+        class="flex flex-col gap-1"
+        :data-invalid="errors.deviceIds ? 'true' : undefined"
+        :aria-describedby="errors.deviceIds ? 'formation-devices-error' : undefined"
+        :tabindex="errors.deviceIds ? -1 : undefined"
+      >
         <legend class="text-sm font-medium text-ink">
-          设备 <span class="text-critical-ink">*</span>
+          设备 <span aria-hidden="true" class="text-critical-ink">*</span>
+          <span class="sr-only">（必填）</span>
         </legend>
         <div
           class="flex max-h-40 flex-col gap-1 overflow-auto rounded-sm border p-2"
           :class="errors.deviceIds ? 'border-critical' : 'border-border'"
-          :data-invalid="errors.deviceIds ? 'true' : undefined"
-          :tabindex="errors.deviceIds ? -1 : undefined"
         >
           <label
             v-for="option in deviceOptions"
@@ -361,7 +365,12 @@ const formDirty = formSnapshot.dirty;
             <span class="text-sm text-ink">{{ option.label }}</span>
           </label>
         </div>
-        <p v-if="errors.deviceIds" class="m-0 text-xs text-critical-ink">
+        <p
+          v-if="errors.deviceIds"
+          id="formation-devices-error"
+          class="m-0 text-xs text-critical-ink"
+          role="alert"
+        >
           {{ errors.deviceIds }}
         </p>
       </fieldset>

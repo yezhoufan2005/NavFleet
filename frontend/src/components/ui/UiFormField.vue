@@ -4,6 +4,7 @@
  * supporting text and its validation message.
  *
  * The default slot receives `controlAttrs`; a control forwards them to its focusable element.
+ * The `label-action` slot keeps an interactive help button outside the control's label.
  * Keeping the relationship here prevents admin dialogs from each inventing a different
  * `aria-describedby` chain or forgetting the required marker when an error is present.
  */
@@ -44,11 +45,14 @@ const controlAttrs = computed(() => ({
 
 <template>
   <div class="flex flex-col gap-1.5">
-    <label :for="id" class="flex items-baseline gap-1 text-sm text-ink">
-      <slot name="label">{{ label }}</slot>
-      <span v-if="required" aria-hidden="true" class="text-critical-ink">*</span>
-      <span v-if="required" class="sr-only">（必填）</span>
-    </label>
+    <div class="flex items-baseline gap-1">
+      <label :for="id" class="flex items-baseline gap-1 text-sm text-ink">
+        {{ label }}
+        <span v-if="required" aria-hidden="true" class="text-critical-ink">*</span>
+        <span v-if="required" class="sr-only">（必填）</span>
+      </label>
+      <slot name="label-action" />
+    </div>
     <slot :control-attrs="controlAttrs" />
     <p v-if="help" :id="helpId" class="m-0 text-xs text-ink-muted">
       <slot name="help">{{ help }}</slot>

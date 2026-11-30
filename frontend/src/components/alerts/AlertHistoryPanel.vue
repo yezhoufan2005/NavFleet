@@ -14,7 +14,7 @@
  */
 import UiLoading from "@/components/ui/UiLoading.vue";
 import UiBusyRegion from "@/components/ui/UiBusyRegion.vue";
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
 import { RouterLink, useRoute } from "vue-router";
 import CategoryBarChart from "@/components/charts/CategoryBarChart.vue";
 import StackedBarChart from "@/components/charts/StackedBarChart.vue";
@@ -24,6 +24,7 @@ import PieChart from "@/components/charts/PieChart.vue";
 import UiButton from "@/components/ui/UiButton.vue";
 import UiListPagination from "@/components/ui/UiListPagination.vue";
 import UiEmptyState from "@/components/ui/UiEmptyState.vue";
+import UiErrorState from "@/components/ui/UiErrorState.vue";
 import { useAuth } from "@/composables/useAuth";
 import { useLatestRequest } from "@/composables/useLatestRequest";
 import { ADMIN_AREA_CAPABILITIES } from "@/router";
@@ -45,6 +46,7 @@ import { compileSearch } from "@/lib/searchQuery";
 import { loadErrorMessage } from "@/lib/errorMessages";
 import { localDayBounds, dateInputDaysAgo } from "@/lib/dateRange";
 
+const emit = defineEmits<{ resetDates: [] }>();
 const route = useRoute();
 const { can } = useAuth();
 const canViewSystemStatus = computed(() => ADMIN_AREA_CAPABILITIES.some(can));
@@ -80,13 +82,19 @@ const onsetMs = (record: AlertRecord): number =>
 
 const load = async (): Promise<void> => {
   const isCurrent = latestRequest.begin();
+  const { bounds } = dateRange.value;
+  if (!bounds) {
+    status.value = "error";
+    refreshing.value = false;
+    return;
+  }
   if (status.value === "ready") refreshing.value = true;
   else status.value = "loading";
   errorMessage.value = "";
   try {
     const payload = await fleetApi.getAlerts({
       status: "cleared",
-      ...queryWindow.value,
+      ...bounds,
       limit: HISTORY_LIMIT,
       // One device: asked of the server, so the row cap applies to that vehicle's history rather
       // than to the fleet's latest — a quiet vehicle's older records were otherwise cut off and
@@ -109,8 +117,6 @@ const load = async (): Promise<void> => {
     errorMessage.value = loadErrorMessage(error, "消息历史加载失败，请稍后重试");
   }
 };
-
-onMounted(() => void load());
 
 // ── Filters, read from the URL that AlertsView's shared bar writes ────────────────────────
 const readParam = (key: string): string => {
@@ -135,17 +141,15 @@ const serverDevice = computed(() => (deviceFilter.value.length === 1 ? deviceFil
 /**
  * Onset window (`from`/`to`, `YYYY-MM-DD`) — the one filter applied **server-side**, unlike
  * severity/device/search which narrow the fetched page in the browser. Without it the query
- * returns the most-recent page of cleared alerts (the server's row cap), so a window is the only way to reach a
- * past period whose rows are older than that page. Bounds are independent (either or both) and
- * expanded to day edges; the bar's native min/max keeps 起 ≤ 止. Changing it re-queries (below).
+ * returns the most-recent page of cleared alerts (the server's row cap). An empty start keeps the
+ * default lookback; an empty end leaves the upper bound open.
  */
-const fromParam = computed(() => readParam("from"));
-const toParam = computed(() => readParam("to"));
-const queryWindow = computed<{ from?: string; to?: string }>(() => {
-  const defaults = localDayBounds(fromParam.value || dateInputDaysAgo(HISTORY_DAYS), toParam.value);
-  return defaults;
-});
-watch([fromParam, toParam, serverDevice], () => void load());
+const fromParam = computed(() => route.query.from || "");
+const toParam = computed(() => route.query.to || "");
+const dateRange = computed(() =>
+  localDayBounds(fromParam.value || dateInputDaysAgo(HISTORY_DAYS), toParam.value),
+);
+watch([dateRange, serverDevice], () => void load(), { immediate: true });
 
 /**
  * The fleet's current device names, keyed by id. Built from a signature string so it changes only
@@ -309,8 +313,13 @@ const pageRows = computed(() =>
 </script>
 
 <template>
+  <div v-if="dateRange.error" class="flex flex-wrap items-center gap-2">
+    <UiErrorState>{{ dateRange.error }}</UiErrorState>
+    <UiButton variant="secondary" size="sm" @click="emit('resetDates')">重置日期</UiButton>
+  </div>
+
   <!-- First load: the page's shape — the stat band, a chart row, the list. -->
-  <div v-if="status === 'loading'" class="flex flex-col gap-4">
+  <div v-else-if="status === 'loading'" class="flex flex-col gap-4">
     <UiLoading kind="cards" :columns="4" :rows="1" label="正在加载消息历史" />
     <UiLoading kind="block" class="h-64" />
     <UiLoading :columns="6" />

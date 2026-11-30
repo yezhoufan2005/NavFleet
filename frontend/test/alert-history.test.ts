@@ -128,6 +128,31 @@ describe("the onset window (server-side, )", () => {
     });
   });
 
+  it("rejects a reversed window and restores the valid selection on back", async () => {
+    const alerts = vi.spyOn(fleetApi, "getAlerts");
+    const wrapper = await mountPanel("?from=2026-03-01&to=2026-03-02");
+    await router.push("/?from=2026-03-03&to=2026-03-02");
+    await flushPromises();
+
+    expect(alerts).toHaveBeenCalledTimes(1);
+    expect(wrapper.get('[role="alert"]').text()).toBe("起始日期不能晚于结束日期");
+    expect(wrapper.find(".pie-stub").exists()).toBe(false);
+
+    router.back();
+    await flushPromises();
+    expect(alerts).toHaveBeenCalledTimes(2);
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+    expect(wrapper.get(".pie-stub").attributes("data-count")).toBe("3");
+  });
+
+  it("keeps the same server window when client-side filters change", async () => {
+    const alerts = vi.spyOn(fleetApi, "getAlerts");
+    await mountPanel("?from=2026-03-01&to=2026-03-02");
+    await router.push("/?from=2026-03-01&to=2026-03-02&severity=warning&q=power");
+    await flushPromises();
+    expect(alerts).toHaveBeenCalledTimes(1);
+  });
+
   it("re-queries the endpoint when the window changes", async () => {
     const spy = vi.spyOn(fleetApi, "getAlerts").mockResolvedValue({ items: [] });
     await mountPanel();

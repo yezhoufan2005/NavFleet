@@ -147,6 +147,8 @@ describe("the freshness indicator", () => {
     vi.useFakeTimers();
     try {
       store.ingestPayload(snapshot([device()]), "api");
+      store.state.realtime.apiReady = true;
+      store.state.realtime.linkStatus = "open";
       const wrapper = await mountWall();
       // Fresh at ingest.
       expect(wrapper.find(".wall-age").text()).toMatch(/0 秒前/);

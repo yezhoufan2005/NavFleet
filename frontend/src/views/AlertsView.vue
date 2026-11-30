@@ -36,7 +36,12 @@ import { useAuth } from "@/composables/useAuth";
 import { useDebouncedText } from "@/composables/useDebouncedText";
 import { useNotifications } from "@/composables/useNotifications";
 import { formatDateTime } from "@/lib/fleet";
-import { dateInputDaysAgo, dateInputToday } from "@/lib/dateRange";
+import {
+  applyDateFilterInput,
+  dateFilterInput,
+  dateInputDaysAgo,
+  dateInputToday,
+} from "@/lib/dateRange";
 import { ALERT_DISPOSITION_LABELS, type AlertDisposition, type Severity } from "@navfleet/shared";
 
 /**
@@ -114,22 +119,19 @@ const search = computed(() => readParam("q"));
 /**
  * Onset window for 消息史 (history tab only). Server-side (see `AlertHistoryPanel`), so it reaches
  * cleared alerts older than the endpoint's most-recent page — the live tab reads the store and has
- * no history to window, hence these inputs show only when `!isLive`. Independent bounds; native
- * min/max keeps 起 ≤ 止.
+ * no history to window, hence these inputs show only when `!isLive`.
  */
-const fromDate = computed(() => readParam("from"));
-const toDate = computed(() => readParam("to"));
+const fromDate = computed(() => route.query.from);
+const toDate = computed(() => route.query.to);
 
 /**
  * What the 起止 inputs display on the 消息史 tab: the typed bounds, or — when a bound is left
- * empty — the default window `AlertHistoryPanel` actually queries (the last 10 days ending now),
- * so the default is visible rather than an empty box. Display only; an empty URL param still
- * means "use the default", the panel's own `HISTORY_DAYS`.
+ * empty — the default window. The end date is display-only unless it is in the URL.
  */
 const HISTORY_DEFAULT_DAYS = 10;
 const effectiveDates = computed<{ from: string; to: string }>(() => ({
-  from: fromDate.value || dateInputDaysAgo(HISTORY_DEFAULT_DAYS),
-  to: toDate.value || dateInputToday(),
+  from: dateFilterInput(fromDate.value || dateInputDaysAgo(HISTORY_DEFAULT_DAYS)),
+  to: dateFilterInput(toDate.value || dateInputToday()),
 }));
 /**
  * Handling-state filter (处置态): one of the four segments 全部 / 待处理 / 处理中 / 已忽略. Empty =
@@ -168,11 +170,13 @@ const isLive = computed(() => view.value === "live");
 
 /** Writes only what differs from the default, so a clean view has a clean URL. */
 const setQuery = (patch: Record<string, string | null>): void => {
-  const next: Record<string, string> = {};
-  for (const [key, value] of Object.entries({ ...route.query, ...patch })) {
-    if (typeof value === "string" && value !== "") next[key] = value;
+  const next = { ...route.query };
+  // An unrelated filter must not silently drop a malformed date parameter.
+  for (const [key, value] of Object.entries(patch)) {
+    if (value) next[key] = value;
+    else delete next[key];
   }
-  void router.replace({ query: next });
+  void router.replace({ query: next, hash: route.hash });
 };
 
 const setFilter = (patch: Record<string, string | null>): void => {
@@ -547,26 +551,24 @@ onMounted(() => {
         />
       </UiFilterField>
 
-      <!--
-        起止时间：仅 消息史 有（实时页读 store、没有历史可窗）。服务端过滤，能取到最近一页之外的
-        旧记录。起 ≤ 止 由原生 min/max 约束；两端独立可选。
-      -->
-      <UiFilterField v-if="!isLive" label="起始时间">
+      <UiFilterField v-if="!isLive" label="起始日期">
         <UiInput
           type="date"
           :model-value="effectiveDates.from"
           :max="effectiveDates.to || undefined"
+          :invalid="Boolean(fromDate && !effectiveDates.from)"
           aria-label="起始日期"
-          @update:model-value="(value) => setFilter({ from: value || null })"
+          @input="applyDateFilterInput($event, (value) => setFilter({ from: value || null }))"
         />
       </UiFilterField>
-      <UiFilterField v-if="!isLive" label="结束时间">
+      <UiFilterField v-if="!isLive" label="结束日期">
         <UiInput
           type="date"
           :model-value="effectiveDates.to"
           :min="effectiveDates.from || undefined"
+          :invalid="Boolean(toDate && !effectiveDates.to)"
           aria-label="结束日期"
-          @update:model-value="(value) => setFilter({ to: value || null })"
+          @input="applyDateFilterInput($event, (value) => setFilter({ to: value || null }))"
         />
       </UiFilterField>
 
@@ -583,7 +585,7 @@ onMounted(() => {
       </UiFilterField>
     </UiFilterBar>
 
-    <AlertHistoryPanel v-if="!isLive" />
+    <AlertHistoryPanel v-if="!isLive" @reset-dates="setFilter({ from: null, to: null })" />
 
     <template v-else>
       <!-- The live list and its pager are one 分区: grouped at gap-2 (8px) so the pager hugs the

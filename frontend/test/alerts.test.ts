@@ -964,6 +964,30 @@ describe("the 消息史 tab", () => {
     expect(severities.map((option) => option.value)).toEqual(["critical", "warning", "notice"]);
   });
 
+  it("keeps a duplicate date invalid through other filter edits until dates are reset", async () => {
+    const alerts = vi.spyOn(fleetApi, "getAlerts");
+    const clearedCalls = () => alerts.mock.calls.filter(([query]) => query?.status === "cleared");
+    const wrapper = await mountAlerts("/history?from=2026-03-01&from=2026-03-02#logs");
+    expect(wrapper.get('[role="alert"]').text()).toBe("请选择有效的起始日期");
+    expect(clearedCalls()).toHaveLength(0);
+
+    severitySelect(wrapper).vm.$emit("update:modelValue", ["warning"]);
+    await flushPromises();
+    expect(router.currentRoute.value.query.from).toEqual(["2026-03-01", "2026-03-02"]);
+    expect(clearedCalls()).toHaveLength(0);
+
+    await wrapper
+      .findAll("button")
+      .find((button) => button.text() === "重置日期")!
+      .trigger("click");
+    await flushPromises();
+    expect(router.currentRoute.value.fullPath).toBe("/alerts/history?severity=warning#logs");
+    expect(clearedCalls()).toEqual([
+      [{ status: "cleared", limit: 10000, from: expect.any(String) }],
+    ]);
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+  });
+
   it("在消息史默认把最近 10 天窗口回填到起止输入，而不是留空", async () => {
     vi.spyOn(fleetApi, "getAlerts").mockResolvedValue({ items: [] });
     const wrapper = await mountAlerts();
