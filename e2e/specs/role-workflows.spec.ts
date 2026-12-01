@@ -10,7 +10,9 @@ const createAccount = async (
   kiosk = false,
 ) => {
   await expect(await request.post("/api/auth/login", { data: ADMIN })).toBeOK();
-  const account = { username: `e2e-${role}-${randomUUID()}`, password: `a1-${randomUUID()}` };
+  // UUID v4 supplies a digit. Append a letter to meet the password policy even
+  // if every random hex digit happens to be numeric.
+  const account = { username: `e2e-${role}-${randomUUID()}`, password: randomUUID().concat("a") };
   await expect(await request.post("/api/v1/users", { data: { ...account, role, kiosk } })).toBeOK();
   return account;
 };
