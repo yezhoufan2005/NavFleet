@@ -112,7 +112,7 @@ SEMANTIC = [
     # critical＝danger（红）。红能扛白字，两主题 contrast 都用白。
     ("critical", "#cf222e", "#c93c37"),  # danger.emphasis / dark_dimmed danger.emphasis
     ("critical-contrast", "#ffffff", "#ffffff"),
-    ("critical-ink", "#d1242f", "#f47067"),  # danger.fg（深色用更亮的 red.3 以过 wash 对比）
+    ("critical-ink", "#d1242f", "#ff7b72"),  # 错误文字需要同时满足卡片与告警薄底的对比度
     ("critical-wash", "#ffebe9", "#2e2124"),
     # offline＝中性灰。深色实心用 gray.5(#545d68) 才扛得住白字。
     ("offline", "#6e7781", "#545d68"),
@@ -158,6 +158,16 @@ CHART = [
     ("chart-6", "#008300", "#008300"),  # green
     ("chart-7", "#4a3aa7", "#9085e9"),  # violet
     ("chart-8", "#e34948", "#e66767"),  # red
+    ("chart-9", "#1098ad", "#3ab7cc"),
+    ("chart-10", "#8250df", "#a371f7"),
+]
+
+HEAT = [
+    ("heat-0", "#ebedf0", "#161b22"),
+    ("heat-1", "#9be9a8", "#0e4429"),
+    ("heat-2", "#40c463", "#006d32"),
+    ("heat-3", "#30a14e", "#26a641"),
+    ("heat-4", "#216e39", "#39d353"),
 ]
 
 # 图表的坐标轴与网格。它们是**非文本 UI**，WCAG 1.4.11 要 3:1 而不是 4.5:1，所以不进
@@ -308,6 +318,9 @@ def semantic_css(index):
     lines.append("    /* 图表：系列色为字面值，坐标轴/网格取自 ramp。 */")
     lines += [f"    --color-{r[0]}: {r[index]};" for r in CHART]
     lines += [f"    --color-{r[0]}: var(--color-{r[index]});" for r in CHART_FRAME]
+    lines.append("")
+    lines.append("    /* 消息史热力图顺序色阶，由低到高。 */")
+    lines += [_color_decl(r[0], r[index]) for r in HEAT]
     lines.append("")
     lines.append("    /* 地图：ros-* 为原值搬迁的字面值，网格/比例尺取自 ramp。 */")
     lines += [f"    --color-{r[0]}: {r[index]};" for r in MAP]

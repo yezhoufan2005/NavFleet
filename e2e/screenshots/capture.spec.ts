@@ -20,11 +20,11 @@
 import { test, expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { ADMIN, REPO_ROOT, THEME_KEY } from "../support/harness";
 import { buildSeedFrames, SEEDED_DEVICES } from "../support/seed";
 
-const OUT_DIR = join(REPO_ROOT, "docs", "screenshots");
+const OUT_DIR = resolve(REPO_ROOT, process.env.NAVFLEET_SCREENSHOT_DIR || "docs/screenshots");
 const [firstDevice] = SEEDED_DEVICES;
 
 /** Let the shell settle (fonts, layout, any chart paint) before the shutter. */

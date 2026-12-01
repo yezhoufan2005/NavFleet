@@ -6,9 +6,9 @@ The project applies these practices:
 
 - Keyboard navigation and visible focus indicators are part of the shared shell and UI primitives.
 - Dynamic loading, errors and empty results use distinct accessible states.
-- Historical charts offer data tables with native column headers. Live device curves expose the latest available reading and its timestamp.
+- Historical and live device charts offer data tables with native column headers. Live device curves also expose the latest available reading and its timestamp.
 - Semantic severity and handling labels accompany colour and visual status cues.
-- Playwright plus axe-core checks serious and critical violations on representative console routes in light and dark themes at four viewport widths.
+- Playwright plus axe-core checks serious and critical violations in light and dark themes. The suite checks all product routes at 1440 px, and checks representative routes at 1024, 1920 and 2560 px. Separate cases cover the open navigation drawer, account menu and an invalid formation form.
 - The map canvas has a separate contrast check because canvas-drawn graphics are outside the normal DOM contrast audit.
 
 The automated accessibility suite is run with:

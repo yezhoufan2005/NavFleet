@@ -24,7 +24,7 @@ NavFleet（智能车队监控平台）是一个面向 AGV、巡检车、无人�
 - Vite
 - vue-router（**web history**）+ Pinia（状态库）
 - Tailwind v4（明暗双主题，CSS 变量令牌 + `data-theme`）+ Reka UI（无样式可访问组件）
-- ECharts（懒加载，只有「曲线 / 历史回放」两个 tab 会取）
+- ECharts（在设备曲线、回放、消息史及报表中按需加载）
 - 高德地图 JS API，需要配置浏览器 Key
 - 自定义点云、场景地图和路网渲染逻辑
 - Vitest 单元测试
@@ -333,19 +333,18 @@ REST 访问层与快照归一化在 `src/lib/fleet/`（`fleetApi.ts` / `fleetNor
 
 ### `src/router/` 与 `src/views/`
 
-产品路由（web history，共 20 条具名叶子路由，按七个一级分区组织）：
+产品路由使用 web history，按七个一级分区组织：
 
 - **总览** `/`
-- **设备** `/devices`（列表 ⇄ 地图两个视图）· `/devices/:deviceId` 设备详情（实时 / 曲线 / 历史回放 / 告警史四个 tab）
-- **消息** `/alerts` · `/alerts/history` 告警史 · `/alerts/rules` 告警规则
+- **设备** `/devices`（列表 ⇄ 地图）· 设备详情 `/devices/:deviceId`（实时）、`/charts`（曲线）、`/playback`（回放）、`/alerts`（消息史，后三个均为设备详情子路径）
+- **消息** `/alerts` · `/alerts/history` 消息史 · `/alerts/rules` 消息规则
 - **报表** `/reports` · `/reports/schedules` 定时报表
 - **用户** `/access` 账号 · `/access/roles` 角色 · `/access/groups` 用户组
-- **部署** `/deploy` 车辆 · `/deploy/formations` 编队 · `/deploy/scenes` 场景 · `/deploy/codebook` 报码字典
+- **部署** `/deploy` 设备 · `/deploy/formations` 编队 · `/deploy/scenes` 场景 · `/deploy/codebook` 报码字典
 - **系统** `/system` 状态 · `/system/audit` 审计 · `/system/notify` 外发
 - `/profile` 个人中心 · `/wall` 大屏值班 · 其余落 404
 
-原 `管理` hub（`/admin/*`）与 `/alert-history` 已拆解为上述七个分区并降为重定向（完整映射见
-README「页面地图」）。另有开发专用的 `/__charts-perf`（仅 dev / `VITE_CHART_PERF`）。
+已保留的 `/admin`、部分 `/admin/*` 与 `/alert-history` 旧地址在[路由表](frontend/src/router/index.ts)中映射。另有开发专用的 `/__charts-perf`（仅 dev / `VITE_CHART_PERF`）。
 
 `guards.ts` 是鉴权守卫，在 import 时注册 —— 所以它读的会话状态必须能在 Pinia 实例之外使用，
 这正是 `useAuth` 用模块级 `reactive` 单例而不是 store 的原因。
@@ -361,7 +360,7 @@ README「页面地图」）。另有开发专用的 `/__charts-perf`（仅 dev /
 | `ui/`     | `UiButton` / `UiSelect` / `UiInput` / `UiCard` / `UiFormField` / `UiErrorState` / `UiPager` / `UiSegmented` / `UiConfirmDialog` / `UiSkeleton` / `UiSoundIcon` 等基元 |
 | `map/`    | `GpsMap.vue`（高德）与 `SceneMap.vue`（栅格 / 点云 / Lanelet2 三合一）                                                                                                |
 | `device/` | 设备详情的四个 tab 与设备行卡片                                                                                                                                       |
-| `charts/` | ECharts 封装与 `timeSeriesOption`，**懒加载**：只有曲线/回放两个 tab 会取                                                                                             |
+| `charts/` | ECharts 封装与 `timeSeriesOption`，**懒加载**：设备曲线、回放、消息史及报表按需加载                                                                                   |
 
 `SceneMap.vue` 承担三类场景底图（栅格 / 矢量图片、路网、点云），不只是 ROS 栅格。缩放 / 拖拽 / 视角持久化抽在 `useSvgViewport` 与
 `useSceneViewportPersistence`。
