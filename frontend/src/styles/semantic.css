@@ -65,7 +65,7 @@
   --color-chart-grid: var(--color-slate-200);
   --color-chart-axis: var(--color-slate-400);
 
-  /* 消息史日期×小时热力图的绿色顺序色阶，低→高（参考 GitHub 贡献格）。深色自成一套，低格不发黑。 */
+  /* 消息史热力图顺序色阶，由低到高。 */
   --color-heat-0: #ebedf0;
   --color-heat-1: #9be9a8;
   --color-heat-2: #40c463;
@@ -120,7 +120,7 @@
     --color-warning-wash: #2b2517;
     --color-critical: #c93c37;
     --color-critical-contrast: #ffffff;
-    --color-critical-ink: #f47067;
+    --color-critical-ink: #ff7b72;
     --color-critical-wash: #2e2124;
     --color-offline: #545d68;
     --color-offline-contrast: #ffffff;
@@ -145,6 +145,7 @@
     --color-chart-grid: var(--color-slate-700);
     --color-chart-axis: var(--color-slate-500);
 
+    /* 消息史热力图顺序色阶，由低到高。 */
     --color-heat-0: #161b22;
     --color-heat-1: #0e4429;
     --color-heat-2: #006d32;
@@ -199,7 +200,7 @@
   --color-warning-wash: #2b2517;
   --color-critical: #c93c37;
   --color-critical-contrast: #ffffff;
-  --color-critical-ink: #f47067;
+  --color-critical-ink: #ff7b72;
   --color-critical-wash: #2e2124;
   --color-offline: #545d68;
   --color-offline-contrast: #ffffff;
@@ -224,6 +225,7 @@
   --color-chart-grid: var(--color-slate-700);
   --color-chart-axis: var(--color-slate-500);
 
+  /* 消息史热力图顺序色阶，由低到高。 */
   --color-heat-0: #161b22;
   --color-heat-1: #0e4429;
   --color-heat-2: #006d32;
