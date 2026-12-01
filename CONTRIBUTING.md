@@ -78,6 +78,7 @@ npm run dev:backend             # 后端 dev（tsx watch）
 npm run dev:frontend            # 控制台 dev（vite，:7070）
 npm run sim -- live             # 演示车队实时上报（需本机 broker；先 catchup 才有历史）
 npm run screenshots             # 逐页截图到 docs/screenshots/（独立 Playwright 配置，不进 CI）
+NAVFLEET_SCREENSHOT_DIR=/tmp/navfleet-shots npm run screenshots  # 输出到单独目录
 ```
 
 一键起前后端用 `scripts/dev.sh`。

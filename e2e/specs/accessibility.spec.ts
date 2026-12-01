@@ -55,6 +55,21 @@ const ROUTES: readonly { path: string; heading: string | RegExp }[] = [
   { path: "/wall", heading: /活跃消息/ },
 ];
 
+// Audit the remaining leaf routes at the representative desktop width in both themes.
+const DESKTOP_ROUTES = [
+  { path: "/devices/agv-a03/charts", heading: /a03/i },
+  { path: "/alerts/rules", heading: "消息" },
+  { path: "/reports/schedules", heading: "报表" },
+  { path: "/access/roles", heading: "用户" },
+  { path: "/access/groups", heading: "用户" },
+  { path: "/deploy", heading: "部署" },
+  { path: "/deploy/formations", heading: "部署" },
+  { path: "/deploy/codebook", heading: "部署" },
+  { path: "/system/audit", heading: "系统" },
+  { path: "/system/notify", heading: "系统" },
+  { path: "/profile", heading: "个人中心" },
+] as const;
+
 /**
  * The viewport scale, both ends included. `wall` (2560) is where the large type scale is
  * meant to take over, and 1024 is the first width where the sidebar is still a rail.
@@ -112,8 +127,10 @@ for (const theme of ["light", "dark"] as const) {
           height: viewport.height,
         });
 
-        for (const route of ROUTES) {
+        const routes = viewport.width === 1440 ? [...ROUTES, ...DESKTOP_ROUTES] : ROUTES;
+        for (const route of routes) {
           await page.goto(route.path);
+          await expect(page).toHaveURL((url) => url.pathname === route.path);
           await expect(page.getByRole("heading", { name: route.heading }).first()).toBeVisible();
           await expectAccessible(page, `${route.path} @ ${viewport.label} — ${label}`);
         }
@@ -136,6 +153,13 @@ for (const theme of ["light", "dark"] as const) {
       await page.getByRole("button", { name: /admin/ }).click();
       await expect(page.getByRole("menu")).toBeVisible();
       await expectAccessible(page, `会话菜单打开 — ${label}`);
+
+      await page.goto("/deploy/formations");
+      await page.getByRole("button", { name: "新增编队" }).click();
+      const dialog = page.getByRole("dialog", { name: "新增编队" });
+      await dialog.getByRole("button", { name: "保存" }).click();
+      await expect(dialog.getByText("请输入编队 ID")).toBeVisible();
+      await expectAccessible(page, `编队编辑校验 — ${label}`);
     });
   });
 }
