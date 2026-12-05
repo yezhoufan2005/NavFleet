@@ -1,11 +1,7 @@
 /**
- * 定时报表的邮件正文与附件构造——**纯函数，不碰 db / 不读 `Date.now()` / 不发送**。
- *
- * 输入是服务端的两个聚合报表（在线率/电量 + 消息统计），输出一封邮件的 `subject`/`text`/`html` 与
- * 一份在线率 CSV 附件。抽成纯函数的理由和图表 option builder、报表页纯逻辑一样：HTML 转义、KPI 汇总
- * 的样本加权与零除、CSV 转义——机检看不出对错，钉在单测里最稳。scheduler 只负责取数、算收件人、发送。
- *
- * 附件 CSV 与控制台导出是同一个 `buildAvailabilityCsv`（shared），两边写出同一种文件。
+ * Pure scheduled-report content builder: no database, clock lookup or sending.
+ * Keep HTML escaping, duration-weighted online summary, sample-weighted charge and CSV escaping
+ * testable independently of the scheduler. The CSV uses the same shared builder as console export.
  */
 
 import { buildAvailabilityCsv, REPORT_RANGE_LABELS, summarizeAvailability } from "@navfleet/shared";
@@ -13,18 +9,21 @@ import type { AlertStatsReport, AvailabilityReport, ReportRangePreset } from "@n
 import { formatInstantInZone } from "../localTime";
 import type { EmailAttachment } from "../notify/email";
 
-/** deviceId → 展示名；取不到名字时回退 id（告警/聚合文档只带 id）。 */
+/**
+ * Resolve device names from ids; callers fall back to id when no live name is known.
+ */
 export type DeviceNameOf = (deviceId: string) => string;
 
 export interface ReportEmailInput {
   scheduleId: string;
   range: ReportRangePreset;
-  /** 生成时刻的 ISO 串（由调用方注入，便于测试）。 */
+  /**
+   * Caller-supplied generation timestamp for deterministic rendering.
+   */
   generatedAt: string;
   /**
-   * 本地化用的 IANA 时区（来自 `config.reportTimezone`，与聚合切日的时区同源）。标题/文件名的日期
-   * 与正文「截至」时刻都按它换算，否则 UTC+8 的运维在 23:00 UTC 触发时，标题日期会写成「前一天」、
-   * 正文还印着生 UTC 串。
+   * Deployment IANA time zone, shared with aggregation. Localize subject/file dates and
+   * the report cutoff together so UTC text does not suggest a different reporting day.
    */
   timeZone: string;
   availability: AvailabilityReport;
@@ -39,14 +38,18 @@ export interface ReportEmailContent {
   attachments: EmailAttachment[];
 }
 
-/** HTML 转义：设备名/发件配置都可能含 `<`、`&`，进 HTML 前必须转义，别让报表邮件成为注入点。 */
+/**
+ * Escape configurable text before embedding it in HTML email.
+ */
 const escapeHtml = (value: string): string =>
   value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 const pct = (ratio: number | null): string =>
   ratio === null ? "--" : `${(ratio * 100).toFixed(1)}%`;
 
-/** 生成时刻在指定时区的日历日（YYYY-MM-DD）。`en-CA` 的 2-digit 数字格式恰为 ISO 风格日期。 */
+/**
+ * Generation day in the explicit time zone, formatted as an ISO-style calendar date.
+ */
 const formatDayInZone = (at: Date, timeZone: string): string =>
   new Intl.DateTimeFormat("en-CA", {
     timeZone,
@@ -56,9 +59,9 @@ const formatDayInZone = (at: Date, timeZone: string): string =>
   }).format(at);
 
 /**
- * 一封定时报表邮件：HTML 摘要（KPI + 告警 Top）作正文，在线率明细 CSV 作附件，纯文本作降级正文。
- * 无 Mongo（两报表 `available:false`）时仍生成一封「本区间无可聚合历史」的邮件——收件人该知道任务在跑
- * 但没有历史后端，而不是收到一封空邮件或干脆不发（不发只留给「零收件人」）。
+ * HTML summary and CSV details with a plain-text fallback. Even an unavailable-history
+ * report explains the limitation instead of implying zero activity; the scheduler decides
+ * whether configuration and recipients permit sending.
  */
 export const buildReportEmail = (input: ReportEmailInput): ReportEmailContent => {
   const { range, generatedAt, timeZone, availability, alertStats, nameOf } = input;
@@ -73,8 +76,8 @@ export const buildReportEmail = (input: ReportEmailInput): ReportEmailContent =>
   const rate = (value: number | null): string =>
     !alertStats.available || value === null ? "--" : `${Math.round(value * 100)}%`;
 
-  // 「消息」：total 数的是三档全部（告警只是 critical 一档），与报表页、CSV 同口径。没有历史后端时
-  // 写「--」而不是 0，0 会读成「这段时间什么都没发生」。处置三率分母统一为消息总数。
+  // Total counts all three message tiers, not just critical. With no history,
+  // show -- rather than a misleading zero; all disposition rates use the same total.
   const kpis: [string, string][] = [
     ["平均在线率", pct(onlineRatio)],
     ["平均电量", pct(socMean === null ? null : socMean / 100)],

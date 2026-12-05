@@ -2,10 +2,8 @@
 /**
  * The segmented control — a row of buttons where exactly one is pressed.
  *
- * Three of these had been hand-written (报表 time range, 设备 底图 / 视图), each with
- * its own copy of the same `flex … rounded-sm border` shell and per-button classes,
- * and they drifted — different heights from the inputs beside them. This is that
- * control once, at the shared `h-8` so it lines up with `UiInput` and `UiSelect`.
+ * Shared h-8 geometry aligns with UiInput and UiSelect rather than allowing each filter
+ * bar to invent a different control height.
  *
  * Like `UiSelect`, the value is a plain `string` rather than a generic: the call
  * site maps it back to its own union with a cast, which is less total complexity

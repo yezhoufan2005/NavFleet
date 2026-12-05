@@ -1,705 +1,315 @@
 ﻿# NavFleet 配置参考
 
-本文档说明运行期配置、环境变量、MQTT payload 和地图资源的写法。部署流程见 [deployment.md](./deployment.md)。
+本文是运行期 JSON、地图资源与部署变量的唯一字段参考。安装/升级见 [部署说明](deployment.md)，备份见 [备份与恢复](backup-and-restore.md)。MQTT、REST 与 WebSocket 的接入语义见 [集成参考](../../docs/reference/integration.md)；接口字段全集以登录后的 `/openapi.json` 和 `/docs` 为准，源码在 [openapi.ts](../../backend/src/openapi.ts)。
 
-## 1. 配置目录
+## 1. 配置根目录与生效
 
-后端只读取一个运行期配置根目录，由 `CONFIG_ROOT_PATH` 指定。
+后端只使用一个配置根目录。`CONFIG_ROOT_PATH` 的代码默认是搜索工作目录及后端相邻的 `config-runtime/`；Compose 默认 `/runtime-config`，挂载来源为 `CONFIG_RUNTIME_HOST_PATH`（默认 `../config-runtime`，相对 `deploy/`）。显式路径按进程工作目录解析，生产建议使用绝对宿主路径。
+
+| 文件              | 顶层结构 | 缺失时               | API 写能力             |
+| ----------------- | -------- | -------------------- | ---------------------- |
+| `fleet.json`      | 对象     | 加载错误             | 无整档写接口，宿主编辑 |
+| `vehicles.json`   | 数组     | 加载错误             | `vehicles:write`       |
+| `formations.json` | 数组     | 加载错误             | `formations:write`     |
+| `scenes.json`     | 数组     | 加载错误             | `scenes:write`         |
+| `rules.json`      | 对象     | 内置规则             | `rules:write`          |
+| `codebook.json`   | 数组     | 内置报码表           | `codebook:write`       |
+| `notify.json`     | 对象     | 无渠道，不外发       | `notify:write`         |
+| `reports.json`    | 对象     | 无计划，不发定时报表 | `reports:write`        |
 
-Docker 默认：
+这是 [runtimePaths](../../backend/src/config.ts) 与 [CONFIG_FILES](../../backend/src/configRegistry.ts) 注册的全部八份 JSON；仓库 [config-runtime](../../config-runtime) 实际提供了全部文件，内容是示范配置，不是缺失文件时的默认值。不要用示范设备/编队/场景数量作为安装约束。
 
-```text
-CONFIG_ROOT_PATH=/runtime-config
-```
+后端监听这八份 JSON，以及 `scene-maps/`（含子目录）的 `.osm`、`.svg`、`.png`、`.jpg`、`.jpeg`、`.pcd`、`.json`。JSON 热加载、OSM 重新解析；浏览器端地图缓存需要刷新页面。文件不合法时，加载器尝试逐文件退回 `.last-good/` 或可选文件的内置默认；无法隔离时保留整份内存配置。首次启动缺少必需文件且没有可用副本会失败。`/health/ready` 的 `checks.config` 与已登录的 `/api/v1/config/status` 显示是否存在回退；不能把 HTTP 200 等同于全部新配置生效。
 
-本地开发示例（相对仓库根运行，或用绝对路径）：
+### 1.1 校验边界
 
-```text
-CONFIG_ROOT_PATH=./config-runtime
-```
+下文列出规范写入形状及 API 校验规则，依据 shared 的 [fleetConfig.ts](../../packages/shared/src/fleetConfig.ts)、[sceneConfig.ts](../../packages/shared/src/sceneConfig.ts)、[reportCodes.ts](../../packages/shared/src/reportCodes.ts) 和后端 [configRegistry.ts](../../backend/src/configRegistry.ts)。**宿主文件加载并不完全等同于 API 校验**：设备/编队加载有字符串归一化，场景加载主要检查有限几何值，`fleet.json` 只检查对象后与默认合并。不要依赖这种宽松加载写入错误类型；API 拒绝的内容不应手改绕过。本文不承诺所有路径使用同一套严格校验。
 
-目录结构：
+设备、编队、场景之间的引用在 API 保存时检查；删除仍被编队、默认场景、规则或外发作用范围引用的对象会返回 409。宿主编辑时，未知场景引用只告警并按未设置处理，未知编队成员仍会导致加载失败。
 
-```text
-config-runtime/
-├─ fleet.json
-├─ vehicles.json
-├─ formations.json
-├─ scenes.json
-└─ scene-maps/
-```
+### 1.2 并发保存
 
-职责：
+配置读取接口带 `ETag`，保存时原样带回 `If-Match`。保存是串行的「校验 → 原子写 → 重载 → 读回」，不是向设备下发控制。
 
-- `fleet.json`：车队级默认值。
-- `vehicles.json`：车辆静态配置。
-- `formations.json`：编队配置。
-- `scenes.json`：场景地图配置。
-- `scene-maps/`：图片、点云、OSM、元数据等资源。
+- 版本相同直接保存；版本已变且基线还在内存中时，先做三方合并。
+- 设备按 `deviceId`、编队按 `formationId`、场景按 `sceneId`、报码按 `code` 合并；**一条完整记录是一个单元**，不是逐字段合并。
+- 规则按顶层规则名；外发渠道按 `id`、收件人组按组名；报表计划按 `id`。
+- 双方改不同单元可合并，双方作出相同修改也可合并；同一单元改成不同内容、删除对修改、或基线已因重启/历史淘汰丢失时才返回 `409 config_conflict`。
+- 不带 `If-Match` 或用 `*` 的调用不执行版本保护。自动化工具也应使用版本头。
+- 合并后仍须校验并能与其他配置一起生效；引用冲突或无法应用分别返回对应 409，文件回滚。底图上传也以实际生效为成功条件。
 
-## 2. 热加载规则
+合并依据见 [configMerge.ts](../../backend/src/configMerge.ts)。接口路径、请求/响应和错误字段请查 OpenAPI，不在本文复制第二套契约。
 
-后端启动时读取全部配置文件。运行时监听：
+## 2. `fleet.json`
 
-- 八份 JSON：`fleet.json`、`vehicles.json`、`formations.json`、`scenes.json`、`rules.json`、`codebook.json`、`notify.json`、`reports.json`
-- `scene-maps/` 下的 `.osm`、`.svg`、`.png`、`.jpg`、`.jpeg`、`.pcd`、`.json`（含子目录）
+顶层对象，字段均可省略。建议明确填写展示名称，其余按需覆盖。
 
-生效规则：
-
-- 修改 JSON 配置文件：自动热加载。
-- 修改 `.osm`：自动重新解析 Lanelet2 overlay。
-- 修改图片、点云、点云元数据：后端重新加载，浏览器刷新后显示新文件。
-
-某份文件写坏或校验失败时，只有这一份退回上一份可用版本，其余文件的修改照常生效；`/health/ready` 标为
-degraded，「系统 / 状态」页写明是哪份文件、原因和正在使用的版本。
+| 字段                   | 规范类型  | 缺省                             | 含义                                                             |
+| ---------------------- | --------- | -------------------------------- | ---------------------------------------------------------------- |
+| `fleetName`            | `string`  | `智能车队`                       | 控制台车队名；加载器默认，不等同于所有链路都使用 `FLEET_NAME`    |
+| `topicPattern`         | `string`  | `/fleet/{deviceId}/vehicle_info` | 展示模板；实际 MQTT 订阅和取设备 ID 由 `MQTT_TOPIC_PATTERN` 决定 |
+| `defaultSceneId`       | `string`  | 空                               | 设备/编队未提供场景时的车队默认                                  |
+| `defaultGpsEnabled`    | `boolean` | `true`                           | 默认 GPS 展示开关                                                |
+| `defaultRosMapEnabled` | `boolean` | `true`                           | 默认场景地图展示开关                                             |
 
-经控制台上传的底图同样以「生效」为准：上传后配置无法一起加载时，文件退回原样，接口回 409。点云只支持 `DATA binary`，`binary_compressed` 和 `ascii` 在上传时就会被拒绝。
-
-## 3. `fleet.json`
+## 3. `vehicles.json`
 
-示例：
+顶层数组，可以为空。条目是配置覆盖与身份/规格元数据，**不会创建实时设备**；设备须先上报、被调试注入，或从数据库恢复后才出现在实时视图。静态名称优先于遥测名称。
 
-```json
-{
-  "fleetName": "NavFleet",
-  "topicPattern": "/fleet/{deviceId}/vehicle_info",
-  "defaultSceneId": "kangcheng-airy",
-  "defaultGpsEnabled": true,
-  "defaultRosMapEnabled": true
-}
-```
+| 字段                                             | 类型/校验                                                                                        | 必填/缺省                      |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------ | ------------------------------ |
+| `deviceId`                                       | 非空字符串，trim 后唯一，最多 200 字符；不得含空白、`/`、`+`、`#` 或控制字符，须与 MQTT 主题一致 | 必填                           |
+| `deviceName`                                     | 字符串，最多 200 字符                                                                            | 可选，空/缺省取 `deviceId`     |
+| `defaultSceneId`                                 | 字符串                                                                                           | 可选，API 保存时须引用已有场景 |
+| `gpsEnabled` / `rosMapEnabled`                   | 布尔值                                                                                           | 可选，沿用车队默认             |
+| `tags`                                           | 非空字符串数组，trim 后去重                                                                      | 可选                           |
+| `vendor` / `model` / `serialNumber` / `category` | 字符串，各最多 200 字符                                                                          | 可选，仅展示                   |
+| `maxLoadKg`                                      | 有限数值 ≥ 0，单位 kg                                                                            | 可选，仅展示                   |
+| `commissionedAt`                                 | 实际存在的日历日 `YYYY-MM-DD`                                                                    | 可选                           |
+| `notes`                                          | 字符串，最多 200 字符                                                                            | 可选                           |
 
-字段：
-
-| 字段                   | 类型      | 必填 | 说明                                                                           |
-| ---------------------- | --------- | ---- | ------------------------------------------------------------------------------ |
-| `fleetName`            | `string`  | 是   | 页面显示的车队名称                                                             |
-| `topicPattern`         | `string`  | 是   | 页面展示用 MQTT topic 模板；实际订阅与从 topic 取车号都按 `MQTT_TOPIC_PATTERN` |
-| `defaultSceneId`       | `string`  | 否   | 默认场景 ID                                                                    |
-| `defaultGpsEnabled`    | `boolean` | 是   | 默认是否启用 GPS 视图                                                          |
-| `defaultRosMapEnabled` | `boolean` | 是   | 默认是否启用场景地图                                                           |
-
-## 4. `vehicles.json`
-
-顶层必须是数组。
-
-示例：
-
-```json
-[
-  {
-    "deviceId": "agv-a01",
-    "deviceName": "A01 巡检车",
-    "defaultSceneId": "kangcheng-airy",
-    "gpsEnabled": true,
-    "rosMapEnabled": true,
-    "tags": ["巡检"]
-  }
-]
-```
-
-字段：
-
-| 字段             | 类型       | 必填 | 说明                                                  |
-| ---------------- | ---------- | ---- | ----------------------------------------------------- |
-| `deviceId`       | `string`   | 是   | 设备唯一 ID，必须和 MQTT topic 中的 `{deviceId}` 一致 |
-| `deviceName`     | `string`   | 是   | 页面显示名称                                          |
-| `defaultSceneId` | `string`   | 否   | 设备未上报场景时使用的场景                            |
-| `gpsEnabled`     | `boolean`  | 否   | 是否在 GPS 地图中显示                                 |
-| `rosMapEnabled`  | `boolean`  | 否   | 是否在场景地图中显示                                  |
-| `tags`           | `string[]` | 否   | 页面展示标签                                          |
-
-规则：
-
-- `deviceId` 不能重复。
-- `vehicles.json` 只提供配置覆盖，不会自动创建车辆。
-- 车辆至少收到一次 MQTT 上报、调试注入或从 MongoDB 恢复后，才会出现在页面。
-- 设备名称优先使用 `vehicles.json`，不会被 MQTT payload 中的名称覆盖。
-- `vehicles.json` 与 `formations.json` 也可由管理员经**部署**分区（`/deploy` 车辆 / 编队标签；
-  旧 `/admin/onboarding` 已重定向至此，`PUT /api/v1/vehicles` · `/api/v1/formation-config`，admin-only）写入：先校验后原子落盘、chokidar 热重载。
-  仍可在宿主机手改文件——两条路径写的是同一份配置。写配置属运维域，不涉及向车辆下发指令。
-
-## 5. `formations.json`
-
-顶层必须是数组。
-
-示例：
-
-```json
-[
-  {
-    "formationId": "inspection-alpha",
-    "formationName": "巡检编队 Alpha",
-    "deviceIds": ["agv-a01", "agv-b07", "agv-c12"],
-    "sceneId": "kangcheng-airy",
-    "description": "康城 Airy 巡检编队",
-    "color": "#46d7c3"
-  }
-]
-```
-
-字段：
-
-| 字段            | 类型       | 必填 | 说明             |
-| --------------- | ---------- | ---- | ---------------- |
-| `formationId`   | `string`   | 是   | 编队唯一 ID      |
-| `formationName` | `string`   | 是   | 页面显示名称     |
-| `deviceIds`     | `string[]` | 是   | 编队车辆 ID 列表 |
-| `sceneId`       | `string`   | 否   | 编队默认场景     |
-| `description`   | `string`   | 否   | 描述             |
-| `color`         | `string`   | 否   | 页面展示颜色     |
-
-规则：
-
-- `formationId` 不能重复。
-- `deviceIds` 必须引用 `vehicles.json` 中存在的车辆。
-- 编队不会创建车辆，只影响页面聚合、筛选和地图展示。
-
-## 6. `scenes.json`
-
-顶层必须是数组。
-
-### 6.1 通用示例
-
-```json
-[
-  {
-    "sceneId": "kangcheng-airy",
-    "sceneName": "康城 Airy 路网",
-    "osmUrl": "/scene-maps/kangcheng-airy/kangcheng_airy.osm",
-    "mapFrame": "map",
-    "resolution": 1,
-    "origin": { "x": 0, "y": 0, "yaw": 0 },
-    "width": 1000,
-    "height": 620,
-    "bounds": { "minX": 0, "maxX": 74.007, "minY": 0, "maxY": 88.082 },
-    "defaultView": { "zoom": 1, "centerX": 37.0035, "centerY": 44.041 },
-    "minZoom": 0.7,
-    "maxZoom": 8
-  }
-]
-```
-
-### 6.2 通用字段
-
-| 字段          | 类型     | 必填 | 说明                             |
-| ------------- | -------- | ---- | -------------------------------- |
-| `sceneId`     | `string` | 是   | 场景唯一 ID                      |
-| `sceneName`   | `string` | 是   | 页面显示名称                     |
-| `mapFrame`    | `string` | 是   | 坐标系名称，通常为 `map`         |
-| `resolution`  | `number` | 是   | 地图分辨率                       |
-| `origin`      | `object` | 是   | 世界坐标原点，含 `x`、`y`、`yaw` |
-| `width`       | `number` | 是   | 地图画布宽度                     |
-| `height`      | `number` | 是   | 地图画布高度                     |
-| `bounds`      | `object` | 否   | 世界坐标边界                     |
-| `defaultView` | `object` | 否   | 默认视角                         |
-| `minZoom`     | `number` | 否   | 最小缩放                         |
-| `maxZoom`     | `number` | 否   | 最大缩放                         |
-
-`origin`：
-
-```json
-{ "x": 0, "y": 0, "yaw": 0 }
-```
-
-`bounds`：
-
-```json
-{ "minX": 0, "maxX": 120, "minY": 0, "maxY": 74.4 }
-```
-
-`defaultView`：
-
-```json
-{ "zoom": 1, "centerX": 60, "centerY": 37.2 }
-```
-
-### 6.3 普通图片场景
-
-```json
-{
-  "sceneId": "warehouse-a",
-  "sceneName": "一号仓储区",
-  "imageUrl": "/scene-maps/warehouse-a.svg",
-  "mapFrame": "map",
-  "resolution": 0.12,
-  "origin": { "x": 0, "y": 0, "yaw": 0 },
-  "width": 1000,
-  "height": 620
-}
-```
-
-`imageUrl` 必须以 `/scene-maps/` 开头，对应文件放在：
-
-```text
-config-runtime/scene-maps/warehouse-a.svg
-```
-
-### 6.4 Lanelet2 OSM 场景
-
-```json
-{
-  "sceneId": "kangcheng-airy",
-  "sceneName": "康城 Airy 路网",
-  "osmUrl": "/scene-maps/kangcheng-airy/kangcheng_airy.osm",
-  "mapFrame": "map",
-  "resolution": 1,
-  "origin": { "x": 0, "y": 0, "yaw": 0 },
-  "width": 1200,
-  "height": 800
-}
-```
-
-文件位置：
-
-```text
-config-runtime/scene-maps/kangcheng-airy/kangcheng_airy.osm
-```
-
-后端会自动：
-
-1. 读取 `.osm`。
-2. 解析 Lanelet2 relation。
-3. 生成 `bounds` 和 `lanelets`。
-4. 把 `overlayUrl` 设置为 `/api/scenes/{sceneId}/overlay`。
-
-新项目推荐直接使用 `osmUrl`，不需要手工生成 `lanelet-overlay.json`。
-
-### 6.5 点云场景
-
-```json
-{
-  "sceneId": "cloudpoint-demo",
-  "sceneName": "CloudPoint 点云地图示例",
-  "pointCloudUrl": "/scene-maps/cloudpoint-demo/zhuangyi.pcd",
-  "pointCloudMetaUrl": "/scene-maps/cloudpoint-demo/zhuangyi_indoor_map.json",
-  "mapFrame": "map",
-  "resolution": 0.2,
-  "origin": { "x": -106.62, "y": -59.16, "yaw": 0 },
-  "width": 602,
-  "height": 654
-}
-```
-
-字段：
-
-- `pointCloudUrl`：PCD 文件路径。
-- `pointCloudMetaUrl`：点云元数据路径。
-
-### 6.6 从 CloudPoint 离线成果导入栅格场景
-
-CloudPoint 产出的是一张占据栅格图 + 它自己格式的元数据。
-`deploy/tools/import-cloudpoint-map.py` 负责把图拷进 `scene-maps/`，并按本章的
-schema 生成 `scenes.json` 条目。条目**不写 `bounds`**：后端按 `origin`（含 `yaw`）与图幅尺寸
-推导旋转后的外接框，手写的 `bounds` 会覆盖推导值，旋转过的地图因此被截掉一块，通常不必手填。
-初始视图的中心取地图正中，经场景位姿换算到世界坐标。
+修改开关时保留完整条目和其他设备；整档 PUT 不是局部补丁。身份字段的空字符串或 `null` 按缺省处理，`tags` 若存在必须是数组。
+
+## 4. `formations.json`
+
+顶层数组，可以为空；编队只聚合/筛选设备，不创建设备、不分派任务。同一设备可以属于多个编队。
+
+| 字段            | 类型/校验                                                             | 必填/缺省          |
+| --------------- | --------------------------------------------------------------------- | ------------------ |
+| `formationId`   | trim 后非空、唯一的字符串，最多 100 字符                              | 必填               |
+| `formationName` | 字符串，最多 200 字符                                                 | 可选，空/缺省取 ID |
+| `deviceIds`     | 非空字符串数组，trim 后去重，至少一个成员；每个 ID 必须存在于设备配置 | 必填               |
+| `sceneId`       | 字符串，API 检查场景引用                                              | 可选               |
+| `description`   | 字符串，最多 200 字符                                                 | 可选               |
+| `color`         | `#RGB` 或 `#RRGGBB`                                                   | 可选               |
+
+## 5. `scenes.json` 与地图资源
+
+顶层数组，可以为空；场景 ID 唯一。场景定义与设备位姿必须使用同一笛卡尔坐标系：`x`/`y` 以米计，`yaw` 以弧度计、逆时针为正。原点是栅格**左下角**，绕该点旋转，图片像素向下的 Y 轴由显示层转换。
+
+### 5.1 场景字段
+
+| 字段                  | 类型/校验                                              | 必填/缺省                                 |
+| --------------------- | ------------------------------------------------------ | ----------------------------------------- |
+| `sceneId`             | trim 后非空；字母、数字、`.`、`_`、`-`，不能全是点     | 必填                                      |
+| `sceneName`           | 字符串，最多 200 字符                                  | 可选，缺省取 ID                           |
+| `mapFrame`            | 字符串                                                 | 可选，缺省 `map`                          |
+| `resolution`          | 有限数值 > 0，米/像素                                  | 必填                                      |
+| `width` / `height`    | 正整数，像素                                           | 必填                                      |
+| `origin`              | 对象，存在时 `x`、`y`、`yaw` 都须为有限数值            | 可选，缺省 `{ "x": 0, "y": 0, "yaw": 0 }` |
+| `imageUrl`            | `/scene-maps/` 下的 SVG/PNG/JPEG 地址                  | 可选，普通栅格底图                        |
+| `osmUrl`              | `/scene-maps/` 下的 OSM 地址                           | 可选，后端解析 Lanelet2                   |
+| `osmProjectionOrigin` | `{lat, lng}`，有限经纬度，纬度 -90..90、经度 -180..180 | 可选，缺省取 OSM 首个有效节点作为投影原点 |
+| `pointCloudUrl`       | `/scene-maps/` 下的 PCD 地址                           | 可选                                      |
+| `pointCloudMetaUrl`   | `/scene-maps/` 下的点云元数据 JSON 地址                | 可选                                      |
+| `metadataUrl`         | `/scene-maps/` 下的普通地图元数据地址                  | 可选，用于关联/下载，不自动替代场景几何   |
+| `bounds`              | `{minX,maxX,minY,maxY}` 有限数值，max 严格大于 min     | 可选，世界坐标外接框                      |
+| `defaultView`         | `{zoom,centerX,centerY}` 均为有限数值，中心为世界坐标  | 可选                                      |
+| `minZoom` / `maxZoom` | 有限数值；`minZoom` > 0，两者存在时 min ≤ max          | 可选，显示层另有回退                      |
+| `description`         | 字符串                                                 | 可选                                      |
+
+`overlayUrl`、`overlayType` 和 `boundsDerived` 是服务端派生字段，不是 API 可写配置；API 解析器丢弃 overlay 输入，并在 `boundsDerived=true` 时丢弃回传的派生边界。不要把 GET 返回的派生字段当永久配置存档。
+
+没有 `bounds` 时，栅格按 `origin`、旋转及 `width × resolution` / `height × resolution` 求外接框；OSM 按可绘制路网求边界。手写 `bounds` 会覆盖推导，旋转地图一般不要手填。
+
+### 5.2 Lanelet2
+
+OSM 文件由后端解析，不需要离线生成 overlay JSON。配置 `osmUrl` 后返回 `/api/scenes/{sceneId}/overlay`；实际接入可用 `/api/v1/scenes/{sceneId}/overlay`。`osmProjectionOrigin` 约束经纬度投影后的局部米制坐标，不能拿栅格 `origin` 代替它。图片与 OSM 可以一起配置，分别作为底图与路网。
+
+### 5.3 点云与元数据
+
+只支持 PCD `DATA binary`；`ascii`、`binary_compressed` 上传即拒绝。PCD 须有可读取的标量坐标字段，显示按点的高度带归类。
+
+| 元数据字段                                    | 含义/回退                                          |
+| --------------------------------------------- | -------------------------------------------------- |
+| `grid_size`                                   | 栅格米/格；缺省取场景 `resolution`，最终回退 0.2   |
+| `origin.x` / `origin.y` / `origin.yaw`        | 栅格左下角与旋转；逐项缺省取场景原点，最终回退 0   |
+| `shape.width` / `shape.height`                | 栅格尺寸；缺省取场景宽高，显示层四舍五入并至少为 1 |
+| `floor_band.min_z` / `floor_band.max_z`       | 地面高度闭区间                                     |
+| `obstacle_band.min_z` / `obstacle_band.max_z` | 障碍高度闭区间；与地面重叠时障碍优先               |
+
+点云元数据上传只校验合法 JSON，不是完整数值 schema。应提供有限数值和合理区间；未提供高度带时显示层把点当作地面，有带时区间外点不绘制。元数据的栅格几何优先于场景定义，不一致会造成设备与底图错位。栅格化使用 `x` / `y` / `z`，可用 `intensity` 影响同格强度；不认识的元数据字段不自动映射成配置。普通 `metadataUrl` 仅关联资源，几何仍以场景定义为准。
+
+### 5.4 资源路径、上传与导入
+
+所有资源 URL 必须位于 `/scene-maps/`，映射到实际运行配置根目录的 `scene-maps/`；该静态目录需要 Cookie 或 Bearer 认证，不公开。上传类型 `image` / `pointcloud` / `osm` / `pointcloudmeta` 分别写对应 URL 字段，按内容检查文件并验证实际应用；大小上限查 OpenAPI。文件存在不代表坐标配准正确，应用后仍须核对设备位置。
+
+CloudPoint 栅格导入工具是 [import-cloudpoint-map.py](../tools/import-cloudpoint-map.py)。在仓库根执行，先预览，再明确写入实际配置目录；替换同 ID 或追加，其余顺序保留。
 
 ```bash
-# 先看一眼生成的条目
-python3 deploy/tools/import-cloudpoint-map.py \
-    --scene-id plant-b --scene-name "B 厂区" \
-    --source-dir ~/cloudpoint/out/plant-b
-
-# 确认无误后直接写入场景注册表（同 sceneId 会被替换）
-python3 deploy/tools/import-cloudpoint-map.py \
-    --scene-id plant-b --scene-name "B 厂区" \
-    --source-dir ~/cloudpoint/out/plant-b \
-    --write-scenes config-runtime/scenes.json
+python3 deploy/tools/import-cloudpoint-map.py --scene-id plant-b --scene-name 'B 厂区' --source-dir /srv/maps/plant-b
+python3 deploy/tools/import-cloudpoint-map.py --scene-id plant-b --scene-name 'B 厂区' --source-dir /srv/maps/plant-b --write-scenes /srv/navfleet/config-runtime/scenes.json
 ```
 
-`--variant full` 取未裁剪的整幅地图；`--min-zoom` / `--max-zoom` / `--default-zoom`
-覆盖缩放默认值。写入后无需重启：后端监听 `scenes.json` 并热加载。`--write-scenes` 只替换
-同 sceneId 的条目或追加到末尾，其余条目保持原有顺序；`--scene-id` 只能用字母、数字与 `.`、`_`、`-`，
-否则后端会拒绝整个 `scenes.json`，脚本会先报错退出。
-
-Lanelet2 路网**不要**用这个脚本 —— 直接配 `osmUrl`（见 6.4）。早期的 `--overlay` 已移除：拷过去的
-overlay JSON 从未被条目引用，`overlayUrl` 由后端生成。
-
-## 7. `scene-maps/` 资源目录
-
-支持文件：
-
-- `.svg`
-- `.png`
-- `.jpg`
-- `.json`
-- `.pcd`
-- `.osm`
-
-推荐组织：
-
-```text
-scene-maps/
-├─ warehouse-a.svg
-├─ yard-north.svg
-├─ kangcheng-airy/
-│  └─ kangcheng_airy.osm
-└─ cloudpoint-demo/
-   ├─ zhuangyi.pcd
-   └─ zhuangyi_indoor_map.json
-```
-
-浏览器访问路径统一是：
-
-```text
-/scene-maps/**
-```
-
-**这个前缀也在鉴权门之后**（`app.use(authenticate)` 之下的 `express.static`），所以它是给
-已登录的控制台用的，不是一个公开的静态资源目录 —— 用 `curl` 直接取会拿到 401。
-
-## 8. 环境变量
-
-### 8.1 部署入口变量
-
-| 变量                       | 默认值                        | 说明                                                               |
-| -------------------------- | ----------------------------- | ------------------------------------------------------------------ |
-| `HTTP_HOST_PORT`           | `8080`                        | Nginx 映射到宿主机的 HTTP 端口                                     |
-| `HTTPS_HOST_PORT`          | `443`                         | TLS 叠加文件下的 HTTPS 宿主机端口                                  |
-| `MQTT_HOST_PORT`           | `1883`                        | Mosquitto 映射到宿主机的 MQTT 端口                                 |
-| `CONFIG_RUNTIME_HOST_PATH` | `../config-runtime`           | 宿主机运行期配置目录                                               |
-| `NPM_CONFIG_REGISTRY`      | `https://registry.npmjs.org/` | Docker 构建阶段使用的 npm registry；网络受限时可改为可达的内部镜像 |
-
-### 8.1.1 Broker 凭据（**留空则 compose 拒绝启动**）
-
-broker 已关闭匿名访问，所以这一组是**唯一没有安全默认值可用**的变量：`docker compose up`
-在缺少两个口令时直接报错退出，而不是起一个谁都能连的 broker。用法与轮换见
-[deployment.md 4.2.1](./deployment.md#421-broker-凭据必填否则-compose-拒绝启动)。
-
-| 变量                       | 默认值               | 说明                                                     |
-| -------------------------- | -------------------- | -------------------------------------------------------- |
-| `MQTT_SUBSCRIBER_USERNAME` | `navfleet-backend`   | 订阅方（后端）账号；compose 映射为后端的 `MQTT_USERNAME` |
-| `MQTT_SUBSCRIBER_PASSWORD` | **无，必填**         | 订阅方口令；compose 映射为后端的 `MQTT_PASSWORD`         |
-| `MQTT_PUBLISHER_USERNAME`  | `navfleet-publisher` | 发布方（车辆 / mock 脚本）账号                           |
-| `MQTT_PUBLISHER_PASSWORD`  | **无，必填**         | 发布方口令                                               |
-| `MQTT_ACL_TOPIC_PATTERN`   | `/fleet/#`           | ACL 覆盖的主题范围：订阅方对它只读，发布方只写           |
-
-### 8.2 后端变量
-
-| 变量                                 | 默认值                                                              | 说明                                                                                                                                                    |
-| ------------------------------------ | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `PORT`                               | `3000`                                                              | 后端容器监听端口                                                                                                                                        |
-| `NODE_ENV`                           | `production`（compose）                                             | 运行环境；`production` 下缺少 `JWT_SECRET` 会启动失败                                                                                                   |
-| `FLEET_NAME`                         | `智能车队`                                                          | 内置兜底车队名，通常会被 `fleet.json` 覆盖                                                                                                              |
-| `MQTT_URL`                           | `mqtt://mosquitto:1883`                                             | 后端连接的 MQTT Broker                                                                                                                                  |
-| `MQTT_USERNAME`                      | 空（compose 下取 `MQTT_SUBSCRIBER_USERNAME`）                       | MQTT 用户名。后端读的是这个名字；compose 由 8.1.1 那组映射过来                                                                                          |
-| `MQTT_PASSWORD`                      | 空（compose 下取 `MQTT_SUBSCRIBER_PASSWORD`）                       | MQTT 密码，同上                                                                                                                                         |
-| `MQTT_CLIENT_ID`                     | 随机                                                                | 可选固定客户端 ID                                                                                                                                       |
-| `MQTT_CA_FILE`                       | 空                                                                  | MQTT over TLS：`mqtts://` 时后端额外信任的 CA 证书路径（见 9.2.1）；明文 URL 下忽略                                                                     |
-| `MQTT_TLS_REJECT_UNAUTHORIZED`       | `true`                                                              | TLS 证书校验开关，仅 `mqtts://` 时生效；正式环境保持 `true`，lab 用不可信证书才设 `false`                                                               |
-| `MQTT_TOPIC_PATTERN`                 | `/fleet/{deviceId}/vehicle_info`                                    | 遥测主题模板，须恰有一个 `{deviceId}` 段且不在末段，否则启动失败；其他 `{…}` 段只占位、不取值。topic 里取不到车号、帧里也没有 `deviceId` 的遥测会被拒收 |
-| `MONGO_URI`                          | `mongodb://root:example@mongo:27017/fleet_monitor?authSource=admin` | MongoDB 连接串                                                                                                                                          |
-| `MONGO_DB_NAME`                      | `fleet_monitor`                                                     | MongoDB 数据库名                                                                                                                                        |
-| `SEED_FILE`                          | 空                                                                  | 可选种子数据文件                                                                                                                                        |
-| `OFFLINE_AFTER_SECONDS`              | `60`                                                                | 设备离线判定秒数                                                                                                                                        |
-| `TELEMETRY_RETENTION_SECONDS`        | `2592000`                                                           | 遥测保留秒数，默认 30 天；须为 ≥1 的整数，否则启动失败                                                                                                  |
-| `ALERTS_RETENTION_SECONDS`           | `15552000`                                                          | 消息保留秒数，默认 180 天；须为 ≥1 的整数，否则启动失败                                                                                                 |
-| `TELEMETRY_ROLLUP_RETENTION_SECONDS` | `15552000`                                                          | 报表用的遥测小时汇总保留秒数，默认 180 天；须为 ≥1 的整数；改后重启即对已建库生效（TTL 对账）                                                           |
-| `AUDIT_RETENTION_SECONDS`            | `31536000`                                                          | 审计日志保留秒数，默认 365 天；须为 ≥1 的整数；改后重启即对已建库生效（TTL 对账）                                                                       |
-| `MAX_HISTORY_POINTS`                 | `500`                                                               | 单次历史查询最大返回点数；也是 `?limit=` 的**校验上界**，超过即 400                                                                                     |
-| `REPORT_MAX_RANGE_DAYS`              | `366`                                                               | 报表单次查询的最大时间跨度（天），超过即 400                                                                                                            |
-| `REPORT_QUERY_TIMEOUT_MS`            | `150000`                                                            | 报表聚合（含历史均匀抽样）在库里的最长执行时间（毫秒）                                                                                                  |
-| `MONGO_BUFFER_LIMIT`                 | `2000`                                                              | Mongo 写失败时内存缓冲上限                                                                                                                              |
-| `MONGO_WRITE_TIMEOUT_MS`             | `2000`                                                              | 实时链路单次 Mongo 写入超时（毫秒），超时转入缓冲重试                                                                                                   |
-| `INGEST_QUEUE_LIMIT`                 | `1000`                                                              | 摄入串行队列长度上限，满时丢最旧的可丢遥测帧                                                                                                            |
-| `MAX_DEVICES`                        | `1000`                                                              | 内存中设备数上限（vehicles.json 已声明的不受限）                                                                                                        |
-| `DEVICE_RETENTION_SECONDS`           | `86400`                                                             | 未声明设备静默多久后淘汰出内存，`0` 表示不淘汰                                                                                                          |
-| `DEVICE_CLOCK_TOLERANCE_SECONDS`     | `60`                                                                | 车端 `stamp` 与 MQTT 到达时间相差超过该秒数即改用到达时间；同车晚于更新帧到达的旧帧丢弃                                                                 |
-| `CONFIG_ROOT_PATH`                   | `/runtime-config`                                                   | 容器内配置根目录                                                                                                                                        |
-| `CONFIG_WATCH_USE_POLLING`           | `false`                                                             | 是否用轮询监听配置                                                                                                                                      |
-| `CONFIG_WATCH_DEBOUNCE_MS`           | `1000`                                                              | 配置热加载防抖毫秒数                                                                                                                                    |
-
-### 8.2.1 鉴权与安全变量
-
-| 变量                          | 默认值                 | 说明                                                                                                                                       |
-| ----------------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `AUTH_ENABLED`                | `true`                 | 是否启用登录与 RBAC；仅本地实验可关闭                                                                                                      |
-| `JWT_SECRET`                  | 空                     | **生产必填**：JWT 签名密钥。留空使用进程内临时密钥（重启失效所有会话）；`NODE_ENV=production` 下留空会启动失败                             |
-| `JWT_ACCESS_TTL`              | `15m`                  | access token 有效期                                                                                                                        |
-| `JWT_REFRESH_TTL`             | `7d`                   | refresh token 有效期                                                                                                                       |
-| `BCRYPT_ROUNDS`               | `10`                   | 密码哈希强度                                                                                                                               |
-| `ADMIN_USERNAME`              | `admin`                | 初始管理员用户名                                                                                                                           |
-| `ADMIN_PASSWORD`              | 空                     | **生产必填**：留空时开发环境创建 `admin/admin123` 并告警，生产环境拒绝创建默认管理员                                                       |
-| `COOKIE_SECURE`               | `false`                | HTTPS 部署时设为 `true`，使鉴权 Cookie 带 Secure 标记。用 `docker-compose.tls.yml` 叠加文件时该值被硬编码为 `true`                         |
-| `CORS_ORIGINS`                | 空（同源部署无需设置） | 允许的跨域来源，逗号分隔                                                                                                                   |
-| `DEBUG_INGEST_ENABLED`        | `false`                | 调试注入端点开关；开启后仍需 admin 角色。`NODE_ENV=production` 下开启会**拒绝启动**                                                        |
-| `TRUST_PROXY`                 | `0`（compose 为 `1`）  | 允许设置 `X-Forwarded-For` 的反代跳数。0 = 忽略该头（直连暴露时的安全默认）；留 0 而实际有 nginx 时，限流会把全部请求算到 nginx 一个地址上 |
-| `RATE_LIMIT_WINDOW_MS`        | `60000`                | `/api` 粗粒度限流窗口                                                                                                                      |
-| `RATE_LIMIT_MAX`              | `600`                  | 窗口内每 IP 的 `/api` 请求上限；超限返回 `429 {"error":"too_many_requests"}`                                                               |
-| `AUTH_RATE_LIMIT_WINDOW_MS`   | `900000`               | `/api/auth` 凭据接口的限流窗口（默认 15 分钟），与全局限流叠加                                                                             |
-| `AUTH_RATE_LIMIT_MAX`         | `50`                   | 该窗口内每 IP 的凭据请求上限。共用出口 IP 的办公网、或每个用例都登录的测试套件可能需要放宽                                                 |
-| `AUTH_REFRESH_RATE_LIMIT_MAX` | `300`                  | 同一窗口内每 IP 的刷新令牌（`/api/auth/refresh`）上限，单独计数、不占登录额度；每次整页刷新会调用一次                                      |
-| `AUTH_LOCK_THRESHOLD`         | `5`                    | 账号级登录锁定阈值：单个账号连续失败这么多次即锁定。与每 IP 限流正交，防单账号被多来源轮换爆破                                             |
-| `AUTH_LOCK_WINDOW_MS`         | `900000`               | 锁定持续时长（默认 15 分钟）。锁定期内即使口令正确也拒绝，且不向客户端透露账号是否被锁；过期后计数清零                                     |
-
-### 8.2.2 可观测性变量
-
-| 变量              | 默认值 | 说明                                                             |
-| ----------------- | ------ | ---------------------------------------------------------------- |
-| `LOG_LEVEL`       | `info` | pino 日志级别：trace/debug/info/warn/error/fatal                 |
-| `METRICS_ENABLED` | `true` | 是否暴露 `GET /metrics`（Prometheus 文本，未鉴权，仅供内网抓取） |
-
-### 8.2.3 外发与报表变量
-
-| 变量                  | 默认值          | 说明                                                                |
-| --------------------- | --------------- | ------------------------------------------------------------------- |
-| `NOTIFY_TIMEOUT_MS`   | `5000`          | 单次外发尝试的超时时间；超时进入重试策略                            |
-| `NOTIFY_MAX_ATTEMPTS` | `3`             | 外发最多尝试次数，包含第一次发送                                    |
-| `REPORT_TIMEZONE`     | `Asia/Shanghai` | 报表切日、定时报表发送时刻和外发静默窗口使用的 IANA 时区            |
-| `KIOSK_REFRESH_TTL`   | `180d`          | kiosk 账号 refresh 会话的最长有效期；普通账号使用 `JWT_REFRESH_TTL` |
-
-外发渠道和定时报表不把 URL 或 SMTP 连接串写进运行期 JSON。配置文件只保存 `urlEnv` / `smtpEnv` 的环境变量名，实际值由部署环境提供；变量为空时该渠道不发送。
-
-### 8.3 Mongo 变量
-
-| 变量                         | 默认值    | 说明                   |
-| ---------------------------- | --------- | ---------------------- |
-| `MONGO_INITDB_ROOT_USERNAME` | `root`    | Mongo 初始化管理员用户 |
-| `MONGO_INITDB_ROOT_PASSWORD` | `example` | Mongo 初始化管理员密码 |
-
-### 8.4 前端构建变量
-
-| 变量                         | 说明               |
-| ---------------------------- | ------------------ |
-| `VITE_AMAP_KEY`              | 高德地图浏览器 Key |
-| `VITE_AMAP_SECURITY_JS_CODE` | 高德地图安全密钥   |
-
-这两个变量是前端构建时变量，修改后必须重新构建前端镜像。
-
-### 8.5 备份叠加文件变量
-
-仅 `docker-compose.backup.yml` 读取。启用方式见
-[deployment.md 9.4](./deployment.md#94-备份自动化与恢复演练)。
-
-| 变量                      | 默认值      | 说明                                                                     |
-| ------------------------- | ----------- | ------------------------------------------------------------------------ |
-| `BACKUP_HOST_PATH`        | `./backups` | 归档落盘的宿主机目录，相对路径按 `deploy/` 解析                          |
-| `BACKUP_INTERVAL_SECONDS` | `86400`     | `mongodump` 循环间隔，默认一天一次                                       |
-| `BACKUP_RETENTION_DAYS`   | `14`        | 保留天数；只清理符合自身命名规则的文件（该目录是宿主机挂载，可能有别的） |
-
-`BACKUP_HOST_PATH` 同时是 `deploy/tools/mongo-backup.sh` 的默认输出目录与
-`deploy/tools/restore-drill.sh` 的默认查找目录 —— 三处同源，改一个地方即可。
-
-### 8.6 监控叠加文件变量
-
-仅 `docker-compose.monitoring.yml` 读取。启用方式见
-[deployment.md 9.3](./deployment.md#93-监控栈prometheus--grafana)。
-
-| 变量                     | 默认值       | 说明                                                        |
-| ------------------------ | ------------ | ----------------------------------------------------------- |
-| `PROMETHEUS_HOST_PORT`   | `9090`       | Prometheus 宿主机端口，**仅绑 127.0.0.1**（查询接口未鉴权） |
-| `PROMETHEUS_RETENTION`   | `15d`        | TSDB 保留时长                                               |
-| `ALERTMANAGER_HOST_PORT` | `9093`       | Alertmanager 宿主机端口，**仅绑 127.0.0.1**（API 未鉴权）   |
-| `GRAFANA_HOST_PORT`      | `3001`       | Grafana 宿主机端口                                          |
-| `GRAFANA_ADMIN_USER`     | `admin`      | Grafana 管理员用户名                                        |
-| `GRAFANA_ADMIN_PASSWORD` | **无，必填** | 留空时监控叠加文件**拒绝启动**                              |
-
-## 9. MQTT payload
-
-### 9.1 主题
-
-遥测：
-
-```text
-/fleet/{deviceId}/vehicle_info
-```
-
-在线状态：
-
-```text
-/fleet/{deviceId}/status
-```
-
-状态 payload 可以是 `{"online": true}`、`{"status": "offline"}`、裸布尔值或纯文本（`online`/`offline`/`1`/`0`/`true`/`false`）。`online` 字段也接受 `0`/`1` 和这些文本，常见的遗嘱消息 `{"online": 0}` 按离线处理；`online` 是其他值时整帧被拒收并计数。状态帧只改在线状态，不清除车辆自报的告警。
-
-后端实际订阅：
-
-```text
-/fleet/+/vehicle_info
-/fleet/+/status
-```
-
-### 9.2 遥测 payload
-
-```json
-{
-  "stamp": 1712472000000,
-  "scene_id": "kangcheng-airy",
-  "fusion_loc": { "x": 18.6, "y": 63.1, "yaw": 0.42 },
-  "lidar_loc": { "x": 18.2, "y": 62.8, "yaw": 0.39 },
-  "vehicle_info": {
-    "control_mode": 1,
-    "gear": 1,
-    "speed": 2.32,
-    "omega": 0.11,
-    "soc": 78.4
-  },
-  "task_status": 1,
-  "platform_task_status": 2,
-  "task": {
-    "id": "agv-01-20261124-0003",
-    "type": "搬运",
-    "from": "取货位 P03",
-    "to": "卸货位 D07",
-    "step": 2,
-    "steps": 4,
-    "step_name": "装货",
-    "started_at": 1712471400000
-  },
-  "info_code": { "code": 0, "info": "", "stamp": 1712472000000 },
-  "warning_code": { "code": 0, "info": "", "stamp": 1712472000000 },
-  "error_code": { "code": 0, "info": "", "stamp": 1712472000000 },
-  "speed_limit": {
-    "limit": 2.5,
-    "slowdown_time": 0,
-    "stamp": 1712472000000,
-    "module_name": "planner"
-  },
-  "gps": {
-    "lat": 31.2316,
-    "lng": 121.4722,
-    "heading": 72
-  }
-}
-```
-
-支持 camelCase 字段，例如 `fusionLoc`、`vehicleInfo`、`sceneId`。
-
-`task` 是可选的当前任务内容，平台只读展示（设备页的「任务」分组），不调度、不下发：
-
-| 字段             | 说明                                         |
-| ---------------- | -------------------------------------------- |
-| `id`             | 任务编号，必填；没有编号的 `task` 视为无任务 |
-| `type`           | 任务类型文字，如 巡检、搬运、充电            |
-| `from` / `to`    | 起点、终点站位名，可为 `null`                |
-| `step` / `steps` | 当前第几步、共几步（从 1 起的正整数）        |
-| `step_name`      | 当前步骤名                                   |
-| `started_at`     | 任务开始时间，与 `stamp` 同格式              |
-
-帧里 `"task": null` 表示当前没有任务；帧里不带 `task` 键表示这一帧没有说，沿用上一帧的任务。
-
-### 9.3 状态 payload
-
-```json
-{ "online": true, "ts": 1712472000000 }
-```
-
-也支持：
-
-- `online`
-- `offline`
-- `true`
-- `false`
-- `1`
-- `0`
-
-## 10. 配置修改示例
-
-### 10.1 新增车辆
-
-在 `vehicles.json` 中加入：
-
-```json
-{
-  "deviceId": "agv-x01",
-  "deviceName": "X01 巡检车",
-  "defaultSceneId": "kangcheng-airy",
-  "gpsEnabled": true,
-  "rosMapEnabled": true,
-  "tags": ["巡检"]
-}
-```
-
-然后让设备向：
-
-```text
-/fleet/agv-x01/vehicle_info
-```
-
-发布数据。
-
-### 10.2 新增编队
-
-在 `formations.json` 中加入：
-
-```json
-{
-  "formationId": "night-shift",
-  "formationName": "夜班巡检编队",
-  "deviceIds": ["agv-a01", "agv-x01"],
-  "sceneId": "kangcheng-airy",
-  "description": "夜班固定巡检路线",
-  "color": "#7cc8ff"
-}
-```
-
-### 10.3 新增 OSM 场景
-
-放文件：
-
-```text
-config-runtime/scene-maps/kangcheng-airy/kangcheng_airy.osm
-```
-
-在 `scenes.json` 中加入：
-
-```json
-{
-  "sceneId": "kangcheng-airy",
-  "sceneName": "工厂 Lanelet 路网",
-  "osmUrl": "/scene-maps/kangcheng-airy/kangcheng_airy.osm",
-  "mapFrame": "map",
-  "resolution": 1,
-  "origin": { "x": 0, "y": 0, "yaw": 0 },
-  "width": 1200,
-  "height": 800,
-  "defaultView": { "zoom": 1, "centerX": 60, "centerY": 40 },
-  "minZoom": 0.6,
-  "maxZoom": 10
-}
-```
-
-### 10.4 禁用某车 GPS 展示
-
-```json
-{
-  "deviceId": "agv-d03",
-  "gpsEnabled": false
-}
-```
-
-### 10.5 禁用某车场景地图展示
-
-```json
-{
-  "deviceId": "agv-d03",
-  "rosMapEnabled": false
-}
-```
-
-## 11. 校验建议
-
-修改配置后检查。`/api/*` 在鉴权门之后，所以先登录换一个会话 Cookie —— 直接 `curl` 只会
-得到 `401 {"error":"unauthorized"}`（完整说明与为什么用 `read -rsp` 见
-[deployment.md 5.1](./deployment.md#51-http-接口)）：
-
-```bash
-COOKIES="$(mktemp)"
-read -rsp 'ADMIN_PASSWORD: ' NAVFLEET_PW; echo
-curl -sS -c "$COOKIES" -X POST http://127.0.0.1:8080/api/auth/login \
-  -H 'Content-Type: application/json' \
-  --data-binary "$(printf '{"username":"%s","password":"%s"}' "${ADMIN_USERNAME:-admin}" "$NAVFLEET_PW")"
-
-curl -sS -b "$COOKIES" http://127.0.0.1:8080/api/scenes
-curl -sS -b "$COOKIES" http://127.0.0.1:8080/api/fleet/snapshot
-
-unset NAVFLEET_PW; rm -f "$COOKIES"
-```
-
-查看后端日志：
-
-```bash
-docker compose --env-file deploy/.env -f deploy/docker-compose.yml logs -f backend
-```
-
-如果日志中出现 `Failed to reload backend config registry`，说明新配置没有通过校验，后端仍在使用上一份可用配置。
+`--variant full` 取完整图幅；`--min-zoom`、`--max-zoom`、`--default-zoom` 覆盖生成的缩放设置。工具不写 `bounds`，让后端推导旋转边界；Lanelet2 直接用 `osmUrl`，不要用此工具导入。
+
+## 6. `rules.json`
+
+顶层对象，可用 `{}` 表示内置规则。每条规则可独立覆盖。
+
+| 字段                         | 类型/范围                                                | 缺省/含义                                               |
+| ---------------------------- | -------------------------------------------------------- | ------------------------------------------------------- |
+| `lowBattery.enabled`         | 布尔值                                                   | `true`                                                  |
+| `lowBattery.thresholdPct`    | 有限数值，0 < 值 ≤ 100                                   | 20；仅有限、正电量读数低于阈值时产生预警                |
+| `lowBattery.debounceSeconds` | 有限数值，0..86400                                       | 0；不再触发后保留消息的抗抖窗口                         |
+| `offline.enabled`            | 布尔值                                                   | `true`                                                  |
+| `offline.afterSeconds`       | 有限数值，0 < 值 ≤ 86400                                 | 未设置则用 `OFFLINE_AFTER_SECONDS`                      |
+| `offline.debounceSeconds`    | 有限数值 ≥ 0                                             | 解析器接受，但离线判定不使用此字段；使用 `afterSeconds` |
+| 各规则 `scope`               | 对象，`deviceIds` / `formationIds` / `tags` 为字符串数组 | 空/缺省为全车队；任一维度任一值匹配即适用（并集）       |
+
+Broker 断开期间暂停基于静默时长的设备离线判断，不能把平台摄入中断当作车队逐渐离线。禁用规则或设备离开规则作用范围会清除对应规则消息，不向设备发送指令。
+
+## 7. `codebook.json`
+
+顶层数组，缺省/空数组均使用完整内置表。每条必须包含以下字段；同号覆盖内置条目，新号追加，最终按号排序。
+
+| 字段                             | 校验                                                                                         |
+| -------------------------------- | -------------------------------------------------------------------------------------------- |
+| `code`                           | 唯一正整数；不强制内置四位编码规则                                                           |
+| `channel`                        | `info` / `warning` / `error`                                                                 |
+| `subsystem`                      | `navigation` / `motion` / `power` / `perception` / `task` / `network` / `safety` / `payload` |
+| `impact`                         | `none` / `watch` / `urgent` / `blocked` / `intervention`                                     |
+| `label` / `description` / `hint` | 非空字符串；分别是名称、原因、处理建议                                                       |
+
+内置表是示范参考，不是设备固件的权威字典。未知报码仍显示为未知，不猜测含义。
+
+## 8. `notify.json`
+
+顶层 `{channels: [...], groups?: {...}}`；`channels` 缺省为空。`groups` 是「组名 → 收件人数组」，不是 RBAC 用户组。渠道的端点只存环境变量**键名**，绝不存含凭据 URL。
+
+| 渠道字段           | 类型/校验                                  | 缺省/含义                                                                         |
+| ------------------ | ------------------------------------------ | --------------------------------------------------------------------------------- |
+| `id`               | trim 后唯一非空字符串                      | 必填                                                                              |
+| `type`             | `webhook` / `wecom` / `dingtalk` / `email` | 必填                                                                              |
+| `urlEnv`           | 非空环境变量名，`[A-Za-z_][A-Za-z0-9_]*`   | 必填；email 为 SMTP 连接串，其他为 HTTP 端点                                      |
+| `enabled`          | 布尔值                                     | `true`                                                                            |
+| `severities`       | `critical` / `warning` / `notice` 数组     | 缺省全部；启用渠道不得为空                                                        |
+| `scope`            | 同规则作用范围                             | 可选，缺省全车队                                                                  |
+| `from`             | 邮箱字符串                                 | 可选，email 发件人                                                                |
+| `recipients`       | 收件人对象数组                             | 可选；每项至少含有效 `email` 或非空 `user` 用户名                                 |
+| `groups`           | 字符串数组                                 | 可选；引用本文件已有收件人组                                                      |
+| `digestSeconds`    | 有限数值 ≥ 0                               | 缺省/0 关闭汇总                                                                   |
+| `digestSeverities` | 级别数组                                   | 缺省 warning + notice；critical 永远立即发送                                      |
+| `renotifySeconds`  | 有限数值 ≥ 0                               | 缺省/0 不限制同事件同渠道的重发窗口                                               |
+| `silenceWindows`   | `{from,to,days?}` 数组                     | 时间为 24 小时制 `HH:MM`；days 整数 0..6（周日起），空/缺省每天；to ≤ from 跨午夜 |
+| `escalation`       | `{afterSeconds,channelId}`                 | 秒数有限且 > 0，目标须存在且不能是本渠道；critical 仍活跃且未认领/忽略才升级      |
+
+启用的 email 渠道至少有一个内联收件人或组引用。`user` 引用在发送时解析账号邮箱，缺邮箱会跳过；最终收件人按地址去重。静默按 `REPORT_TIMEZONE`，静默/停用/端点变量为空不发也不伪造失败记录。只读渠道视图需要 `notify:read`，不包含端点；完整可编辑配置需要 `notify:write`。真实发送重试由 `NOTIFY_TIMEOUT_MS` / `NOTIFY_MAX_ATTEMPTS` 控制。
+
+## 9. `reports.json`
+
+顶层 `{schedules: [...]}`，缺省为空。每项是一个每日或每周邮件计划，报表读取可信小时汇总及必要的原始时间切片，不是每次全扫所有原始帧。在线率按时长加权，查询粒度含 hour/day/month；统计解释见 [存储与报表](../../docs/architecture/storage.md)。
+
+| 计划字段     | 类型/校验                                 | 必填/缺省                  |
+| ------------ | ----------------------------------------- | -------------------------- |
+| `id`         | trim 后唯一非空字符串                     | 必填                       |
+| `enabled`    | 布尔值                                    | 缺省 `true`                |
+| `range`      | `24h` / `7d` / `30d`                      | 必填，发送时向前回看       |
+| `time`       | 24 小时制 `HH:MM`                         | 必填，按 `REPORT_TIMEZONE` |
+| `weekday`    | 整数 0..6（周日起）                       | 可选，缺省每天             |
+| `smtpEnv`    | 合法非空环境变量名                        | 必填，不是 SMTP URL 本身   |
+| `from`       | 有效邮箱                                  | 必填                       |
+| `recipients` | 同外发收件人对象数组                      | 可选                       |
+| `groups`     | 字符串数组，引用 `notify.json` 的收件人组 | 可选                       |
+
+启用计划至少有收件人或组；组引用须存在，删除仍被计划引用的组也会被拒绝。SMTP 未配置或最终没有收件人时不发送。计划配置读写需要 `reports:write`；查看聚合报表不等于拥有计划编辑能力。
+
+## 10. 环境变量
+
+代码默认取自 [config.ts](../../backend/src/config.ts)，Compose 默认取自 [基础文件](../docker-compose.yml) 及对应叠加文件。下表的「同左」只指默认相同；空变量、布尔/数值/时长的转换仍由代码校验。保留期必须是 ≥ 1 的整数；令牌时长为正整数加 `s`/`m`/`h`/`d`；业务时区必须是运行时支持的 IANA 名称。普通数值 helper 仅检查有限值并在部分字段设下限，不承诺所有数值都是整数。
+
+### 10.1 后端与摄入
+
+| 变量                                 | 代码默认                            | Compose 默认                                               | 用途                                                     |
+| ------------------------------------ | ----------------------------------- | ---------------------------------------------------------- | -------------------------------------------------------- |
+| `PORT`                               | 3000                                | 同左                                                       | 监听端口；随意修改还须同步代理/探针，默认编排固定接 3000 |
+| `NODE_ENV`                           | development                         | production                                                 | 生产安全审计开关                                         |
+| `FLEET_NAME`                         | 智能车队                            | 同左                                                       | 内置名称，运行配置可另有名称                             |
+| `MQTT_URL`                           | `mqtt://127.0.0.1:1883`             | `mqtt://mosquitto:1883`                                    | Broker 地址                                              |
+| `MQTT_USERNAME` / `MQTT_PASSWORD`    | 空                                  | 取 `MQTT_SUBSCRIBER_USERNAME` / `MQTT_SUBSCRIBER_PASSWORD` | 后端订阅凭据                                             |
+| `MQTT_CLIENT_ID`                     | 随机 ID                             | 空时仍由代码生成                                           | 固定值不得与其他客户端冲突                               |
+| `MQTT_TOPIC_PATTERN`                 | `/fleet/{deviceId}/vehicle_info`    | 同左                                                       | 恰有一个非末段 `{deviceId}`；对应 status 主题自动生成    |
+| `MQTT_CA_FILE`                       | 空                                  | 同左，MQTT TLS 叠加挂 CA                                   | 显式 PEM CA bundle；设置后替代默认信任 CA 列表，不是追加 |
+| `MQTT_TLS_REJECT_UNAUTHORIZED`       | true                                | 同左                                                       | TLS 校验，正式部署保持开启                               |
+| `MONGO_URI`                          | 本机 Mongo、`fleet_monitor`、无凭据 | 内置 mongo 的演示连接串                                    | 正式部署自行设置并匹配数据库凭据，不沿用演示值           |
+| `MONGO_DB_NAME`                      | fleet_monitor                       | 同左                                                       | 数据库名                                                 |
+| `SEED_FILE`                          | 空                                  | 同左                                                       | 可选种子文件                                             |
+| `OFFLINE_AFTER_SECONDS`              | 60                                  | 同左                                                       | 默认静默离线阈值，规则可覆盖                             |
+| `TELEMETRY_RETENTION_SECONDS`        | 2592000                             | 同左                                                       | 原始遥测 30 天                                           |
+| `ALERTS_RETENTION_SECONDS`           | 15552000                            | 同左                                                       | 消息与外发记录 180 天                                    |
+| `TELEMETRY_ROLLUP_RETENTION_SECONDS` | 15552000                            | 同左                                                       | 小时汇总与运行标记 180 天                                |
+| `AUDIT_RETENTION_SECONDS`            | 31536000                            | 同左                                                       | 审计 365 天                                              |
+| `MAX_HISTORY_POINTS`                 | 500                                 | 同左                                                       | 历史默认点数及请求 limit 校验上界；不是消息列表上限      |
+| `REPORT_MAX_RANGE_DAYS`              | 366                                 | 同左                                                       | 历史/报表查询跨度上限                                    |
+| `REPORT_QUERY_TIMEOUT_MS`            | 150000                              | 同左                                                       | 聚合与均匀历史采样的数据库超时                           |
+| `MONGO_BUFFER_LIMIT`                 | 2000                                | 同左                                                       | 写失败缓冲上限，满时丢最旧项，不保证无损                 |
+| `MONGO_WRITE_TIMEOUT_MS`             | 2000                                | 同左                                                       | 实时单次数据库写超时                                     |
+| `INGEST_QUEUE_LIMIT`                 | 1000                                | 同左                                                       | 串行摄入队列，满时丢最旧可丢遥测，不保证完整帧           |
+| `MAX_DEVICES`                        | 1000                                | 同左                                                       | 未声明设备的内存上限；声明设备不受此限制                 |
+| `DEVICE_RETENTION_SECONDS`           | 86400                               | 同左                                                       | 未声明设备静默淘汰，0 禁用                               |
+| `DEVICE_CLOCK_TOLERANCE_SECONDS`     | 60                                  | 同左                                                       | 超差设备时钟改用到达时间，过旧帧丢弃                     |
+| `CONFIG_ROOT_PATH`                   | 搜索运行配置目录                    | /runtime-config                                            | 容器挂载目录，见第 1 节                                  |
+| `CONFIG_WATCH_USE_POLLING`           | false                               | 同左                                                       | 文件监听轮询                                             |
+| `CONFIG_WATCH_DEBOUNCE_MS`           | 1000                                | 同左                                                       | 热加载防抖，代码下限 100 ms                              |
+
+消息列表默认 500 条，硬上限 10000，与 `MAX_HISTORY_POINTS` 分开；`truncated` 按返回数 ≥ limit 标记「可能还有更多」，不是证明额外记录存在。遥测是局部更新模型，削峰或缓冲溢出可能丢掉某个字段更新，不能承诺后续帧必定修复全部状态。
+
+### 10.2 鉴权与可观测性
+
+| 变量                                                | 代码默认                            | Compose 默认                  | 用途                                                                               |
+| --------------------------------------------------- | ----------------------------------- | ----------------------------- | ---------------------------------------------------------------------------------- |
+| `AUTH_ENABLED`                                      | true                                | 同左                          | 关闭后是具有全部能力的合成 admin，不是只读 kiosk                                   |
+| `JWT_SECRET`                                        | 空                                  | 同左                          | 生产开启认证时必填；开发临时密钥重启失效                                           |
+| `JWT_ACCESS_TTL` / `JWT_REFRESH_TTL`                | 15m / 7d                            | 同左                          | 普通会话时长                                                                       |
+| `KIOSK_REFRESH_TTL`                                 | 180d                                | 同左                          | kiosk refresh 时长；组不能增加 kiosk 能力                                          |
+| `BCRYPT_ROUNDS`                                     | 10                                  | 同左                          | 口令哈希成本                                                                       |
+| `ADMIN_USERNAME`                                    | admin                               | 同左                          | 受保护的初始账号用户名                                                             |
+| `ADMIN_PASSWORD`                                    | 空                                  | 同左                          | 生产初次创建账号必填；缺失记录错误并跳过种子，不保证有可登录账号                   |
+| `COOKIE_SECURE`                                     | false                               | false；HTTP TLS 叠加固定 true | Secure Cookie                                                                      |
+| `CORS_ORIGINS`                                      | 本机 5173 的 localhost 与 127.0.0.1 | 空                            | 同源无需跨域；生产 `*` 拒绝启动                                                    |
+| `DEBUG_INGEST_ENABLED`                              | false                               | 同左                          | 开启仍需 `debug:ingest`；生产开启拒绝启动                                          |
+| `TRUST_PROXY`                                       | 0                                   | 1                             | 受信反代跳数，避免限流全部归入 nginx                                               |
+| `RATE_LIMIT_WINDOW_MS` / `RATE_LIMIT_MAX`           | 60000 / 600                         | 同左                          | `/api` 每 IP 限流                                                                  |
+| `AUTH_RATE_LIMIT_WINDOW_MS` / `AUTH_RATE_LIMIT_MAX` | 900000 / 50                         | 同左                          | 登录等凭据请求限流                                                                 |
+| `AUTH_REFRESH_RATE_LIMIT_MAX`                       | 300                                 | 同左                          | 同窗口独立 refresh 配额                                                            |
+| `AUTH_LOCK_THRESHOLD` / `AUTH_LOCK_WINDOW_MS`       | 5 / 900000                          | 同左                          | 账号连续失败锁定                                                                   |
+| `LOG_LEVEL`                                         | info                                | 同左                          | 日志级别                                                                           |
+| `METRICS_ENABLED`                                   | true                                | 同左                          | 未鉴权 `/metrics`，仅容器网络抓取，边缘不代理                                      |
+| `NOTIFY_TIMEOUT_MS` / `NOTIFY_MAX_ATTEMPTS`         | 5000 / 3                            | 同左                          | 外发每次超时/最多尝试数（含首发）                                                  |
+| `REPORT_TIMEZONE`                                   | Asia/Shanghai                       | 同左                          | 报表分桶、计划与静默时间；模拟器部分任务日期 helper 固定 UTC+8，不承诺全部时区统一 |
+
+`NOTIFY_WECOM_URL`、`NOTIFY_SMTP_URL`、`NOTIFY_DINGTALK_URL`、`NOTIFY_TICKET_WEBHOOK_URL`、`NOTIFY_VENDOR_WEBHOOK_URL`、`NOTIFY_SMS_WEBHOOK_URL`、`NOTIFY_DEV_WEBHOOK_URL`、`REPORTS_SMTP_URL` 在基础 Compose 中均为空透传。自定义 `urlEnv` / `smtpEnv` 键名还须显式传入容器，仅编辑宿主 `.env` 不会自动注入未声明的变量。
+
+### 10.3 Compose 与构建入口
+
+这些变量不是后端配置 schema，不应误称为代码默认。
+
+| 变量                                                   | Compose 默认                          | 用途                                                |
+| ------------------------------------------------------ | ------------------------------------- | --------------------------------------------------- |
+| `HTTP_HOST_PORT` / `HTTPS_HOST_PORT`                   | 8080 / 443（TLS 叠加）                | Web 宿主端口                                        |
+| `MQTT_HOST_PORT`                                       | 1883                                  | 只绑定 127.0.0.1                                    |
+| `CONFIG_RUNTIME_HOST_PATH`                             | ../config-runtime                     | 运行配置宿主路径                                    |
+| `NPM_CONFIG_REGISTRY`                                  | https://registry.npmjs.org/           | 构建时 npm 下载源，不能修复基础镜像拉取             |
+| `MQTT_SUBSCRIBER_USERNAME` / `MQTT_PUBLISHER_USERNAME` | navfleet-backend / navfleet-publisher | 两个用户名有默认值                                  |
+| `MQTT_SUBSCRIBER_PASSWORD` / `MQTT_PUBLISHER_PASSWORD` | 无，必填                              | 任一为空则 Compose 拒绝启动                         |
+| `MQTT_ACL_TOPIC_PATTERN`                               | /fleet/#                              | 订阅方只读、发布方只写                              |
+| `MONGO_INITDB_ROOT_USERNAME`                           | root                                  | 仅首次数据卷初始化                                  |
+| `MONGO_INITDB_ROOT_PASSWORD`                           | 演示默认                              | 正式必须替换；已有卷改变量不会改数据库用户          |
+| `VITE_AMAP_KEY` / `VITE_AMAP_SECURITY_JS_CODE`         | 空                                    | 前端构建变量；写入浏览器资源，改变必须重建 frontend |
+| `ROLLBACK_FRONTEND_IMAGE`                              | 无，回滚叠加必填                      | 已验证兼容的发布镜像                                |
+
+### 10.4 可选叠加文件
+
+| 变量                                                | 叠加默认                    | 用途                                     |
+| --------------------------------------------------- | --------------------------- | ---------------------------------------- |
+| `BACKUP_HOST_PATH`                                  | ./backups                   | 备份目录，相对 deploy；手动备份/演练同源 |
+| `BACKUP_INTERVAL_SECONDS` / `BACKUP_RETENTION_DAYS` | 86400 / 14                  | 备份周期/归档保留                        |
+| `PROMETHEUS_HOST_PORT` / `ALERTMANAGER_HOST_PORT`   | 9090 / 9093                 | 只绑 loopback                            |
+| `PROMETHEUS_RETENTION`                              | 15d                         | 监控时序保留                             |
+| `GRAFANA_HOST_PORT` / `GRAFANA_ADMIN_USER`          | 3001 / admin                | Grafana 入口/账号                        |
+| `GRAFANA_ADMIN_PASSWORD`                            | 无，必填                    | 监控叠加凭据                             |
+| `MQTT_MONITOR_USERNAME` / `MQTT_MONITOR_PASSWORD`   | navfleet-monitor / 无，必填 | 监控叠加的只读 `$SYS/#` 用户             |
+| `SIM_SHARDS` / `SIM_CPUS`                           | 4 / 4.00                    | 演示历史分片/CPU 配额，不保证固定耗时    |
+| `MAILPIT_HOST_PORT`                                 | 8025                        | 演示邮件收件箱，只绑 loopback            |
+
+备份操作只在 [备份与恢复](backup-and-restore.md) 维护；模拟器操作见 [模拟器指南](../../docs/guides/simulator.md)。环境变量与凭据文件须私有保管，只记录键名，不把实际值贴进日志、工单或仓库。

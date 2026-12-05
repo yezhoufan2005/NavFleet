@@ -22,11 +22,10 @@ export interface StartupIssue {
  *   telemetry is worse than no monitoring system, so this must not be a warning
  *   somebody scrolls past.
  * - `COOKIE_SECURE=false` only warns. It should be true, but the shipped compose
- *   still terminates plain HTTP on the host, so making it fatal would stop every
- *   existing deployment from starting after an upgrade. TLS-by-default in the
- *   deploy stack comes first; this becomes fatal after it.
- * - `AUTH_ENABLED=false` only warns: an unauthenticated kiosk on a closed network
- *   is a deployment choice an operator is allowed to make, loudly.
+ *   supports plain HTTP on the host. The TLS overlay forces Secure cookies;
+ *   the base HTTP deployment warns rather than refusing startup.
+ * - `AUTH_ENABLED=false` only warns, but attaches a synthetic admin with full capabilities.
+ *   It is an open development mode, not a read-only kiosk credential.
  * - A wildcard CORS origin is fatal because it cannot work rather than because it
  *   is unwise: browsers reject `*` on credentialed requests outright.
  *

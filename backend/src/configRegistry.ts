@@ -350,9 +350,9 @@ export class ConfigApplyError extends Error {
 }
 
 /**
- * A config write made against a version of the file that is no longer the one on disk — someone
- * else saved (or hand-edited) it in the meantime. Nothing was written; the route answers 409 so the
- * editor reloads instead of silently overwriting the other change.
+ * An incompatible concurrent edit, or one whose merge base is unavailable. Stale versions
+ * alone are not conflicts: independent units and identical edits can be merged.
+ * Nothing was written; the route answers 409 so the editor reloads.
  */
 export class ConfigConflictError extends Error {
   constructor(file: string) {
@@ -751,7 +751,7 @@ const parseNotifyChannel = (raw: Record<string, unknown>, index: number): Notify
  * zero-config red line). A present-but-malformed file throws, so `reload` keeps the previous
  * snapshot. Channel ids must be unique. Unknown top-level keys are ignored (forward-compat).
  *
- * Exported so the write route (1.6.1) can validate-first (parse → 400 before touching disk),
+ * Exported so the write route can validate-first (parse → 400 before touching disk),
  * mirroring how `routes/codebook.ts` uses `parseCodebook`.
  */
 export const parseNotifyConfig = (raw: unknown): NotifyConfig => {
@@ -1133,7 +1133,7 @@ export class ConfigRegistry {
 
     const alertRules = parseAlertRules(rulesRaw);
     // A deployment's codebook.json (if any) is validated then layered over the built-in
-    // table; the merged result is what `getCodebook` 下发s. Missing file = the built-in table.
+    // table; getCodebook serves the merged result. Missing file uses the built-in table.
     const codebook = mergeCodebook(
       DEFAULT_REPORT_CODES,
       codebookRaw === null ? [] : parseCodebook(codebookRaw),
@@ -1466,7 +1466,7 @@ export class ConfigRegistry {
     // write would overwrite that change without anyone seeing it.
     if (expectedVersion !== undefined && versionOf(previous) !== expectedVersion) {
       // Someone saved in between. Merge entry by entry when the two edits do not overlap; any
-      // overlap — or no known base to merge from — is refused, exactly as without merging.
+      // incompatible overlap — or no known base — is refused; identical edits may merge.
       const merged = this.mergeConcurrentEdit(key, value, expectedVersion, previous);
       if (merged === undefined) throw new ConfigConflictError(path.basename(filePath));
       value = merged;
@@ -1540,11 +1540,8 @@ export class ConfigRegistry {
   }
 
   /**
-   * Register the config-file watcher. Synchronous — setting up chokidar and the debounce
-   * timer is all that happens here; the reload work runs later, on `this.reloadQueue`.
-   *
-   * It used to be `async` with nothing to await, and `index.ts` awaited it, which read as
-   * 「等监听建立好」. What that await actually waited for was nothing.
+   * Register chokidar and the debounce timer synchronously. Reload work is serialized later
+   * through configQueue; returning does not mean that a pending reload has completed.
    */
   startWatching(onReload: () => Promise<void> | void): void {
     if (this.watcher) {
@@ -1769,9 +1766,8 @@ export class ConfigRegistry {
   }
 
   /**
-   * Who still names one of `removed` in a rule or outbound-channel scope, as display lines. A
-   * scope naming a deleted vehicle or formation silently matches nothing: the rule reads 启用 and
-   * never fires, the channel stops sending.
+   * Display references to removed vehicles/formations from rules and outbound scopes.
+   * A dangling scope could leave an enabled rule or channel silently matching nothing.
    */
   private scopeUsers(dimension: "deviceIds" | "formationIds", removed: Set<string>): string[] {
     const users: string[] = [];
@@ -1882,7 +1878,7 @@ export class ConfigRegistry {
   }
 
   /**
-   * Persist `notify.json` from the outbound-config editor (1.6.1), then reload. Channels + routing
+   * Persist `notify.json` from the outbound-config editor, then reload. Channels + routing
    * only; endpoint secrets stay in env, the file holds just their `urlEnv` variable *names* — so
    * this is operator/deployment domain, not vehicle control, and the read-only red line holds.
    */
@@ -1898,9 +1894,8 @@ export class ConfigRegistry {
   }
 
   /**
-   * Persist `rules.json` from the 告警规则 editor (1.6.1), then reload. Retuning thresholds /
-   * toggling a rule / scoping it is deployment-domain config, not vehicle control — the read-only
-   * red line holds. The config volume must be writable.
+   * Persist and reload rule configuration. Thresholds, toggles and scopes are deployment
+   * configuration, not vehicle control; the config volume must be writable.
    */
   writeAlertRules(raw: unknown, expectedVersion?: string): Promise<AlertRulesConfig> {
     return this.writeWholeConfig(
@@ -1914,10 +1909,8 @@ export class ConfigRegistry {
   }
 
   /**
-   * Persist `reports.json` from the 定时报表 editor (1.6.1), then reload. The scheduler reads the
-   * config live each tick, so a write takes effect on the next poll with no restart. SMTP strings
-   * (with credentials) stay in the env vars `smtpEnv` names — only those *names* live in the file —
-   * so this is deployment-domain config, not command dispatch.
+   * Persist scheduled-report configuration. The scheduler reads it each tick without a restart.
+   * Only smtpEnv names live in JSON; credential-bearing SMTP values stay in the environment.
    */
   writeReportsConfig(raw: unknown, expectedVersion?: string): Promise<ReportsConfig> {
     return this.writeWholeConfig(

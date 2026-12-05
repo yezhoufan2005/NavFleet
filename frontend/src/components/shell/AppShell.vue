@@ -4,9 +4,7 @@
  *
  * Structure, and why each part is the element it is:
  *
- * - A skip link first, because the sidebar puts five links between the top of the
- *   document and the content on every single page. the previous console had one; it is the one
- *   piece of its keyboard support that was already right.
+ * - A skip link bypasses repeated sidebar navigation and reaches page content directly.
  * - `AppTopBar` is the only `banner`. The sidebar is a plain `div` wrapping a
  *   `nav`, not an `aside` — `complementary` is reserved for page-level panels
  *   (the device list, the detail pane), and a navigation rail claiming that role

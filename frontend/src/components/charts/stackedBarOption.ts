@@ -3,16 +3,16 @@ import type { ChartPalette } from "@/composables/useChartTheme";
 import { buildCategoryAxis, CATEGORY_BAR_HORIZONTAL_LAYOUT, echarts } from "./categoryBarOption";
 
 /**
- * A horizontal **stacked** bar chart — the Top-N device message chart stacks each device's bar by
- * severity (critical / warning / notice) so one row shows both how many messages a vehicle raised
- * and what kind. Sibling to `categoryBarOption` (single series); it reuses that module's ECharts
- * registration (`BarChart` + grid + tooltip), so importing either leaves Bar registered.
+ * Stacked categorical bars for device/severity rankings, daily handling trends and duration
+ * distributions. Horizontal rankings show categories top-down; vertical charts keep their
+ * category order. ECharts registration and horizontal ranking geometry come from
+ * `categoryBarOption`, so both bar builders share one layout source.
  *
  * Built as a pure function so the option is testable without a canvas, like every chart here.
  */
 export { echarts };
 
-/** One stacked series: a severity's per-category counts, painted with its own (status) colour. */
+/** One per-category series with its explicit categorical or severity colour. */
 export interface StackedSeries {
   name: string;
   color: string;
@@ -20,7 +20,7 @@ export interface StackedSeries {
 }
 
 export interface StackedBarOptionInput {
-  /** Category labels (device names), largest first — drawn top-down via the inverse Y axis. */
+  /** Category labels in display order; horizontal rankings render the first at the top. */
   categories: readonly string[];
   series: readonly StackedSeries[];
   palette: ChartPalette;
@@ -67,10 +67,10 @@ export const buildStackedBarOption = ({
     splitLine: { lineStyle: { color: palette.grid, width: 1 } },
     minInterval: 1,
   };
-  const categoryAxis = buildCategoryAxis(categories, palette);
   const vertical = orientation === "vertical";
   const fixedRows = !vertical && scroll;
   const layout = STACKED_BAR_HORIZONTAL_LAYOUT;
+  const categoryAxis = buildCategoryAxis(categories, palette, fixedRows ? layout.labelWidth : 80);
   return {
     animation: animate,
     backgroundColor: "transparent",
@@ -81,7 +81,7 @@ export const buildStackedBarOption = ({
           right: 36,
           outerBoundsMode: fixedRows ? "none" : "auto",
           bottom: layout.bottom,
-          left: 96,
+          left: fixedRows ? layout.left : 96,
           ...(fixedRows ? { height: categories.length * layout.rowHeight } : {}),
           containLabel: false,
         },

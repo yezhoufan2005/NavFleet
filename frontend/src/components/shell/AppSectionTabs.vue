@@ -2,11 +2,8 @@
 /**
  * Secondary navigation: the tab strip for a section (information architecture).
  *
- * A section like 用户 owns more than one page (用户 / 角色 / 用户组). Rather than the old
- * approach — cards under a 管理 hub, or a lone `?view=` toggle bolted to a filter bar (消息's
- * 消息史) — its pages are real child routes and this strip switches between them. Because they
- * are routes, a pasted link opens the right tab, Back/Forward walk the tabs, and the active
- * state follows `router-link-active` rather than a local ref.
+ * Section pages are child routes, so a pasted link opens the selected tab, Back/Forward
+ * walks tabs and active state follows matched route records rather than a local ref.
  *
  * The strip is declared once on the section's parent route (`meta.tabs`) and read off the
  * matched ancestor here — a normalized matched record does not expose its own `children`, so the

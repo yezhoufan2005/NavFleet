@@ -586,6 +586,43 @@ describe("buildCategoryBarOption", () => {
     },
   );
 
+  it("shares a compact ranking label box while preserving non-ranking axes", () => {
+    const labels = ["P01 配料车", "很长的设备名称".repeat(8)];
+    const category = buildCategoryBarOption({
+      data: labels.map((label) => ({ label, value: 1 })),
+      palette,
+      orientation: "horizontal",
+      scroll: true,
+    });
+    const stacked = buildStackedBarOption({
+      categories: labels,
+      series: [{ name: "提示", data: [1, 1], color: palette.series[0]! }],
+      palette,
+      scroll: true,
+    });
+    for (const option of [category, stacked]) {
+      expect(option.grid).toMatchObject({ left: 80, outerBoundsMode: "none" });
+      expect(option.yAxis).toMatchObject({
+        data: labels,
+        axisLabel: { width: 64, overflow: "truncate" },
+        tooltip: { show: true },
+      });
+    }
+    const vertical = buildCategoryBarOption({
+      data: labels.map((label) => ({ label, value: 1 })),
+      palette,
+    });
+    expect(vertical.grid).toMatchObject({ left: 44 });
+    expect(vertical.xAxis).toMatchObject({ axisLabel: { width: 80 } });
+    const distribution = buildCategoryBarOption({
+      data: labels.map((label) => ({ label, value: 1 })),
+      palette,
+      orientation: "horizontal",
+    });
+    expect(distribution.grid).toMatchObject({ left: 96 });
+    expect(distribution.yAxis).toMatchObject({ axisLabel: { width: 80 } });
+  });
+
   it("declares exactly one value axis, never two", () => {
     const option = buildCategoryBarOption({ data, palette });
     // Vertical: category on X, value on Y. Only one of them is a value axis.

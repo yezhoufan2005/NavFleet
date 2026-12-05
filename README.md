@@ -54,7 +54,7 @@ NavFleet 面向 AGV、巡检车和无人搬运车等设备，把 MQTT 遥测转�
 
 ### 环境要求
 
-- Node.js 22 或 24。
+- Node.js 满足根 `package.json` 的 `engines`，CI 验证 Node 22 与 24。
 - npm 10 或更高版本。
 - Docker Engine 与 Docker Compose v2（使用容器部署时）。
 - 本地开发实时模拟需要 MQTT Broker；报表、审计和会话功能需要 MongoDB。
@@ -135,13 +135,14 @@ VITE_AMAP_SECURITY_JS_CODE=<security code>
 - 个人中心：`/profile`
 - 大屏：`/wall`
 
-业务 API 同时提供 `/api/v1` 和兼容前缀 `/api`。认证路径固定为 `/api/auth`，业务请求使用 httpOnly Cookie 会话。机器可读接口契约见登录后的 `/openapi.json`，浏览器文档见 `/docs`。
+业务 API 同时提供 `/api/v1` 和兼容前缀 `/api`。认证路径固定为 `/api/auth`，浏览器使用 HttpOnly Cookie 会话，REST 也接受 access token 的 Bearer 头。机器可读接口契约见登录后的 `/openapi.json`，浏览器文档见 `/docs`。
 
 主要实时接口：
 
 - `GET /api/v1/fleet/snapshot`
 - `GET /api/v1/devices/:deviceId/history`
 - `GET /api/v1/alerts`
+- `GET /api/v1/alerts/dispositions`
 - `POST /api/v1/alerts/claim`
 - `POST /api/v1/alerts/release`
 - `POST /api/v1/alerts/ignore`
@@ -174,7 +175,7 @@ NavFleet/
 ├── e2e/              # Playwright + axe-core
 ├── config-runtime/   # 运行期 JSON 配置和地图资源
 ├── deploy/           # Compose、Nginx、Mosquitto、监控和运维文档
-├── docs/             # 开发规范、设计系统、术语和无障碍流程
+├── docs/             # 使用指南、接入参考、架构、开发与设计文档
 └── scripts/          # 开发、smoke、整栈验收和检查脚本
 ```
 
@@ -188,7 +189,7 @@ NavFleet/
 npm run check
 ```
 
-`npm run check` 包含 lint、格式、类型检查、地图对比度、部署接线、生成标记、各 workspace coverage 和构建。涉及接口、实时链路或界面时再运行：
+`npm run check` 包含 lint、格式、类型检查、地图对比度、部署接线、文档链接、生成标记、各 workspace coverage 和构建。涉及接口、实时链路或界面时再运行：
 
 ```bash
 npm run e2e
@@ -209,10 +210,10 @@ scripts/verify-stack.sh
 | [文档索引](docs/index.md)                                              | 全部主题文档入口                   |
 | [ARCHITECTURE.md](ARCHITECTURE.md)                                     | 架构、数据流、存储、API 和实时事件 |
 | [CONTRIBUTING.md](CONTRIBUTING.md)                                     | 环境、命令、分支、提交和发布流程   |
-| [docs/conventions.md](docs/conventions.md)                             | 代码、注释、文案、测试和包边界规范 |
-| [docs/glossary.md](docs/glossary.md)                                   | 领域术语和代码对应                 |
-| [docs/design-system.md](docs/design-system.md)                         | 设计 token、主题和对比度约束       |
-| [docs/ux-decisions.md](docs/ux-decisions.md)                           | 导航、页面组织和交互设计理由       |
+| [docs/development/conventions.md](docs/development/conventions.md)     | 代码、注释、文案、测试和包边界规范 |
+| [docs/reference/glossary.md](docs/reference/glossary.md)               | 领域术语和代码对应                 |
+| [docs/design/design-system.md](docs/design/design-system.md)           | 设计 token、主题和对比度约束       |
+| [docs/design/ux-decisions.md](docs/design/ux-decisions.md)             | 导航、页面组织和交互设计理由       |
 | [ACCESSIBILITY.md](ACCESSIBILITY.md)                                   | 无障碍目标和自动检查入口           |
 | [SECURITY.md](SECURITY.md)                                             | 安全报告方式和部署基线             |
 | [deploy/docs/deployment.md](deploy/docs/deployment.md)                 | 部署、升级、TLS、监控和回滚        |

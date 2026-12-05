@@ -1,24 +1,24 @@
 <script setup lang="ts">
 /**
- * 外发 — the outbound-notification page (admin), both the send log and the channel editor.
+ * Outbound notifications: a `notify:read` send log and a `notify:write` channel editor.
  *
  * Read (everyone with `notify:read`): the channels (cards, from `GET /notify/config` — secrets
  * redacted, a `configured` badge says whether each channel's endpoint env is set) and the send log
  * (a filterable table, from `GET /notify/log`).
  *
- * Write (`notify:write`, ): 编辑 / 删除 on the same cards and 新建渠道 in the header, over the
+ * Write (`notify:write`): create, edit and delete channels over the
  * *raw* config (`GET /notify/config/raw` → `PUT /notify/config`). Both views are one notify.json,
  * so the page shows the channels once rather than as a read list plus an editor table.
  *
- * The form is deliberately 精简 — id / 类型 / 启用 / urlEnv / 严重度, plus email 收件人与收件人组,
- * plus 静默窗口. The advanced routing fields (scope / digest / renotify
+ * The compact form edits identity, type, enabled state, endpoint-variable name, severity,
+ * email recipients/groups and silence windows. Advanced routing fields (scope / digest / renotify
  * / escalation / email `from`) are **round-tripped**: each save rebuilds the channel from the form
  * and re-carries those fields off the original by id, so editing one channel never drops another's
  * advanced setup. Endpoint secrets never enter this page — only their `urlEnv` variable *names* —
  * so the whole-file PUT is operator-domain config, not a credential write.
  *
- * Filters are server-side; pagination over the returned page is client-side, and filter state
- * lives in the URL — the same shape 审计 / 告警 use.
+ * Only dates filter the server query. Device, channel, status and search filters plus
+ * pagination narrow the cached returned window client-side; filter state lives in the URL.
  */
 import UiHelpTip from "@/components/ui/UiHelpTip.vue";
 import { FIELD_HELP } from "@/lib/fieldHelp";
@@ -772,7 +772,7 @@ const formDirty = formSnapshot.dirty;
           仅显示最近
           {{ cappedAt }} 条（后端单次查询上限），缩短日期范围可查看更早的记录
         </p>
-        <!-- 列表与分页成组、贴 8px，与 消息史/审计/设备 一致。 -->
+        <!-- List and pager form one tight 8px group, matching the other paginated lists. -->
         <div class="flex flex-col gap-2">
           <div :class="tableClasses.wrapper" tabindex="0" role="region" aria-label="发送记录">
             <table :class="[tableClasses.table, 'table-fixed', 'min-w-[59rem]']">

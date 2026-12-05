@@ -8,8 +8,8 @@ import type { ChartPalette } from "@/composables/useChartTheme";
 /**
  * ECharts bar chart, registered once and only the parts we use.
  *
- * The sibling `timeSeriesOption.ts` registers Line; this adds Bar for the categorical
- * magnitudes the message history needs — severity distribution, per-device Top-N, per-day frequency.
+ * The sibling `timeSeriesOption.ts` registers Line; this adds Bar for severity distributions
+ * and message-type rankings, and supplies shared category axes/layout to stacked bars.
  * Both files call `echarts.use()`, and registration is additive and idempotent, so importing
  * either (or both) leaves every needed piece registered. Keeping the list explicit is the
  * same intended friction the time-series file documents: a new chart type is a deliberate line
@@ -46,10 +46,21 @@ export interface CategoryBarOptionInput {
   scroll?: boolean;
 }
 
-export const CATEGORY_BAR_HORIZONTAL_LAYOUT = { top: 12, bottom: 28, rowHeight: 32, barWidth: 20 };
+export const CATEGORY_BAR_HORIZONTAL_LAYOUT = {
+  left: 80,
+  labelWidth: 64,
+  top: 12,
+  bottom: 28,
+  rowHeight: 32,
+  barWidth: 20,
+};
 
 /** Names share a bounded, single-line box; numeric axes keep their unrestricted labels. */
-export const buildCategoryAxis = (labels: readonly string[], palette: ChartPalette) => ({
+export const buildCategoryAxis = (
+  labels: readonly string[],
+  palette: ChartPalette,
+  labelWidth = 80,
+) => ({
   type: "category" as const,
   data: [...labels],
   axisLine: { lineStyle: { color: palette.axis } },
@@ -58,7 +69,7 @@ export const buildCategoryAxis = (labels: readonly string[], palette: ChartPalet
     color: palette.inkMuted,
     fontSize: 11,
     hideOverlap: true,
-    width: 80,
+    width: labelWidth,
     height: 14,
     lineHeight: 14,
     lineOverflow: "truncate" as const,
@@ -92,6 +103,7 @@ export const buildCategoryBarOption = ({
   const categoryAxis = buildCategoryAxis(
     data.map((datum) => datum.label),
     palette,
+    fixedRows ? CATEGORY_BAR_HORIZONTAL_LAYOUT.labelWidth : 80,
   );
   const valueAxis = {
     type: "value" as const,
@@ -119,7 +131,7 @@ export const buildCategoryBarOption = ({
       // shrink each row by a different amount at every Top-N.
       outerBoundsMode: fixedRows ? "none" : "auto",
       bottom: horizontal ? CATEGORY_BAR_HORIZONTAL_LAYOUT.bottom : 28,
-      left: horizontal ? 96 : 44,
+      left: fixedRows ? CATEGORY_BAR_HORIZONTAL_LAYOUT.left : horizontal ? 96 : 44,
       ...(fixedRows ? { height: data.length * CATEGORY_BAR_HORIZONTAL_LAYOUT.rowHeight } : {}),
       containLabel: false,
     },

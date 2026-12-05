@@ -7,9 +7,8 @@
  * the actual cause — which is usually a stale bookmark or a truncated link, both of
  * which the person can fix once they can see the address.
  *
- * The address is `route.fullPath` as-is. the previous console printed it with a `#` in front
- * because it used hash routing; now that the router uses real paths, prefixing one
- * would print an address that does not exist.
+ * Display `route.fullPath` unchanged: this router uses web history, so a hash prefix
+ * would show an address different from the one that failed.
  */
 import { RouterLink, useRoute } from "vue-router";
 import PageHeader from "@/components/PageHeader.vue";

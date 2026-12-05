@@ -1,10 +1,7 @@
 # Alertmanager configuration for the NavFleet stack.
 #
-# Why this file exists: the rules in `deploy/prometheus/alerts.yml` were written
-# before any Alertmanager, and until it was added they evaluated into nothing — Prometheus had no
-# `alerting:` block and no Alertmanager was deployed, so every rule fired into
-# the void while the deployment docs described them as if someone was told. A
-# rule with no receiver is a rule nobody acts on.
+# Receives Prometheus monitoring alerts. Rules can fire without delivering any
+# notification; the receiver configuration is the authority for actual delivery.
 #
 # ── WHAT THIS DEFAULT DOES AND DOES NOT DO ─────────────────────────────────────
 # The default receiver has **no notifier attached**, on purpose: this repo cannot
@@ -22,8 +19,7 @@ route:
   # "which host" is always the same answer.
   group_by: ["alertname", "severity"]
   # Wait this long for other alerts in the same group before sending the first
-  # notification — a broker outage trips several rules within seconds, and one
-  # notification listing them beats five arriving separately.
+  # notification. group_by includes alertname, so separate rules do not batch together.
   group_wait: 30s
   # Then at most one update per group per this interval while it keeps firing.
   group_interval: 5m
@@ -43,11 +39,11 @@ route:
       repeat_interval: 1h
 
 inhibit_rules:
-  # A critical cause silences the warnings that are only its symptoms, on the same
-  # target. Each rule has one severity, so the earlier "critical and warning with an
-  # equal alertname" never matched anything; the pairs are named here instead.
+  # Named cause/symptom pairs suppress redundant alerts on the same target.
+  # Each rule has one severity; inhibition is not a same-alertname tier comparison.
   #
-  # Broker gone: telemetry stops and vehicles age into offline.
+  # Broker gone: suppress no-telemetry and mostly-offline symptoms. The backend pauses
+  # silence-based device offline judgment while disconnected; existing offline state may remain.
   - source_matchers:
       - alertname = "NavFleetMqttDisconnected"
     target_matchers:

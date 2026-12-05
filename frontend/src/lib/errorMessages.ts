@@ -17,9 +17,8 @@
  * field or the reference at fault) instead of a generic failure line.
  */
 /**
- * Sentences for the refusals any request can meet, whatever the view. A view's own map wins; these
- * fill in where it says nothing — before, a 403 on most editors read 「保存失败，请稍后重试」, as if
- * it were a passing fault, and three said 「需要管理员权限」 when what is needed is one capability.
+ * Sentences for common request refusals. Per-view maps win; these defaults distinguish
+ * denied permissions from temporary failures without assuming an administrator role is required.
  */
 const COMMON_MESSAGES: Record<string, string> = {
   forbidden: "当前账号没有这项操作的权限",

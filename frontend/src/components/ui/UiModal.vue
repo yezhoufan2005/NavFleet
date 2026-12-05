@@ -1,10 +1,8 @@
 <script setup lang="ts">
 /**
- * The modal shell for a create/edit form, factored out of the admin editors (设备 / 编队 / 角色 /
- * 用户组 / 用户 / 场景 / 报码字典 / 定时报表 / 外发) that each hand-rolled the same reka `Dialog`
- * scaffold — `DialogRoot/Portal/Overlay/Content/Title/Description` with a byte-identical content
- * class string. One component ends that drift; it mirrors `UiConfirmDialog` but on `Dialog`
- * (not `AlertDialog`), because these are forms, not "are you sure" confirmations.
+ * Shared create/edit form shell on Reka Dialog. UiConfirmDialog uses AlertDialog for
+ * explicit confirmations; forms instead need a reusable Dialog scaffold with consistent
+ * focus, accessible title/description and layout.
  *
  * **Controlled**: the parent owns `open` and closes the dialog itself (so it can keep it up while a
  * save is in flight), via the forwarded `update:open`. The form is the default slot. `title` names

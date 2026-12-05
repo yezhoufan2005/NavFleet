@@ -1,13 +1,10 @@
 /**
  * Pure normalization + shaping helpers for fleet telemetry.
  *
- * Extracted from the former monolithic `useDashboard` composable so the data
- * model logic (multi-format ingestion, alert derivation, lidar→fusion fallback,
- * scene merging, movement trails) can be unit-tested in isolation and reused by
- * the Pinia store. Everything here is a pure function with no Vue/reactive
- * dependency. Inputs are intentionally heterogeneous (the normalizer accepts
- * many payload shapes), so loose values are typed `unknown` / `Record<string,
- * unknown>` and narrowed defensively rather than with `any`.
+ * Model logic (multi-format reads, alert derivation, lidar-to-fusion fallback, scene merging
+ * and movement trails) remains pure so it can be tested in isolation and reused by the store.
+ * There is no Vue/reactive dependency. Inputs are intentionally heterogeneous, so loose
+ * values use `unknown` / `Record<string, unknown>` and are narrowed rather than using `any`.
  */
 
 import type {
@@ -17,9 +14,8 @@ import type {
   FormationSnapshot,
   Severity,
 } from "@navfleet/shared";
-// The rule engine now lives in `@navfleet/shared`, the one package the
-// backend and both frontends all depend on. This reader uses the built-in defaults — it
-// cannot see backend config and does not need to (see `buildRuleAlerts` below).
+// Shared owns the rule engine for client and server. This reader uses built-in defaults
+// only when a snapshot omits backend-derived alerts (see `buildRuleAlerts` below).
 import {
   asText,
   createDefaultCode,
@@ -37,8 +33,7 @@ import {
   toScenePose,
 } from "@navfleet/shared";
 
-// The pure coercions live in `@navfleet/shared` (the backend normaliser applies the same ones);
-// re-exported because both consoles import them from this package.
+// Re-export shared coercions for frontend consumers; the backend uses the same implementations.
 export {
   asText,
   createDefaultCode,

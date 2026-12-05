@@ -1,13 +1,9 @@
 /**
  * The accessibility gate: one definition of "accessible" for every audit spec.
  *
- * Only `serious` and `critical` findings fail a run. The lighter buckets are still
- * printed, but not asserted on: `moderate` colour-contrast results shift with
- * anti-aliasing and with the theme tokens' small tweaks, and treating them as
- * failures made the suite flake without pointing at a real defect. The failure
- * message always carries the *whole* list — rule id, impact, help text and the
- * selector of every failing node — so a red run is actionable without re-running
- * axe by hand.
+ * Only serious and critical findings fail the automated gate. Other violations and
+ * undecidable checks remain review work, not automatic passes. Every blocking failure
+ * includes the complete rule, impact, help and selector details for diagnosis.
  */
 
 import { AxeBuilder } from "@axe-core/playwright";
@@ -22,7 +18,7 @@ export type AxeViolation = Awaited<ReturnType<AxeBuilder["analyze"]>>["violation
  * against a semi-transparent, gradient or overlapping background whose effective
  * colour it cannot compute. They are neither pass nor violation, so the gate above
  * cannot assert on them; a real contrast defect can hide here. See
- * `specs/axe-incomplete-review.spec.ts` and docs/accessibility-incomplete-review.md
+ * `specs/axe-incomplete-review.spec.ts` and docs/design/accessibility-incomplete-review.md
  * for the periodic human-review procedure this exists for.
  */
 export interface IncompleteFinding {

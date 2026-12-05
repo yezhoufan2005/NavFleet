@@ -3,18 +3,9 @@ import { effectScope, readonly, ref, watchEffect } from "vue";
 /**
  * Theme preference, kept compatible on purpose.
  *
- * The storage key and the three allowed values are identical to the previous console
- * frontend's (`composables/useTheme.ts`), so a person who has already chosen a
- * theme there does not have to choose again here — the two consoles run side by
- * side during the switch-over, and having them disagree about dark mode
- * would be a small papercut on every switch between them.
- *
- * Differences from the old one, both deliberate:
- *
- * - `resolved` is derived rather than assigned, so there is no window in which
- *   the reactive state and the DOM attribute disagree.
- * - The `matchMedia` listener is torn down. The old one registered it and never
- *   removed it, which is harmless in a singleton but wrong to copy forward.
+ * Stable storage keys and values preserve the browser's choice across console updates.
+ * `resolved` is derived so reactive state and the DOM attribute cannot drift. The media
+ * listener belongs to the effect scope and is removed when that scope stops.
  */
 export type ThemePreference = "light" | "dark" | "system";
 export type ResolvedTheme = "light" | "dark";

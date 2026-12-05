@@ -26,7 +26,10 @@ for (const theme of ["light", "dark"] as const) {
             durationBuckets: [],
             duration: { count: 0, meanMs: null, p50Ms: null },
             topTypes: Array.from({ length: 24 }, (_, index) => ({
-              title: `需要截断的超长消息类型名称${"很长的描述".repeat(12)}-${index}`,
+              title:
+                index === 0
+                  ? "P01 配料车"
+                  : `需要截断的超长消息类型名称${"很长的描述".repeat(12)}-${index}`,
               code: null,
               detail: "",
               severity: "notice",
@@ -84,6 +87,9 @@ for (const theme of ["light", "dark"] as const) {
               getComputedTransform(): number[] | null;
             }
             interface Chart {
+              getZr(): {
+                storage: { getDisplayList(): { type: string; style?: { text?: string } }[] };
+              };
               getModel(): {
                 getSeriesByIndex(index: number): {
                   getData(): {
@@ -139,6 +145,10 @@ for (const theme of ["light", "dark"] as const) {
             }
             return {
               count: data.count(),
+              normalLabel: chart
+                .getZr()
+                .storage.getDisplayList()
+                .some((item) => item.type === "tspan" && item.style?.text === "P01 配料车"),
               bars,
               labels,
               width: element.clientWidth,
@@ -167,6 +177,7 @@ for (const theme of ["light", "dark"] as const) {
           });
         const geometry = await readGeometry();
         expect(geometry.count).toBe(count);
+        expect(geometry.normalLabel).toBe(true);
         expect(geometry.labels.length).toBeGreaterThan(0);
         expect(
           geometry.bars

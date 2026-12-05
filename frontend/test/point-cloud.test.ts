@@ -9,10 +9,8 @@ import type { PointCloudPalette } from "@/lib/pointCloudBackdrop";
 import { requestUrl } from "./helpers/requestUrl";
 
 /**
- * The cache, which is where this module's own two fixes are. The rasterization it
- * wraps is tested in `test/fleet/pointCloud.test.ts` — here the questions are
- * whether a theme switch produces a new image and whether the cache can grow without
- * limit.
+ * Backdrop caching pins palette-sensitive image identity and bounded retention.
+ * Rasterization arithmetic is covered in frontend/test/fleet/pointCloud.test.ts.
  */
 const DARK: PointCloudPalette = {
   obstacle: [182, 237, 255],
@@ -156,9 +154,8 @@ describe("the cache", () => {
   });
 
   it("stops growing at its limit", async () => {
-    // FIXED: the previous console never evicted. Each entry is a whole scene as a base64 PNG, so a
-    // console left open across a shift's worth of scenes — doubled by themes — grew a
-    // set of multi-megabyte strings that nothing could reclaim.
+    // Each cached entry retains a base64 scene image, so unattended scene/theme changes
+    // must evict entries rather than accumulate memory indefinitely.
     for (let index = 0; index < BACKDROP_CACHE_LIMIT + 3; index += 1) {
       await loadPointCloudBackdrop({ ...SCENE, pointCloudUrl: `/scenes/scene-${index}.pcd` }, DARK);
     }

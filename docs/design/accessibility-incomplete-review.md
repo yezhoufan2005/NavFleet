@@ -2,7 +2,7 @@
 
 ## 为什么需要人来看
 
-无障碍门禁（`e2e/specs/accessibility.spec.ts` + `support/axe.ts`）断言的是 axe 的
+无障碍门禁（`e2e/specs/accessibility.spec.ts` + `e2e/support/axe.ts`）断言的是 axe 的
 **violations** 桶里 serious / critical 为空。axe 的结果其实分四桶：
 
 - **violations** —— 确定违规。门禁在管。
@@ -53,9 +53,9 @@ playwright-report/axe-incomplete.md
    的结果，不是 token 名义值），算对比度（devtools 的对比度取色器或任一 WCAG 对比度工具）。
 3. 判定：
    - **达标（≥ 4.5:1，大字 ≥ 3:1）** → 记为已复核。若它反复出现且确定安全，可在
-     `support/axe.ts` 留一行注释说明这个表面为何总是达标，免得下次又当新情况查。
+     `e2e/support/axe.ts` 留一行注释说明这个表面为何总是达标，免得下次又当新情况查。
    - **不达标** → 这是一个真缺陷，按普通无障碍缺陷修（调 token / 加不透明底 / 去掉渐变叠加），
-     修完它会从 violations 桶冒出来或从 incomplete 消失。
+     修完重新检查有效对比度，并再次查看 violations 与 incomplete；仅从 incomplete 消失不等于修复得到验证。
 
 关键是：**incomplete 不等于安全，也不等于违规 —— 它等于「还没有人看过」。** 这份流程把
 「没人看过」变成「看过了，结论是 X」。

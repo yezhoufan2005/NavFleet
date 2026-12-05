@@ -2,8 +2,8 @@
  * The auditable actions. A closed **tuple** (not just a union) so it is the single
  * source of truth: `AuditAction` derives from it, the backend's `auditQuerySchema.action` builds
  * its `z.enum` from the same array, and the console's 审计 labels are typed
- * `Record<AuditAction, string>`. Before, the query enum and the labels were each kept by hand and
- * both drifted: actions that were recorded could not be filtered for, or had no 动作 label.
+ * `Record<AuditAction, string>`. Sharing the tuple prevents recorded actions from losing
+ * either query support or their display label.
  *
  * Scoped to auth + user management + operator-domain config writes on purpose — a read-only
  * monitoring system gains nothing from auditing reads, and config *reload* has no actor (see

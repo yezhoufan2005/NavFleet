@@ -4,7 +4,7 @@
  *
  * Rates are **estimates**, not measurements from a real site: speeds and battery figures sit in
  * the range of small indoor AMRs and yard tugs, event rates are per working hour and chosen so a
- * 29-vehicle fleet shows a few warnings an hour and a fault or two a day. What is not an estimate
+ * the demo roster shows occasional warnings and faults during operation. What is not an estimate
  * is the shape: low battery is the platform's rule, not a vehicle code (as in VDA 5050, a vehicle
  * reports its charge and the fleet side decides it is low); a vehicle's codes are its own
  * observations — localisation, obstacles, safety stops, drive and sensor faults, BMS temperature.
@@ -168,8 +168,8 @@ export const PROFILES: Record<Category, Profile> = {
 };
 
 /**
- * Per-vehicle multipliers on top of the profile, keyed by the `notes` an operator wrote in
- * vehicles.json — so the demo's "偶发激光定位丢失" vehicle really does lose localisation more.
+ * Per-vehicle profile multipliers from operator-authored notes, so a vehicle described
+ * as having intermittent localization loss exhibits it more often in the demo.
  */
 export const vehicleQuirks = (
   notes: string | undefined,
@@ -234,10 +234,8 @@ export type OptionalField =
   "omega" | "gear" | "speedLimit" | "fusionLoc" | "poseYaw" | "gpsHeading";
 
 /**
- * What a vendor's firmware puts in its frames. A mixed fleet is mixed in this too: one chassis
- * does not report angular velocity, a QR-guided carrier localises with its lidar only, a GNSS
- * receiver with one antenna has no heading, older firmware passes the dispatcher's task on in
- * part. The platform shows such a field as 缺失 — the demo makes sure it does somewhere.
+ * Mixed-firmware omissions are deliberate: angular velocity, heading, gear or task
+ * metadata may be absent. The demo exercises missing-field display without inventing values.
  */
 export interface VendorProfile {
   /** Fields this firmware never sends. */
@@ -305,7 +303,7 @@ export const VENDOR_ALARMS: ReadonlyArray<{
     weight: 1,
   },
   {
-    // Raised by the site's fire-alarm interlock (the 消防联动演练 scenario), never drawn (weight 0).
+    // Only the fire-drill safety-loop injection raises this alarm; zero random weight.
     code: 51001,
     title: "安全回路断开",
     detail: "外部急停回路断开（消防联动），驱动已断电",

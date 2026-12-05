@@ -7,8 +7,8 @@
 # the stack keeps mounting the repo's own config-runtime/.
 #
 # Copies the four files a fleet cannot start without, plus the scene maps, and never overwrites
-# an existing file, so re-running it is safe. The four files are the repo's demo fleet (29
-# vehicles, 6 formations, 6 scenes): replace them with the site's own. rules.json, codebook.json,
+# an existing file. The required files describe the shipped demo fleet; replace them
+# with the site's own roster and scenes. rules.json, codebook.json,
 # notify.json and reports.json are optional and are not copied: missing, each falls back to its
 # built-in default (default rules, the built-in code table, no outbound sends, no scheduled
 # reports).

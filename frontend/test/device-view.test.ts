@@ -86,8 +86,7 @@ describe("an explicit choice", () => {
   });
 
   it("ignores a stored value it does not recognise", () => {
-    // Including the previous console's `gps`/`scene`, which belonged to the *surface* preference —
-    // a value from the wrong concept must not decide the layout.
+    // gps/scene are surface values, not layouts; cross-concept storage must fall back to auto.
     localStorage.setItem(DEVICE_LAYOUT_STORAGE_KEY, "scene");
     __resetDeviceView();
 
@@ -108,7 +107,7 @@ describe("the map surface", () => {
   });
 
   it("keeps the previous console's key, so the switch to this console does not reset it", () => {
-    // The old frontend wrote this key on the origin the console will inherit.
+    // A stable per-origin key preserves the saved map surface across console reloads and updates.
     localStorage.setItem(MAP_SURFACE_STORAGE_KEY, "scene");
     __resetDeviceView();
 

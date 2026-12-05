@@ -3,21 +3,11 @@
  * The scene (ROS) map: a world-coordinate SVG with a point-cloud or image backdrop,
  * the Lanelet2 road network, vehicle markers and their trails.
  *
- * Ported from the previous console's `RosSceneMap.vue`, with three differences worth knowing:
- *
- * - **It takes the fleet from the store's shapes, not from function props.** The old
- *   component received `getDeviceTone` and `round` as props because the dashboard
- *   owned them; both now live in `lib/fleet` and are imported directly.
- * - **Colours come from tokens** in a scoped stylesheet rather than a global
- *   `map-overlays.css`, so the map follows the theme like everything else. The
- *   point-cloud backdrop is the exception that proves the rule: it is a PNG, so its
- *   two colours have to be read out and re-rasterized (`usePointCloudPalette`).
- * - **The marker structure is preserved exactly**, down to the class names. The
- *   Playwright suite measures the selected vehicle's screen position by reading
- *   `.ros-marker.fusion .ros-marker-core` inside `.map-surface svg`, and that
- *   assertion is the only thing standing between "the map opens on the vehicle" and
- *   a regression nobody notices. `.ros-marker-core` must stay a shape centred on 0,0
- *   inside the pose-translated group.
+ * Fleet tone and geometry helpers are imported rather than passed as function props.
+ * Scoped semantic tokens drive SVG colours; rasterized point clouds need resolved palette
+ * values and a fresh PNG on theme changes (`usePointCloudPalette`).
+ * The marker core must remain centred on 0,0 inside its pose-translated group: map focus
+ * assertions measure `.ros-marker.fusion .ros-marker-core` within `.map-surface svg`.
  */
 import { computed, ref } from "vue";
 import type { DeviceSnapshot, SceneMapDefinition } from "@navfleet/shared";
@@ -478,16 +468,9 @@ const scaleLabel = computed(() => `${round(viewport.scale, 2)}x`);
 /**
  * The scale bar: a bar of a round number of metres, and its width in screen pixels.
  *
- * This is the reader `--color-map-scale` never had. The token was defined in all three
- * theme blocks and consumed nowhere, and `docs/tools/check-map-contrast.mjs:39` already
- * contrast-checks it **against `--color-ros-canvas`** — which is what says the scale bar was
- * always meant for *this* map rather than the GPS one. the previous console had no scale bar on either
- * surface; the GPS map borrowed AMap's built-in one and this map showed a bare `3.2x`.
- *
- * A bare multiplier is the problem being fixed. `3.2x` is relative to a fit that depends on
- * the panel size and the scene's extent, so it answers nothing an operator asks — whereas
- * this map's world units *are* metres, so px-per-metre is `viewport.scale` directly and no
- * projection is involved.
+ * A zoom multiplier depends on the panel and fit extent, so it cannot express a physical
+ * distance. World units are metres; viewport.scale is pixels per metre with no projection.
+ * `--color-map-scale` is checked against the ROS canvas by docs/tools/check-map-contrast.mjs.
  *
  * The chosen length is the largest 1 / 2 / 5 × 10ⁿ metres that still fits in `MAX_PX`, so
  * the bar stays a readable width and the number stays a number people say out loud.
@@ -950,11 +933,8 @@ const cloudLabel = computed(() => (resolvedScene.value.pointCloudUrl ? "点云" 
 /*
  * A scene with a road network and no backdrop gets its own ground colour.
  *
- * the previous console switched this (`RosSceneMap.vue:386-388`) and the port kept the token and dropped
- * the switch, leaving `--color-ros-lanelet-bg` with zero consumers. The distinction is
- * real: over a point cloud or a site raster the world rect is a faint tint under an image,
- * but with only lane lines on it the same faint tint is the entire ground, and lane lines
- * on near-nothing are hard to place.
+ * A raster already supplies the ground; a road-only scene needs a stronger ground fill
+ * so lane lines are placed against a visible surface rather than a faint empty tint.
  */
 .ros-world-bg.lanelet-mode {
   fill: var(--color-ros-lanelet-bg);
@@ -1043,11 +1023,8 @@ const cloudLabel = computed(() => (resolvedScene.value.pointCloudUrl ? "点云" 
   stroke: var(--color-offline);
 }
 /*
- * **No `[data-tone="normal"]` rule, and that is the point.** The port painted a healthy
- * peer's trail `--color-brand` — the same colour as the selected vehicle's own trail and
- * core — so "has a colour" stopped meaning "has a status" and brand stopped meaning
- * "this is the one you picked". A healthy peer falls through to the neutral above, which
- * is what the previous console did by simply not writing a rule for it.
+ * Healthy peer trails stay neutral. Brand belongs to the selected device, while peer
+ * status colours signal exceptions; using brand for healthy peers would erase that distinction.
  */
 
 /*
@@ -1070,7 +1047,7 @@ const cloudLabel = computed(() => (resolvedScene.value.pointCloudUrl ? "点云" 
  * circle ("两个圆重叠"). Animating `r`/`opacity` on a dedicated circle keeps every other
  * shape's box untouched (the core's screen box is an e2e contract).
  *
- * No `prefers-reduced-motion` block of its own — `styles/base.css:67-78` holds a global
+ * No `prefers-reduced-motion` block of its own — `styles/base.css` holds a global
  * `!important` kill switch inside `@layer base`, which outranks unlayered component
  * declarations and covers scoped blocks too.
  */

@@ -75,18 +75,12 @@ const SURFACE_OPTIONS: { value: MapSurface; label: string }[] = [
 ];
 
 /**
- * Scene identity, three ways — because `--` conflated two different facts.
- *
- * A device with no `sceneId` is **not configured**; one whose id we hold but whose
- * definition has not arrived yet is configured and merely unnamed. The old front end
- * said 未配置场景 for the first case (`DashboardView.vue:87`) and that distinction was
- * lost in the port. The raw id is kept as the middle rung rather than hidden: it is
- * still the answer to "which scene", just not a human-readable one.
+ * No scene ID means unconfigured; an unresolved configured ID means only that its name
+ * is unavailable. Keep the raw ID as the middle fallback so the scene identity is not lost.
  */
 const sceneLabelOf = (sceneId: string | null | undefined): string => {
   if (!sceneId) return "未配置场景";
-  // `SceneDefinitionRecord` is a union with the loose merged shape, so `sceneName` is
-  // `unknown` on that arm — the same cast `DevicePlaybackTab.vue:306` makes.
+  // `SceneDefinitionRecord` includes a loose merged shape, so sceneName needs narrowing.
   return (fleet.getSceneDefinition(sceneId)?.sceneName as string) || sceneId;
 };
 
@@ -102,8 +96,7 @@ const rows = computed(() =>
       tone: getDeviceTone(device),
       label: deviceToneLabels[getDeviceTone(device)],
       sceneLabel: sceneLabelOf(device.sceneId),
-      // Two columns the previous console had and the port dropped. Without them "谁快没电了、谁的数据
-      // 停了" needs one detail page per vehicle instead of one glance at the list.
+      // Battery and last-report columns answer common checks without opening every device.
       stamp: formatStamp(device.stamp),
       soc: formatSoc(device.vehicleInfo?.soc),
       formationNames: (device.formationIds ?? []).map(
@@ -684,7 +677,7 @@ watch(
         </UiFilterField>
       </UiFilterBar>
 
-      <!-- 设备筛选属于这张列表，筛选已和表格同处列表分区；表格与分页再归一层 gap-2（8px）贴合。 -->
+      <!-- Filters belong to this list section; the table and pager form a tighter gap-2 group. -->
       <div class="flex min-h-0 flex-1 flex-col gap-2">
         <div :class="tableClasses.wrapper">
           <!--
@@ -919,17 +912,9 @@ watch(
  * one wins depend on stylesheet order, which is not something a template should be
  * betting on.
  *
- * **What these rules restore.** the previous console tinted the whole row for critical and
- * warning (`device-list.css:35-41`, a drop shadow on a card) and faded offline ones to
- * `.74` (`:43-45`); the port kept only the status dot. A dot answers "what is this
- * row's state" once you are already reading the row — the row treatment is what makes
- * the answer arrive before you read anything, which is the whole point of a list you
- * scan. Translated to a table the shadow becomes an inset left edge: a 44px drop
- * shadow is card furniture and would just blur into the neighbouring rows.
- *
- * `notice` now gets the same treatment in blue (see below): once 提示 counts as a
- * pending-exception state, leaving it as a bare dot made it the one actionable state you
- * had to already be reading the row to notice.
+ * Row treatment makes severity visible before the reader focuses on its status dot.
+ * An inset left edge belongs to the table layout; a card-like drop shadow would blur
+ * into neighbouring rows. Notice has the same treatment in blue, and offline rows recede.
  */
 .device-row {
   transition: background-color 150ms var(--ease-standard);

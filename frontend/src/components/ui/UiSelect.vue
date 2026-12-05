@@ -19,11 +19,8 @@
  * devices header the list would otherwise be clipped by the toolbar's own
  * `overflow-hidden`.
  *
- * The value is a **string**, not a generic. It was generic for one call site (回放速度
- * selects numbers), and the cost turned up immediately: `findComponent` cannot resolve a
- * generic SFC to a component definition, so it fell through to the string-selector
- * overload and four test files needed casts to read a prop. One `Number($event)` at the
- * one numeric call site is less total complexity than that.
+ * The value stays a plain string. Numeric callers convert at their boundary; a generic
+ * SFC would complicate component resolution and test access for every consumer.
  */
 import { computed } from "vue";
 import {

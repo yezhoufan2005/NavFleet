@@ -1,17 +1,9 @@
 import type { DeviceAlert, DeviceSnapshot, Severity } from "@navfleet/shared";
 
 /**
- * The one place that decides "how is this vehicle doing".
- *
- * It lived in three places before this: the tone *derivation* in the previous console store,
- * and the tone→label map copied verbatim into `GpsMap.vue` and `DashboardView.vue`.
- * Two frontends are about to run side by side during the switch-over, and the
- * quiet failure mode of that arrangement is exactly this shape of duplication — a
- * fifth tone, or a change to what counts as critical, applied in one copy and not
- * the others. Nothing errors; the two consoles simply disagree about a vehicle.
- *
- * Framework-free and DOM-free like everything else in this package, so both
- * frontends can import it rather than each keeping a copy honest.
+ * The framework-free source of device tone and its labels for the console's list,
+ * overview and maps. Keeping derivation and ordering together prevents these surfaces
+ * from disagreeing about the same device's severity.
  */
 export type DeviceTone = "normal" | "notice" | "warning" | "critical" | "offline";
 
@@ -40,14 +32,8 @@ export const deviceToneLabels: Record<DeviceTone, string> = {
 /**
  * Is a report code actually present and non-zero?
  *
- * Coerced rather than tested for truthiness, because the field arrives from MQTT as
- * either a number or a numeric string and `"0"` is truthy. The finiteness check is
- * the part that matters and is **a fix, not a port**: the previous console wrote
- * `Number(device.errorCode?.code) !== 0`, and for a payload with no `errorCode` at
- * all that is `Number(undefined) !== 0` → `NaN !== 0` → **true**, so a device whose
- * codes were simply absent reported as 告警. Absent means "not reported"; it must not
- * read as the worst possible state. Found by the first test written against this
- * logic, which is roughly the point of extracting it.
+ * Numeric strings need coercion because `"0"` is truthy. Finiteness is equally important:
+ * `Number(undefined) !== 0` is true, but an absent code means no report, not a critical fault.
  */
 const hasCode = (code: unknown): boolean => {
   const value = Number(code);

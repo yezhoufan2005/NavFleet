@@ -6,13 +6,9 @@
  * per-tab convenience, and a view from days ago is more confusing than a fresh
  * fit-to-scene.
  *
- * **Reads come from memory, writes are coalesced.** the previous console did a synchronous
- * `getItem` + `JSON.parse` *and* a `JSON.stringify` + `setItem` on every save — and
- * `saveViewportState` is called from the wheel handler, so a trackpad gesture meant
- * 60–120 synchronous storage round-trips per second on the main thread, inside an
- * input handler. Since `sessionStorage` is scoped to this tab and nothing else in
- * the tab writes this key, an in-memory copy cannot go stale; the store only has to
- * be caught up before the tab goes away.
+ * Wheel/pan handlers can save many times per gesture, so synchronous storage parsing
+ * and writes must not run on every event. Reads use the tab-local memory copy and writes
+ * coalesce, then flush before the tab leaves. No other writer owns this sessionStorage key.
  *
  * This module owns the raw read/write only. Turning viewport numbers into a saved
  * entry needs the viewport math, so `saveViewportState` / `restoreViewportState`

@@ -72,10 +72,8 @@ services:
       dockerfile: backend/Dockerfile
       args:
         NPM_CONFIG_REGISTRY: ${NPM_CONFIG_REGISTRY:-https://registry.npmjs.org/}
-    # Docker's default is 10s, and the backend's own force-exit timer is 5s — but the
-    # sequence it has to get through on SIGTERM ends the MQTT client, drains in-flight
-    # ingests and flushes the write-behind buffer to MongoDB. 20s leaves room for a slow
-    # database without ever being reached in a healthy stop.
+    # Compose allows 20s before SIGKILL, but the process itself force-exits after 5s.
+    # This grace period cannot guarantee that slow writes or pending buffers finish.
     stop_grace_period: 20s
     environment:
       PORT: ${PORT:-3000}
@@ -109,7 +107,7 @@ services:
       DEVICE_RETENTION_SECONDS: ${DEVICE_RETENTION_SECONDS:-86400}
       DEVICE_CLOCK_TOLERANCE_SECONDS: ${DEVICE_CLOCK_TOLERANCE_SECONDS:-60}
       # Report day boundaries, scheduled-report send times and silence windows. The demo
-      # simulator reads the same variable, so both cut days in the same timezone.
+      # simulator shares report policy, but some task/people calendar helpers use fixed UTC+8.
       REPORT_TIMEZONE: ${REPORT_TIMEZONE:-Asia/Shanghai}
       REPORT_MAX_RANGE_DAYS: ${REPORT_MAX_RANGE_DAYS:-366}
       REPORT_QUERY_TIMEOUT_MS: ${REPORT_QUERY_TIMEOUT_MS:-150000}
@@ -157,13 +155,9 @@ services:
       - type: bind
         source: ${CONFIG_RUNTIME_HOST_PATH:-../config-runtime}
         target: /runtime-config
-        # Writable so the admin console can persist config it is allowed to edit: the 报码字典
-        # import (PUT /api/v1/codebook) writes codebook.json, the 设备接入向导
-        # writes vehicles.json / formations.json, and 场景地图上传与管理
-        # writes scenes.json and uploads backdrop files under scene-maps/. The rest (fleet/rules)
-        # stay operator-edited on the host. Writing config files is operator-domain, not vehicle
-        # control — the read-only red line (no command dispatch) holds. read_only was the
-        # previous posture, when nothing wrote config from the API.
+        # Capability-gated API writes persist vehicles, formations, scenes/assets, codebook,
+        # rules, notify and reports. Fleet settings remain host-edited. Configuration writes
+        # are operator-domain changes, not commands sent to vehicles.
         read_only: false
     depends_on:
       mongo:
@@ -191,8 +185,8 @@ services:
     image: eclipse-mosquitto:2.0
     # Loopback-only: a demo publisher on the host (`npm run sim:live`, used by dev.sh)
     # needs 1883, but nothing on the LAN should reach the broker. Delete this
-    # mapping entirely for a deployment where publishers are remote vehicles —
-    # the backend reaches the broker over the `bus` network, not the host.
+    # mapping only if publishers have another private route to the broker; remote
+    # vehicles need an explicitly managed listener/network and credentials.
     ports:
       - "127.0.0.1:${MQTT_HOST_PORT:-1883}:1883"
     networks:
@@ -263,7 +257,7 @@ volumes:
 
 # Three segments instead of one flat default network, so a compromise of the web
 # tier does not hand over the database and the broker:
-#   edge — nginx <-> frontend <-> backend (the only segment with a host port)
+#   edge — nginx <-> frontend <-> backend (Web entry port)
 #   data — backend <-> mongo
 #   bus  — backend <-> mosquitto
 # The backend is the only service on all three; nothing on `edge` can address
@@ -272,8 +266,8 @@ volumes:
 # `data` is also `internal: true`, which denies mongo any outbound access. `bus`
 # is not: docker silently drops a published port on an internal network, and the
 # documented local demo publishes to 127.0.0.1:1883 from the host. A deployment
-# whose publishers are all remote vehicles should delete mosquitto's `ports`
-# entry and add `internal: true` here too.
+# that needs no host listener can delete mosquitto's `ports` entry and make
+# bus internal, provided every publisher still has a route to the broker.
 networks:
   edge:
   data:

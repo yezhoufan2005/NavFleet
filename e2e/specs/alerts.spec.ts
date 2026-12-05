@@ -4,13 +4,8 @@ import { ADMIN, FRONTEND_URL } from "../support/harness";
 import { SEEDED_ALERTING } from "../support/seed";
 
 /**
- * The alert centre in a real browser. Two of these can only be checked here: a URL that
- * survives a reload, and an disposition that survives one — the latter now because it is
- * written to the backend, not because a localStorage entry outlived the tab.
- *
- * The equivalence question ("does it do what the previous console did") is answered by the shared
- * `alerts.spec.ts` staying green on the old frontend plus the console's own unit
- * tests; what a browser adds is the round trip through the server.
+ * A reload must preserve URL filters and server-backed disposition state. These
+ * tests exercise the authenticated round trip, while component tests own local filtering.
  */
 /**
  * The seeded vehicle with something to report. Resolved and asserted in

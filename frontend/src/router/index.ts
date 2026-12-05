@@ -36,16 +36,10 @@ export const DEPLOY_CAPABILITIES: readonly Capability[] = [
 /**
  * Application router.
  *
- * Two departures from the previous console frontend, both reflected in the current route structure:
- *
- * 1. **Web history, not hash** (decision 3). The reason is not tidiness: outbound
- *    sends alert notifications whose links must open one specific alert, and the
- *    alert centre's filter state has to live in the URL so a shift can hand a view
- *    to the next one. Both need real paths. The cost is a server-side fallback,
- *    which `frontend/nginx.conf` carries and which was verified in the image
- *    (`/devices/agv-01` returns index.html; `/assets/nope.js` still 404s).
- * 2. **The hierarchy is candidate B** (decision 1): the landing page is 总览, and
- *    the map is one of two projections of 设备 rather than the whole application.
+ * Web history gives outbound message links and URL-backed filters real paths. The server
+ * must fall back to index.html for app routes while keeping missing static assets as 404s;
+ * `frontend/nginx.conf` defines that boundary.
+ * Overview is the landing page; the device list and maps are projections of the same fleet.
  *
  * `/devices/:deviceId` is a *child* of `/devices` rather than a sibling, and that
  * is deliberate. `router-link-active` is decided by matched route records, so
@@ -60,7 +54,7 @@ declare module "vue-router" {
     title?: string;
     /**
      * Render without the app shell — no sidebar, no top bar, no session chip.
-     * The wall display is the only user: it must be non-interactive (C7).
+     * The wall display is the only user: it is a non-interactive monitoring mode.
      */
     bare?: boolean;
     /**
@@ -75,8 +69,8 @@ declare module "vue-router" {
      */
     capability?: Capability;
     /**
-     * Capabilities, any-of (RBAC): admitted if the user holds ANY of them. Used for the 管理
-     * area shell (parent, landing, 系统状态), which admits anyone holding any ADMIN_AREA_CAPABILITIES.
+     * Any-of capability gate. The system section and its status page admit users holding
+     * any `ADMIN_AREA_CAPABILITIES`; deployment has its own narrower catalog.
      */
     capabilities?: readonly Capability[];
     /**
@@ -170,11 +164,9 @@ const routes: RouteRecordRaw[] = [
     ],
   },
   {
-    // 消息 — a section with three tabs (information architecture): 消息 (live) and 消息史 (cleared) both render
-    // AlertsView (it reads live-vs-history off the path), and 消息规则 is RulesView, folded in from
-    // 管理. `AppSectionTabs` reads the strip off this parent's `meta.tabs`; the 消息规则 tab is gated
-    // on rules:write, so a viewer sees only 消息 / 消息史. 消息 (live) is the `""` child, so the nav
-    // item stays lit on every tab, as with /devices.
+    // Live and history share AlertsView; rules use their own capability-gated child.
+    // Tabs come from parent metadata. Readers lacking rules:write see live/history only,
+    // regardless of base role; nesting keeps the messages nav item active on every tab.
     path: "/alerts",
     meta: {
       title: "消息",
@@ -215,10 +207,8 @@ const routes: RouteRecordRaw[] = [
   },
   { path: "/admin/rules", redirect: { name: "alerts-rules" } },
   {
-    // 报表 — a section (information architecture): 报表 (the live KPI/charts/CSV page) and 定时报表 (the schedule
-    // editor, folded in from 管理). `AppSectionTabs` reads the strip off this parent; 定时报表 is
-    // gated on reports:write, so a viewer sees only one tab (the strip then hides itself). 报表 is
-    // the `""` child, so the nav item stays lit on both tabs, as with /devices.
+    // Reports and schedules share a section. Effective reports:write exposes schedules;
+    // without it the single remaining tab needs no strip. Child routes preserve nav state.
     path: "/reports",
     meta: {
       title: "报表",
@@ -376,11 +366,8 @@ const routes: RouteRecordRaw[] = [
   { path: "/admin/scenes", redirect: { name: "deploy-scenes" } },
   { path: "/admin/codebook", redirect: { name: "deploy-codebook" } },
   {
-    // 系统 — the operations section (information architecture), successor to the old 管理 hub: 系统状态 / 审计 /
-    // 外发. The hub went empty once 用户 / 部署 / 消息(消息规则) / 报表(定时报表) split out into their
-    // own sections, so it is replaced by this one rather than kept as a landing with nothing on it.
-    // 系统状态 has no dedicated capability (it is the "whose fault is it" diagnostics page), so it —
-    // and the section — admit anyone holding any admin-area capability; 审计 / 外发 gate on their own.
+    // System diagnostics admit any admin-area capability because status has no dedicated one.
+    // Audit and outbound tabs still apply their own read capabilities.
     path: "/system",
     meta: {
       title: "系统",
@@ -422,8 +409,8 @@ const routes: RouteRecordRaw[] = [
   { path: "/admin/audit", redirect: { name: "system-audit" } },
   { path: "/admin/notify", redirect: { name: "system-notify" } },
   {
-    // Personal center: any authenticated user (viewer+), so NO `roles`. Change own
-    // password, view and revoke own sessions. Reached from the session menu, not the nav.
+    // Personal account actions need authentication, not a management capability.
+    // Reached from the session menu rather than primary navigation.
     path: "/profile",
     name: "profile",
     component: () => import("@/views/ProfileView.vue"),

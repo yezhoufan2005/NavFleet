@@ -29,7 +29,7 @@ const stateDir = path.resolve(process.env.SIM_STATE_DIR || path.join(process.cwd
 const usage = (): never => {
   console.error(
     [
-      "usage: sim <catchup | live | inject <deviceId> <kind> [minutes] | scenario [name] [target] | coverage [days]>",
+      "usage: sim <catchup | live | inject <deviceId> <kind> [minutes] | scenario [name] [target] | accounts | coverage [days]>",
       `kinds: ${INJECTION_KINDS.join(", ")}`,
       `scenarios: ${SCENARIOS.map((scenario) => scenario.name).join(", ")}`,
     ].join("\n"),

@@ -112,7 +112,9 @@ export interface VehicleState {
   awayDay?: string;
 }
 
-/** A work task (巡检 round / 搬运·牵引·配料 job) or a trip to the charger. */
+/**
+ * Patrol, material-handling work, or a trip to the charger.
+ */
 export type TaskKind = "work" | "charge";
 
 export interface Site {
@@ -314,7 +316,7 @@ const startEvent = (
 ): boolean => {
   const secs = (lo: number, hi: number): number => forcedSeconds ?? rng.between(lo, hi);
   // An obstacle, a guard stop, a planning timeout or a speed zone happens to a vehicle on the move;
-  // drawn for one standing at its post, the console showed 「避障等待超时」 at 0 m/s.
+  // drawn for a stationary vehicle, it would misleadingly report an obstacle timeout at zero speed.
   const driving = DRIVING.has(state.phase) && state.speed > 0.2;
   switch (kind) {
     case "locDegraded": {
@@ -804,7 +806,7 @@ const INJECTED: Record<
     apply: (state, t, seconds) => raiseAlarm(state, 54003, t, seconds),
   },
   // The fire-alarm interlock opening the vehicle's safety loop: an e-stop the controller reports in
-  // its alarm list too (see the 消防联动演练 scenario).
+  // its alarm list too (the fire-drill scenario).
   "safety-loop": {
     minutes: 10,
     apply: (state, t, seconds) => {
@@ -860,9 +862,8 @@ const localDay = (ms: number): string =>
   new Date(ms + 8 * 3_600_000).toISOString().slice(0, 10).replaceAll("-", "");
 
 /**
- * Keep the task bookkeeping in step with the phase: a new kind of task (or a fresh one after an
- * idle spell) gets the next id and its start time; no task clears it. A patrol moving between its
- * stops, or a job going from 装货 to 卸货, stays one task.
+ * Keep task identity aligned with activity: a new kind or a task after idle gets a new id
+ * and start time; no task clears the record. Patrol stops and load/unload steps retain one task.
  */
 const syncTask = (state: VehicleState, t: number): void => {
   const kind = taskKindOf(state.phase);

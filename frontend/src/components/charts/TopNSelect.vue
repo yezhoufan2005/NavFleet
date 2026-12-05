@@ -2,10 +2,9 @@
 /**
  * A compact "Top 几" selector for the ranking charts' header row.
  *
- * Every Top-N chart (消息史 的设备排行，后续其他排行同理) used to hard-code its cut-off; this lets the
- * operator pick it instead. The model is a number — `Infinity` stands for 全部, so a caller slices
- * with `slice(0, modelValue)` and gets everything when 全部 is chosen. Built on `UiSelect` (string
- * values internally), so it inherits the console's one dropdown behaviour and styling.
+ * History's device ranking and reports' message-type ranking share this cut-off control.
+ * `Infinity` means all: callers can slice with the numeric model without a separate branch.
+ * `UiSelect` handles the internal string values and shared dropdown behaviour.
  */
 import { computed } from "vue";
 import UiSelect from "@/components/ui/UiSelect.vue";

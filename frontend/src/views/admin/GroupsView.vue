@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * 用户 / 用户组 — RBAC user groups (admin, ; split out of the old 角色与用户组 page in ).
+ * RBAC user groups, gated by `users:manage`, within the users section.
  *
  * A **user group** binds a set of users to a set of custom roles (defined on the 角色 tab). A
  * member's effective capabilities are their base-role preset ∪ every capability carried by a role

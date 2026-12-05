@@ -2,17 +2,10 @@
 /**
  * The GPS map: AMap (高德地图) with one marker per vehicle that reports a fix.
  *
- * Ported from the previous console's `GpsMap.vue`. Three things changed:
- *
- * - **`useTheme()` is destructured as `{ resolved }`**, not `{ state }`. The old
- *   component read `state.resolved`; this console's composable exposes the resolved
- *   theme directly, and porting the old call unchanged would have failed at runtime
- *   with a perfectly healthy-looking template.
- * - **Marker colours come from tokens.** They are set in an unscoped style block on
- *   purpose — see the note above it.
- * - **The SDK is typed structurally.** AMap ships no types here, so rather than
- *   `any` everywhere there are minimal interfaces for the handful of methods used;
- *   anything outside them is a compile error rather than a runtime surprise.
+ * `useTheme` exposes `resolved` directly; marker colours use semantic tokens in an
+ * unscoped block because the SDK-created DOM is outside Vue's scoped markup.
+ * Minimal structural interfaces type only the SDK methods used here, avoiding `any`
+ * without claiming to model the entire external SDK.
  */
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import type { DeviceSnapshot } from "@navfleet/shared";
@@ -308,9 +301,8 @@ const initializeMap = async (): Promise<void> => {
      *
      * `AMap.Scale` **stays**, and that is not the same call: it is the only distance readout
      * this surface has, and replacing it means projecting metres per pixel at the current
-     * latitude — real work, and a capability the previous console also leaned on AMap for. Removing it to
-     * satisfy a theming complaint would trade a working control for a missing one. (The
-     * scene map's scale bar is a different matter: its world units are already metres.)
+     * latitude — unlike the ROS map's direct metre units. Keep the SDK scale rather than
+     * remove the only GPS distance readout just to match the custom zoom controls.
      */
     map.addControl(new AMap.Scale());
 
@@ -479,17 +471,11 @@ watch(
 /*
  * The selected pin: static emphasis **plus** a pulse, not one or the other.
  *
- * The size step and the second ring are what a still screenshot needs; the pulse is what a
- * moving fleet needs — the previous console expressed selection as motion (`pulse 2s ease-in-out
- * infinite` on the pin itself) and the port replaced it with geometry, which reads fine
- * next to one marker and disappears in a cluster of forty.
+ * Static size/ring emphasis remains visible without motion; the pulse helps locate a
+ * selected pin in a moving cluster. Animate shadow spread, not pin geometry, so its box
+ * and attached label stay still while the ring changes.
  *
- * The animation is on the *ring* spread rather than on the pin's `width`/`height`, unlike
- * the previous console's `transform: scale(1.12)`: this marker is `display: grid; place-items: center`,
- * so growing the pin moves its own box and drags the label 20px below it up and down once
- * per cycle. `box-shadow` spread costs no layout.
- *
- * No reduced-motion block — `styles/base.css:67-78` holds a global `!important` kill
+ * No reduced-motion block — `styles/base.css` holds a global `!important` kill
  * switch, and it reaches here despite this being an unscoped block because a layered
  * `!important` outranks an unlayered declaration.
  */
@@ -537,19 +523,18 @@ watch(
 }
 
 /*
- * The label, with the two defensive rules the previous console had and the port dropped. Both are the
- * kind that show nothing on a quiet map and everything on a busy one:
+ * Dense maps need hidden labels to avoid hit-testing and hovered labels to stack above peers.
  *
  * 1. **`pointer-events: none` + `visibility: hidden`.** At `opacity: 0` alone the card is
  *    still hit-testable, so an invisible box sits 20px under every pin and swallows clicks
  *    aimed at whatever marker is behind it. `opacity` was doing the *looking* hidden and
  *    nothing was doing the *being* hidden.
- * 2. **`z-index` on the hovered marker** (below). the previous console's comment on this said it plainly:
+ * 2. **`z-index` on the hovered marker** (below):
  *    without it, a label in a dense cluster renders behind the neighbouring pins — i.e. the
  *    hover does something and you cannot read the result.
  *
  * `max-width` too: `white-space: nowrap` with no clamp lets one long device name produce an
- * unbounded card. the previous console clamped 132–220px.
+ * unbounded card, so labels keep explicit width bounds.
  */
 .amap-device-label {
   position: absolute;

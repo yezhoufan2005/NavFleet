@@ -10,11 +10,8 @@ import {
 } from "@/lib/fleet/deviceTone";
 
 /**
- * These tests exist because the logic they cover used to be in three places at once
- * — the derivation in the previous console store, and the label map copied into two components
- * — with no direct test on any of them. The duplication was the actual risk: with two
- * frontends running side by side, a change applied to one copy and not the others
- * produces no error, just two consoles disagreeing about a vehicle.
+ * Shared device-tone derivation and labels keep the list, overview and maps consistent.
+ * Missing codes must not become faults, and stale codes must not override offline state.
  */
 const device = (
   patch: Partial<DeviceSnapshot> = {},
@@ -81,10 +78,8 @@ describe("getDeviceTone", () => {
   });
 
   it("FIXED: a payload with no code objects is normal, not critical", () => {
-    // the previous console used `Number(code) !== 0`, and `Number(undefined) !== 0` is `NaN !== 0`
-    // → true — so a device whose codes were simply absent reported as 告警. Absent
-    // means "not reported" and must not read as the worst possible state. This test
-    // is what found it.
+    // Number(undefined) !== 0 is true, but an absent code is not a fault. Finiteness
+    // must be checked before treating a non-zero coercion as an active report.
     const bare = { online: true } as Parameters<typeof getDeviceTone>[0];
     expect(getDeviceTone(bare)).toBe("normal");
   });

@@ -2,21 +2,9 @@ import { describe, it, expect } from "vitest";
 import { formatNumber, formatStamp } from "@/lib/fleet/formatters";
 
 /**
- * These three helpers had no direct tests: in the old frontend they were only
- * exercised incidentally, through DashboardView's component tests. Extracting
- * them into this package made that visible as 0% coverage — the same lesson as
- * the vacuous-100% one, running in the other direction.
- *
- * Several assertions below pin behaviour that is **wrong** and is filed as a
- * defect (the earlier parity audit 9.1): `Number(null) === 0`, so a missing reading
- * renders as `0.00` rather than a placeholder, and `createDefaultDevice`
- * initialises soc/speed/omega/x/y/yaw/limit to exactly that. A device with no
- * telemetry therefore reads as "speed 0, battery 0" instead of "no data".
- *
- * They are pinned rather than fixed here on purpose. This PR moves code without
- * changing behaviour — that is what makes the extraction verifiable. The fix
- * belongs to the new frontend, and when it lands these expectations
- * should change in the same commit, deliberately, rather than quietly drifting.
+ * Numeric formatting distinguishes missing/invalid telemetry from a real zero, supports
+ * finite numeric strings and rejects values that would fabricate readings through coercion.
+ * Timestamp formatting preserves valid dates without inventing an epoch for absent data.
  */
 describe("formatNumber", () => {
   it("formats finite numbers to the requested precision with an optional unit", () => {
@@ -38,10 +26,8 @@ describe("formatNumber", () => {
   });
 
   it("tells a missing reading apart from a reading of zero (parity 9.1)", () => {
-    // `Number(null)` is 0 and every default telemetry field is null, so an un-reported
-    // battery used to render "0.0%" and read like a flat one. On a monitoring console
-    // "no reading" and "a reading of zero" are different facts: one is a vehicle that
-    // is parked, the other is a vehicle that is not talking to us.
+    // Number(null) would fabricate zero. Missing/blank readings stay absent while an actual
+    // zero below remains a valid measurement.
     expect(formatNumber(null, 1, "%")).toBe("--");
     expect(formatNumber(null, 2, " m/s")).toBe("--");
     expect(formatNumber("", 1, "%")).toBe("--");

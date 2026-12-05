@@ -5,21 +5,9 @@ import { expectAccessible } from "../support/axe";
 /**
  * Accessibility net for the console.
  *
- * Separate from `accessibility.spec.ts` because the two frontends ship different
- * surfaces — a shared spec would have to describe both lists and would buy nothing,
- * since a11y is not a parity question. What it *does* share is the standard: WCAG
- * 2.1 A + AA, serious and critical only.
- *
- * Two things here go beyond what the previous console pass does, both because the navigation review
- * asked for them and both because they found real defects the first time they ran:
- *
- * - **Four viewports**, not one. The old pass only ever audited 1440×900, which
- *   leaves the two ends of the scale — a tablet at the duty desk and a 2560 wall —
- *   entirely unchecked.
- * - **Transient states.** An open drawer and an open menu are surfaces too, and the
- *   menu is exactly where the `aria-hidden-focus` defect lived: Reka's default
- *   `modal` told a screen reader the shell was gone while a keyboard could still
- *   tab into it.
+ * Apply the shared WCAG 2.1 A/AA serious/critical gate to product routes and
+ * representative viewport sizes. Drawer, menu and validation states are included
+ * because transient surfaces can have focus and contrast defects of their own.
  */
 /** Signed-in routes, and the heading that proves each one actually rendered. */
 const ROUTES: readonly { path: string; heading: string | RegExp }[] = [

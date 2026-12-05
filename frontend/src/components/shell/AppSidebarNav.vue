@@ -20,11 +20,9 @@
  *    tie with the idle ones — both are single-class selectors, so which wins is
  *    decided by Tailwind's output order rather than by anything written here. The
  *    two class sets below are mutually exclusive instead, which needs no `!`.
- * 2. **The active state must not transition its colours.** In the previous console the nav pill
- *    animated `background` and `color` on different curves, so for ~160ms the
- *    outgoing item rendered muted ink on the brand fill — a real 1.38:1 pair that
- *    turned up as an intermittently red axe audit (see ROADMAP, 2026-08-29). The
- *    highlight is "you are here", which should be immediate anyway.
+ * 2. Active colours switch immediately: interpolating foreground and background independently
+ *    can create low-contrast intermediate pairs even when both endpoint states are valid.
+ *    Location feedback should be immediate rather than animated.
  *
  * `aria-current` is set from `isExactActive`, not `isActive`: while a device detail
  * page is open the 设备 item is highlighted as the containing section, but the
@@ -46,7 +44,7 @@ const { can } = useAuth();
 
 /**
  * Nav entries the current user may see (RBAC). A section with `capabilities` is shown only
- * when the user holds ANY of them — the 管理 entry needs any admin-area capability. Hiding the
+ * when the user holds ANY of them — the system entry needs any admin-area capability. Hiding the
  * entry is UX; the route guard is the real gate, so a user typing `/admin` who holds none is still
  * bounced. An entry with no `capabilities` is shown to everyone authenticated.
  */
@@ -60,20 +58,11 @@ const visibleSections = computed(() =>
 const fleet = useFleetStore();
 
 /**
- * The alert count, and the worst severity behind it.
- *
- * the previous console had a badge here (`frontend/src/App.vue:123-126`) and the port dropped it, so an
- * operator on 设备 / 报表 / 管理 could not see that anything was waiting — the capability
- * lost is **"knowing whether to switch pages without switching pages"**, which is the
- * whole reason a nav badge exists.
- *
- * Two things about the old one are deliberately *not* ported:
- *
- * 1. It was always critical-red (`navigation.css:52-63`) whatever the worst severity
- *    actually was, so a fleet with three 提示 rows looked like a fleet on fire. The tone
- *    follows the worst severity present.
- * 2. It was a bare number with nothing to announce it. A screen reader read "告警 3" and
- *    3 could have been anything; the link now carries its own accessible name.
+ * Pending-message count and its worst severity, visible from every shell page so the
+ * operator can tell whether to visit messages without first changing pages.
+ * Only unhandled messages count, and only after both fleet and disposition seeds are ready.
+ * The pill follows the worst present severity; its accessible name states the count and
+ * severity explicitly, because colour and a bare number cannot explain either alone.
  */
 const alertBadge = computed(() => {
   if (fleet.dataState !== "ready" || !fleet.dispositionsReady) return null;

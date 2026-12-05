@@ -4,11 +4,8 @@ import { expect, signIn, test } from "../support/fixtures";
 /**
  * Shell behaviour, in a real browser.
  *
- * These are not equivalence tests — the previous console has none of this — so they live in their
- * own spec rather than being bolted onto a shared one. What they cover is
- * specifically the part unit tests cannot: focus actually moving, Escape actually
- * dismissing, a preference actually surviving a page load, and a deep link actually
- * resolving rather than 404ing.
+ * These tests cover what unit stubs cannot: real focus movement, Escape dismissal,
+ * persistent preferences and direct route resolution against the running application.
  */
 test.describe("console shell", () => {
   test("the realtime indicator reaches 实时 against a real backend", async ({ page }) => {

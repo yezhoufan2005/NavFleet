@@ -3,19 +3,13 @@ import { useRoute, useRouter } from "vue-router";
 import type { ComputedRef } from "vue";
 
 /**
- * The one list-pagination behaviour, shared by every paginated table (设备 / 消息 / 审计 /
- * 外发). Before this each view hand-rolled it and they drifted: two kept `page` in the URL
- * and two in local refs, two had a 每页条数 selector and two were fixed at 20, the slice
- * guard and the "clamp when the list shrinks" watch were present in some and not others.
+ * Shared pagination keeps page and size URL-backed, clamps after filtering and resets
+ * to page one on a size change. A caller supplies already-filtered rows and receives
+ * the page slice plus controls for `UiListPagination`. Defaults and allowed sizes are
+ * declared below rather than reimplemented in each view.
  *
- * This fixes the shape once: page **and** page size both ride in the URL (so "it is on
- * page 3 at 50/页" travels in a link like the sort does), the default is 10, the allowed
- * sizes are 10/20/50, the current page is clamped when a filter shrinks the list, and a
- * page-size change drops back to page 1. A caller hands in the already-filtered rows and
- * gets back the current page's slice plus the controls to drive `UiListPagination`.
- *
- * Param names are overridable so two independent paginators could, in principle, live on
- * one route; today every paginated view is one table, so they default to `page`/`pageSize`.
+ * Param names are overridable: history uses independent keys so its pagination does not
+ * collide with the live tab's URL state. Defaults remain `page` / `pageSize`.
  */
 export interface ListPageSizeOption {
   value: string;

@@ -12,13 +12,9 @@ import {
 } from "@/composables/useSceneViewportPersistence";
 
 /**
- * The pan/zoom engine, which arrived from the previous console at **1.07% coverage** — 706 lines
- * whose only regression net was five e2e assertions.
- *
- * Each case below pins one of the behaviours whose comment in the source records a
- * defect that took several attempts to find. That is the point of writing them now
- * rather than later: the file is being carried into a second frontend, and "port it
- * unchanged" is only a safe instruction if something can tell you when it changed.
+ * Pan/zoom invariants: hydration waits for a real panel, zoom preserves its anchor,
+ * bounds remain visible and persistence survives the expected lifecycle transitions.
+ * The fixed panel/world fixture makes coordinate expectations checkable by hand.
  *
  * The panel is 800x600 and the world is 100x50 m, which makes the numbers checkable
  * by hand: base scale is `min(800/100, 600/50) * 0.92` = 7.36.
@@ -122,10 +118,7 @@ afterEach(() => {
 
 describe("the first view", () => {
   it("frames the whole scene when there is nothing else to go on", () => {
-    // FIXED in the previous console and preserved here: this used to end with a 45 m
-    // close-up whenever the selected vehicle had a pose — 22.22x on a 1000px panel,
-    // which showed about a sixth of a 74x88 m site with the road network out of
-    // frame.
+    // With no focus target, fit the whole scene rather than create an arbitrary device close-up.
     const { api } = mountViewport();
 
     expect(api.viewport.scale).toBeCloseTo(BASE_SCALE, 5);
@@ -133,10 +126,8 @@ describe("the first view", () => {
   });
 
   it("waits for a measured panel instead of computing against the placeholder", () => {
-    // The guard that fixes the hardest defect in this file: the bounds watcher runs
-    // during setup, before `onMounted` measures anything, so a view computed then is
-    // right for a 1000x620 panel that does not exist. Measured end to end in the previous console:
-    // the vehicle ended up 274px off-centre in the real panel.
+    // The bounds watcher can run before onMounted measures the panel. Hydration must
+    // wait instead of focusing against placeholder dimensions.
     vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({
       width: 0,
       height: 0,
@@ -464,8 +455,7 @@ describe("holding the view still when the world grows", () => {
   it("rebases the offsets so the view does not slide with the origin", async () => {
     // The lanelet overlay arriving widens the bounds, and the offsets are anchored
     // to `minX`/`maxY` — so without the correction every pixel slides by the delta.
-    // Measured in the previous console as a 199px drift in a 637px panel, immediately after the
-    // initial focus, which read as "the map never located the vehicle".
+    // Preserve screen positions when late overlay bounds move the world anchor.
     const { api, bounds, wrapper } = mountViewport({
       device: {
         deviceId: "agv-01",
@@ -777,9 +767,8 @@ describe("resizing the panel", () => {
 
 describe("write coalescing", () => {
   it("does not touch storage on every wheel tick", () => {
-    // the previous console did a synchronous getItem + JSON.parse *and* a stringify + setItem per
-    // save, and `saveViewportState` is called from the wheel handler — 60–120 storage
-    // round-trips a second on the main thread, inside an input handler.
+    // Wheel handlers can save repeatedly during one gesture; storage writes must coalesce
+    // rather than block the main thread on every input event.
     const setItem = vi.spyOn(Storage.prototype, "setItem");
     const { api } = mountViewport();
     setItem.mockClear();

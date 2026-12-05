@@ -101,16 +101,13 @@ export const alertsQuerySchema = z
     severity: z.enum(SEVERITIES).optional(),
     deviceId: z.string().min(1).max(200).optional(),
     status: z.enum(["active", "cleared"]).optional(),
-    // Time window, bounds on `firstSeenAt` (onset) — the same field the report aggregates filter on,
-    // so a window means the same thing here and there. Added in 1.6.1 so 告警史 can reach a specific
-    // past period: the query is capped at MAX_ALERTS_PER_QUERY rows, and without a window that cap
-    // always returned the most-recent page, leaving older cleared alerts unreachable.
+    // Onset bounds match report filtering. A requested page cap applies within the range,
+    // so callers can reach older occurrences without reading the whole retained collection.
     from: timestampString.optional(),
     to: timestampString.optional(),
     /**
-     * Rows to return, default `MAX_ALERTS_PER_QUERY` (500) when absent. 设备消息史 raises it to
-     * 1000 over a 30-day window, 消息·消息史 to 10000; the ceiling is `MAX_ALERTS_QUERY_LIMIT`,
-     * past which a time window narrows the period rather than one ever-larger read.
+     * Requested alert rows: default 500, hard ceiling MAX_ALERTS_QUERY_LIMIT (10000).
+     * Narrow the onset window rather than issuing an unbounded history read.
      */
     limit: z.coerce.number().int().positive().max(MAX_ALERTS_QUERY_LIMIT).optional(),
   })
@@ -291,7 +288,9 @@ export const updateUserSchema = z
   // A PATCH with an empty body is a client error, not a no-op success.
   .refine((value) => Object.keys(value).length > 0, "at least one field is required");
 
-/** 个人中心: a user editing their own contact fields. Role / enabled stay admin-only. */
+/**
+ * Self-service contact fields only; role/enabled changes require users:manage.
+ */
 export const profileUpdateSchema = z
   .object({
     displayName: z.string().trim().min(1).max(200).optional(),
@@ -309,7 +308,7 @@ export const resetPasswordSchema = z.object({
 export const auditQuerySchema = z
   .object({
     actor: z.string().min(1).max(200).optional(),
-    // `action` is a **comma-joined list** (the 审计 page's 动作 filter is multi-select since 1.6.x),
+    // action is a comma-joined list because the audit filter supports multi-selection,
     // e.g. `user_create,user_delete`. Each item must be in the canonical `AUDIT_ACTIONS` tuple, so an
     // unknown action still 400s — see the note on `AUDIT_ACTIONS` for the drift this closes. An
     // empty value parses to `[]`, which the persistence layer treats as "no action filter".
@@ -347,7 +346,7 @@ export const reportRangeSchema = z
     to: timestampString.optional(),
     // Comma-joined device list narrowing the aggregate to those vehicles (empty = whole fleet),
     // the same shape the availability report takes — so a device filter narrows both halves of
-    // the 报表 page, not just the online-rate charts.
+    // the report page, not just the online-rate charts.
     deviceId: z
       .string()
       .transform((raw) =>
@@ -392,11 +391,9 @@ export const notifyLogQuerySchema = z
     to: timestampString.optional(),
   })
   .superRefine(rejectInvertedWindow);
-// Message disposition actions (claim / release / ignore / unignore). `eventKey` is assembled
-// server-side from these two — deviceId can contain arbitrary vendor characters, so it never goes
-// into a path segment. `version` is the optimistic-lock value the client last saw: when present it
-// must match the stored version or the write is a 409 conflict (If-Match semantics). `reason` is
-// optional operator context on an ignore, length-bounded like other free text.
+// Disposition references stay in the body rather than vendor-id path segments.
+// Optional version guards handling state; optional firstSeenAt guards the occurrence when
+// the same alert key recurs. Stale guards return 409. Ignore reason is bounded operator context.
 const alertRefSchema = {
   deviceId: z.string().min(1).max(200),
   alertId: z.string().min(1).max(200),
@@ -414,7 +411,7 @@ export const alertIgnoreSchema = z.object({
 export const alertUnignoreSchema = z.object({ ...alertRefSchema, version: alertVersion });
 
 /**
- * Custom-role + user-group write bodies (1.6.1 RBAC). `capabilities` is bounded to the known set
+ * Custom-role + user-group write bodies. `capabilities` is bounded to the known set
  * (the `RbacService` orders/dedupes); `roleIds` reference custom roles (existence is a runtime
  * check in the service, not something a static schema can assert). Free text is length-bounded.
  */

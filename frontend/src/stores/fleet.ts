@@ -6,22 +6,10 @@
  * `lib/fleet`, and the socket lives in `lib/realtimeLink.ts`; what is
  * left here is the part that is genuinely about *this* application's state.
  *
- * Ported from the previous console store with three deliberate differences:
- *
- * - **The socket is not in the state.** the previous console kept the live `WebSocket` on
- *   `state.realtime.ws`. Nothing rendered it, and a connection object inside a
- *   `reactive()` invites the question of whether calls on it go through a proxy.
- *   The link is a closure in `realtimeLink.ts`; the store keeps only what the UI
- *   can display — a status, an attempt count, and whether the API answered.
- * - **No `window.vehicleDashboard` bridge.** the previous console published `updateFromPayload`
- *   and friends on `window` for the pre-Vue page to drive. Nothing reads it: not
- *   the app, and not one of the 36 e2e assertions. Porting a debug surface that
- *   accepts arbitrary state into the console would be adding an injection point
- *   for no gain, so it stops here.
- * - **No map-mode preference.** the previous console persisted a two-value `gps|scene` toggle.
- *   The devices page needs a three-state list/map/auto mode with a vehicle-count
- *   threshold, so porting the two-state version now would only be something to
- *   delete. It arrives with the maps that need it.
+ * The socket remains a closure in `realtimeLink.ts`, not a reactive connection object;
+ * the store exposes only its displayable status and attempt count. No window-level
+ * state-injection bridge is exposed. Page layout and map-surface preferences are
+ * implemented separately in `useDeviceView`, not mixed into fleet telemetry state.
  */
 
 import { computed, reactive, ref } from "vue";
@@ -101,11 +89,8 @@ interface RealtimeState {
   /**
    * True while the very first snapshot request is in flight.
    *
-   * Without it a view cannot tell "no data has arrived yet" from "no data matches
-   * the current filters", so a cold load rendered the empty-filter message for
-   * however long the request took — telling the operator their filters were wrong
-   * when nothing had been filtered at all. 总览 and 设备 render `UiSkeleton` while it
-   * is set, each with `aria-busy` on the region that owns the placeholders.
+   * Distinguishes an initial request from a genuinely empty result. Views use `UiLoading`
+   * for placeholders and its loading semantics, rather than blaming filters before data arrives.
    */
   bootstrapPending: boolean;
   /**
@@ -144,9 +129,9 @@ interface FleetState {
    *
    * Freshness ("how stale is what I am looking at") has to be measured on one clock or
    * a skewed browser produces "更新于 -8 秒前"; that is `lastUpdateAt`. The absolute
-   * time worth *displaying* is the server's — an ingest timestamp looks fresh even
-   * when the backend stopped producing hours ago. the previous console kept only the first and
-   * overwrote the server's value with `new Date()`, so it could not tell the two apart.
+   * time worth displaying is the server's; receipt time alone can look fresh even when
+   * the backend has stopped producing updates. Preserve both clocks instead of replacing
+   * the server timestamp with a browser-generated one.
    */
   lastUpdateAt: string | null;
   serverUpdatedAt: string | null;
@@ -464,8 +449,7 @@ export const useFleetStore = defineStore("fleet", () => {
     Object.values(state.formationsById).map((formation) => {
       // A predicate rather than `.filter(Boolean)`: a formation may list a device
       // the fleet has not sent yet, so the lookup really can miss, and `Boolean`
-      // does not tell the compiler the misses are gone. the previous console wrote it the short
-      // way and only compiled because its tsconfig did not check index access.
+      // does not narrow away undefined. An explicit predicate preserves checked index access.
       const memberDevices = (formation.deviceIds || [])
         .map((deviceId: string) => state.devicesById[deviceId])
         .filter((device): device is DeviceSnapshot => device !== undefined);
@@ -638,8 +622,7 @@ export const useFleetStore = defineStore("fleet", () => {
   /**
    * Vehicles the scene map should draw alongside the selected one: a formation's
    * members when one is selected, otherwise every vehicle standing in the same
-   * scene. the previous console returned nothing at all without a formation, so a scene map of a
-   * six-vehicle site showed one vehicle and no hint that the others existed.
+   * scene, so ungrouped peers remain visible rather than disappearing from the map.
    */
   const sceneDevices = computed<DeviceSnapshot[]>(() => {
     const currentSceneId = formationSceneId.value;
@@ -868,8 +851,8 @@ export const useFleetStore = defineStore("fleet", () => {
         version: 0,
       });
       if (alert.id === offlineAlertId(deviceId)) return;
-      // 提示级不弹。报码里的提示位在正常运行中就会亮，一台车一条就足以让提示流变成
-      // 背景噪声 —— 而背景噪声会让人连告警一起忽略。它们仍然进消息页与徽标。
+      // Notice report codes can be routine telemetry; toast noise would hide actionable messages.
+      // They remain visible in the messages list and pending-message badge.
       const severity = alert.severity;
       if (severity !== "critical" && severity !== "warning") return;
       const title =

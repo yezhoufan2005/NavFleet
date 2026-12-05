@@ -1,17 +1,11 @@
 name: CI
 
-# `push` is limited to main so a branch is validated once — by its pull request —
-# instead of twice. Every change in this repo goes through a PR, and main is still
-# checked on the merge commit. Before this, one commit on a branch ran the whole
-# matrix twice, concurrently: on 2026-08-29 that produced a red E2E and a green
-# E2E for the same tree, which was useful by accident but paid for on every push.
+# Validate branches through their pull requests and record the final merge tree on main.
 on:
   push:
     branches: [main]
   pull_request:
-  # Manual trigger, so an intermittent failure can be sampled on purpose instead
-  # of by pushing empty commits — which is what the duplicate runs were doing for
-  # us by accident.
+  # Allow an explicit CI run without creating an empty commit.
   workflow_dispatch:
 
 # Supersede a PR's in-flight run when new commits land on it. Runs on main are
@@ -26,20 +20,10 @@ concurrency:
 # The install is `.github/actions/setup-workspace`: the installed trees are cached
 # per lockfile and Node version, so `npm ci` only runs when the lockfile changes.
 #
-# The matrix is **22 and 24**, and dropping 20 was overdue rather than a concession to a
-# dependency that demanded it: Node 20 reached end-of-life on 2026-04-30, so from that day
-# the lower half of this matrix was proving compatibility with a runtime that no longer
-# receives security patches — and `engines: >=20` was inviting people to run one. 22 is the
-# floor (what `engines` now says) and 24 is the current active LTS, so the pair brackets
-# what is actually supported. Artifacts come off the **floor** of the matrix, which is why
-# the `if:` conditions below name 22 rather than the lowest number that used to be here.
+# Test the supported Node majors; package.json engines is the installation policy.
+# Publish artifacts from the lower CI major so their runtime floor stays explicit.
 jobs:
-  # 部署接线：`deploy/` 里有几条**跨文件**约束——nginx 的上游必须是 compose 里存在的服务、
-  # 叠加文件只覆盖已有服务、publish-images 的 dockerfile 必须存在。每个文件单看都合法，
-  # 只有放在一起才知道对不对。
-  #
-  # 纯静态、不需要 Docker，所以是最快的那个 job（约 10 秒）。需要真起栈的那一层在
-  # scripts/verify-stack.sh，不进 CI——它要起整套容器。
+  # Validate deployment wiring and document links without starting containers.
   deploy-wiring:
     name: Deploy wiring (static)
     runs-on: ubuntu-latest
@@ -49,8 +33,8 @@ jobs:
         with:
           node-version: 22
       - run: node scripts/check-deploy-wiring.mjs
-      # Leftover `// PLACEHOLDER_X` / `// CHUNK_2` lines (docs/conventions.md §1); static, so it
-      # rides along in the fastest job.
+      - run: node scripts/check-markdown-links.mjs
+      # Generation markers must not remain in committed source (conventions §1).
       - run: node scripts/check-generation-markers.mjs
 
   backend:

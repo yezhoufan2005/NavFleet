@@ -106,9 +106,8 @@ export const postWithRetry = (
   body: unknown,
   options: RetryOptions & {
     /**
-     * Reads a 2xx body for a business-level refusal the status does not carry, returning its
-     * message (or null when it was accepted). 企业微信 and 钉钉 answer HTTP 200 to a message they
-     * reject — wrong keyword, revoked bot, rate limit — and say so only in `errcode`.
+     * Read a business refusal from a successful HTTP body. WeCom and DingTalk can reject
+     * with HTTP 200 and report the outcome only in errcode; null means accepted.
      */
     rejection?: (payload: unknown) => string | null;
   },

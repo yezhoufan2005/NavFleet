@@ -1,35 +1,14 @@
 <script setup lang="ts">
 /**
- * 历史回放 — a tab on the device, not a page of its own.
+ * Device playback uses the route's selected device; only the time window needs choosing.
+ * The request omits a custom limit and asks for even sampling across the whole window,
+ * bounded by the backend's `MAX_HISTORY_POINTS`. The page reports actual coverage and
+ * sample counts rather than implying that a sampled track contains every frame.
  *
- * That is the whole point of moving it. the previous console had `/history` with its own device
- * picker, so an engineer who had just looked at a vehicle's live state had to choose
- * that same vehicle a second time to see where it had been; the audit of the old front
- * end counted that as half of the six-step flow that never answered the question.
- * Here the device is already decided by the route, and the window is the only thing
- * left to choose.
- *
- * ## What changed against the previous console, and why
- *
- * - **There is no 最大点数 input.** Its `min`/`max` never constrained anything (no
- *   `<form>`), and the server clamps to its own `MAX_HISTORY_POINTS` regardless — so
- *   the control let you type 5000 and quietly gave you 500. This sends no `limit` and
- *   asks for `sampling: "even"`: the server spreads its cap evenly over the whole window,
- *   so a 24-hour window plays back 24 hours rather than its newest few minutes. The page
- *   **states the span actually covered** and, when the window held more than the cap,
- *   how many of how many samples it is showing.
- * - **It is a `<form>`, it loads on arrival, and the presets query immediately.**
- *   Three separate the previous console dead ends: Enter did nothing, the page opened empty, and a
- *   preset filled the inputs but left you to press the button.
- * - **from > to is rejected before the request**, rather than surfacing as a 400 that
- *   reads "加载失败".
- * - **Changing device resets playback.** the previous console had no `watch` on its picker, so the
- *   previous vehicle's samples kept playing under the new vehicle's name and scene.
- * - **Dragging the slider pauses.** Scrubbing while the timer keeps firing means the
- *   playhead fights the pointer.
- *
- * The trail and the cursor come from `useHistoryPlayback`, which is where the O(N²)
- * described in its own header used to live.
+ * The form accepts Enter, loads on arrival and applies presets immediately. Invalid windows
+ * are rejected before fetching. Changing device resets playback; scrubbing pauses the timer
+ * so the cursor cannot fight the pointer. `useHistoryPlayback` owns the cursor and incremental
+ * trail, with pose extraction outside the playback timer.
  */
 import UiLoading from "@/components/ui/UiLoading.vue";
 import { computed, ref, watch } from "vue";
@@ -119,12 +98,8 @@ const toLocalInput = (at: Date): string =>
  * A `datetime-local` value is a *minute*, not an instant, and the end of the window is
  * the end of that minute.
  *
- * Found by the browser suite, and it is a real defect rather than a test artefact:
- * `slice(0, 16)` floors the value, so 「最近 1 小时」 issued at 23:14:37 asked for a
- * window ending 23:14:00 and silently dropped the last 37 seconds. On a live monitoring
- * console that is precisely the wrong end to truncate — the newest samples are the ones
- * someone opened the tab for. the previous console had the same flooring and hid it behind a button
- * you pressed later.
+ * Flooring a datetime-local input to HH:mm would cut off the newest seconds, the wrong
+ * end of a live monitoring window. Treat its selected ending minute as inclusive.
  */
 const END_OF_MINUTE_MS = 60_000 - 1;
 

@@ -2,21 +2,18 @@
 /**
  * A time-series chart, plus the data table that stands in for it.
  *
- * The table is not an extra. The series palette clears every hard gate of the
- * data-viz method on both of our surfaces, but it lands in the **contrast WARN**
- * band — three slots in light, four in dark, sit below 3:1 against
- * `surface-raised`. That band comes with an obligation rather than a shrug: the
- * values have to be readable through a second channel. So this component ships a
- * table view, and removing it would make the palette non-compliant rather than
- * merely make the component smaller.
+ * The data table is a second reading channel, not an extra decoration: chart colours must
+ * not be the only way to recover values or series identity. Names and legends supply identity,
+ * while the table exposes exact values without relying on hue or canvas output.
+ * See docs/design/accessibility-incomplete-review.md for the review scope and limitations.
  *
  * Two more things follow from the same method:
  *
  * - **A legend appears for two or more series, never for one.** With one series the
  *   heading already names it, and a legend box would be a swatch next to the only
  *   thing it could refer to.
- * - **Identity is never colour alone.** Up to four series also carry their name at
- *   the line's right end, so a reader who cannot separate two hues still can.
+ * - Identity is never colour alone. Up to four series carry end labels when the right
+ *   margin is free; a right-side legend or second axis uses that space instead.
  *
  * ECharts copies colours at `setOption` time, so a theme switch has to rebuild the
  * option — that is what `useChartTheme` watches for.
@@ -66,11 +63,10 @@ const {
   /** Legend placement for multi-series charts — `"right"` when a top strip would wrap. */
   legendPosition?: "top" | "right";
   /**
-   * Match the table view's total height to the chart's `height`, so toggling 图表 ↔
-   * 数据表 keeps the block exactly the same size instead of the table jumping to its own
-   * row count. The header stays a fixed row and the records scroll in the remaining
-   * space — pixel-exact without guessing a header height. False (the default) keeps the
-   * original single-scroller table capped at 24rem for every other chart.
+   * Match the table's total height to `height` so changing views does not resize the card.
+   * `UiScrollTable` keeps its visual header outside the two-axis body scrollport, synchronizes
+   * horizontal movement and renders native column headings in the body table. Without this
+   * flag, content rows use the default 24rem height cap.
    */
   tableMatchHeight?: boolean;
   /**
@@ -105,9 +101,8 @@ const {
   /** Render the x-axis as one 00:00–24:00 day (flat HH:mm, 24:00 at the right) — the 历史曲线. */
   dayAxis?: boolean;
   /**
-   * Flowing ~1 Hz window: the line morphs to its next state instead of redrawing, so appending a
-   * second reads as a slide-and-extend. Also skips `replaceMerge` on update (a replace restarts
-   * the draw animation, which is the "每秒重画、像没有线" the realtime view hit).
+   * A flowing window uses plain merges for its fixed series. Animation is disabled by the
+   * builder; movement comes from advancing the time window, not from line-morph tweens.
    */
   streaming?: boolean;
   /**
@@ -239,16 +234,9 @@ watch(
   { flush: "post" },
 );
 
-// `replaceMerge` the series (and legend) so a change that *removes* series actually drops them.
-// ECharts' default merge is by index: going from 3 lines to 1 (deselecting vehicles) would leave
-// the 2 stale lines on the canvas, and a now-absent `legend` would linger — the "图全出 / 关掉选择
-// 不更新，要手动刷新" bug. Everything else (axis, grid, tooltip) still merges, so the axis extent
-// ECharts already computed on a pure data update is preserved.
-//
-// A streaming chart is the exception: it has one fixed series and never drops one, and a replace
-// re-initialises that series every tick — ECharts replays the left-to-right draw animation, which
-// is exactly the "每秒从头重画，看着像没有线" the realtime window hit. Plain merge updates the
-// existing series' data in place, so it morphs (slides + extends) instead.
+// Replace series and legend so removing a series leaves no stale lines or legend entries.
+// Axes, grid and tooltip still merge. Streaming has a fixed series and uses plain merges
+// instead; its animation is disabled and the advancing window supplies the motion.
 watch(
   option,
   (next) => {
@@ -268,10 +256,9 @@ onBeforeUnmount(disposeChart);
 /**
  * Rows for the table view: one per timestamp, one column per series.
  *
- * Capped at 500 rows. The device history endpoint returns at most `MAX_HISTORY_POINTS`
- * (500 by default) samples, so there nothing is dropped; the 报表 page's long windows do
- * exceed it (30 days of hourly buckets is 720 timestamps), and then the table takes an
- * even stride through them and says so in a note.
+ * Capped independently of the API at `TABLE_ROW_LIMIT`. Long report windows, an increased
+ * backend sample limit or accumulated live readings can exceed it; the table then takes an
+ * even stride through timestamps and announces the sampling in its label.
  */
 const TABLE_ROW_LIMIT = 500;
 
@@ -364,19 +351,10 @@ const columnHeader = (entry: TimeSeries<number | null>): string => {
       </ul>
     </div>
 
-    <!--
-      Data table. The header is its own table outside the scroll box, so the scrollbar runs
-      beside the records only — never up through the 时间/值 header row (the shape 曲线 and
-      回放 now share). Both tables are `table-fixed` over the same colgroup, so the columns
-      line up despite the split. The body scrolls on the y-axis only.
-
-      When `tableMatchHeight` is set, the whole block is pinned to the chart's `height`: the
-      header is a fixed row and the records fill the rest, so toggling 图表 ↔ 数据表 does not
-      change the block's size. Otherwise the body is capped at 24rem, as every other chart.
-    -->
-    <!-- Data table — the shared scroll-table shell. `minWidth` gives many vehicle columns room and
-         scrolls the whole table horizontally (header + body together); `tableMatchHeight` pins it
-         to the chart height, else it caps at 24rem. -->
+    <!-- `UiScrollTable` splits the visual header from the two-axis body scrollport. Shared
+         colgroups and synchronized horizontal offsets keep columns aligned; header controls
+         render only once. `tableMatchHeight` pins the whole block to the chart height,
+         otherwise content rows are capped at 24rem. -->
     <UiScrollTable
       v-else
       :label="tableLabel"
@@ -385,8 +363,8 @@ const columnHeader = (entry: TimeSeries<number | null>): string => {
       :min-width="tableMinWidth"
     >
       <template #colgroup>
-        <!-- 时间列定宽，不用百分比：多选设备时表变宽，45% 会让时间列跟着变宽，而每行时间戳长度没变、
-             只是右边在加设备列。每个设备列也定宽（共用列宽标准），余量按比例摊开。 -->
+        <!-- Fixed column bases keep timestamps from widening just because more device columns
+             are added. Remaining width is distributed by the shared fixed-table layout. -->
         <col class="w-44" />
         <col v-for="entry in series" :key="entry.name" class="w-28" />
       </template>

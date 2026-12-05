@@ -18,8 +18,7 @@ test.describe("console playback", () => {
   });
 
   test("opens straight from a URL and has already loaded the window", async ({ page }) => {
-    // Two the previous console dead ends in one assertion: the page opened empty, and getting here
-    // meant picking a vehicle you had just been looking at.
+    // A direct link must restore the selected device and load its playback window.
     await page.goto(PLAYBACK_URL);
 
     // The tabs are route links now; the active one carries aria-current="page".

@@ -13,15 +13,9 @@ export type { PcdFieldDescriptor, PcdHeader };
 /**
  * Point-cloud rasterization, minus the canvas.
  *
- * Split out of the previous console frontend's `utils/point-cloud.ts` so that the part with
- * all the arithmetic in it can be tested and shared: a binary PCD header parser, a
- * geometry derivation with three layers of fallback, a z-band classifier, and the
- * loop that turns points into an occupancy grid. None of it touches the DOM, which
- * is what lets it be tested without a canvas.
- *
- * What stays in the frontends is the last 20 lines of the old file: putting the
- * pixels on a `<canvas>` and asking it for a data URL. That genuinely needs a
- * document, and it is also the only part that had no logic worth testing.
+ * DOM-free geometry, z-band classification and occupancy-grid construction can be tested
+ * without a canvas. PCD header parsing is shared with backend validation; canvas image
+ * creation and data URLs belong to `lib/pointCloudBackdrop.ts`.
  *
  * The PCD reading here is deliberately narrow — binary `DATA binary` only, which is
  * what the scenes in this project ship. It is not a general PCD library and should
@@ -259,12 +253,9 @@ export const buildOccupancyGrid = (
 /**
  * The two colours the backdrop is drawn in, and how opaque each may get.
  *
- * A parameter rather than a constant, and that is **a fix, not a port**: the previous console
- * wrote `rgb(182,237,255)` and `rgb(108,132,148)` straight into the pixel loop —
- * values picked for a dark canvas. On the light theme the backdrop was therefore
- * drawn for the wrong background, and no amount of CSS could correct it because by
- * then it was a PNG. Whoever calls this must also put the palette in the cache key;
- * see `pointCloudBackdrop.ts` for why a theme switch otherwise serves a stale image.
+ * Rasterization bakes colours into a PNG, so the caller supplies the theme palette and
+ * includes it in the cache key. CSS cannot recolour an already-rasterized image; see
+ * `pointCloudBackdrop.ts` for cache ownership.
  *
  * **The alphas are part of the palette, not constants, and that is not a knob for
  * its own sake.** How opaque a wash has to be depends on what it is drawn over: a
@@ -277,7 +268,7 @@ export const buildOccupancyGrid = (
 export interface PointCloudPalette {
   obstacle: readonly [number, number, number];
   floor: readonly [number, number, number];
-  /** Defaults are the previous console's values, so an omitted `alpha` reproduces its output. */
+  /** Optional alpha bounds; callers using theme tokens provide them explicitly. */
   alpha?: {
     /** Obstacles never fade below this, however low the reported intensity. */
     obstacleMin?: number;

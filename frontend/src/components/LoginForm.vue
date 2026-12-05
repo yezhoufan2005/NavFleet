@@ -2,23 +2,16 @@
 /**
  * Sign-in.
  *
- * The accessible names here are matched verbatim by the existing Playwright suite
- * (用户名 / 密码 / 登录 / 请登录以访问车队监控台), and that is on purpose: the login
- * flow is the one part of the console whose IA did not change, so it is the first
- * place the equivalence net can prove the new frontend behaves like the old one.
- * Do not reword these without changing `e2e/support/fixtures.ts` in the same commit.
+ * Accessible names are the sign-in contract used by `e2e/support/fixtures.ts`.
+ * Update the fixtures alongside intentional changes to that vocabulary.
  *
  * Rendered *instead of* the shell rather than inside it — that is what makes
  * `getByRole("navigation")).toHaveCount(0)` a real assertion about the session
  * rather than about CSS.
  *
- * Differences from the previous console, all small and all deliberate:
- *
- * - The empty-field submit says something. The old form returned silently from its
- *   handler, so on a browser that had not enforced `required` the button appeared
- *   dead.
- * - `aria-busy` on the form, `:disabled` on both inputs and the button while a
- *   request is in flight, so a second Enter does not queue a second login.
+ * Empty-field submission reports a validation message even if browser-required handling
+ * does not run. While pending, aria-busy and disabled controls prevent a second Enter
+ * from queuing another login.
  */
 import { onMounted, ref, useTemplateRef } from "vue";
 import UiButton from "@/components/ui/UiButton.vue";

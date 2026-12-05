@@ -78,7 +78,7 @@ export const createApp = ({
   collectDefaultMetrics = false,
 }: AppDeps): express.Express => {
   const app = express();
-  // Group-aware effective-capability resolver (1.6.1 RBAC): base role preset ∪ the user's groups'
+  // Effective capability resolver: base role preset plus the user's groups'
   // custom-role capabilities. Threaded into both the auth router (login/refresh/me) and the global
   // gate below so every capability check sees the same resolution.
   const resolveCapabilities: CapabilityResolver = (user) => rbacService.resolveCapabilities(user);

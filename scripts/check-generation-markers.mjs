@@ -3,7 +3,7 @@
  * Fails on a leftover generation marker: a comment line that is nothing but `// PLACEHOLDER_X`,
  * `// CHUNK_2`, `// APPEND-MARKER`, `<!-- WALL_STYLE -->` and the like. They are what an edit in
  * pieces leaves behind, they mean nothing, and a reader takes them for unfinished work
- * (docs/conventions.md §1). Several sat in HEAD for months because nothing looked for them.
+ * (docs/development/conventions.md §1). This gate keeps such artifacts out of source.
  *
  * Only whole-line markers count, so prose that names one (as this file does) passes.
  */

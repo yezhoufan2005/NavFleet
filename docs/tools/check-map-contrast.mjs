@@ -1,29 +1,17 @@
 /**
- * 机检地图网格与比例尺在场景底图上的对比度。
+ * Check map grid, scale, localization markers and point-cloud class contrast.
+ * These graphics render on ros-canvas, outside the preview's semantic text/surface pairs,
+ * so they need their own thresholds rather than the text table's 4.5:1 rule.
+ * Read generated tokens directly: perceptual lightness is not a WCAG luminance ratio,
+ * and restating colours here would test a duplicate palette rather than production values.
  *
- * 为什么单开一个脚本，而不是塞进预览页那张审计表：那张表按 4.5:1 判定文本×表面，而
- * `map-grid` / `map-scale` 是**画在 `ros-canvas` 上的非文本图形** —— `ros-canvas`
- * 不是语义表面 token，根本不在那张表的配对里。混进去只会用错的标准误报。
+ * Scale and localization markers are essential content graphics and use 3:1. The grid
+ * is decorative reference geometry: losing it does not remove devices, roads or free space.
+ * Its 1.3:1 visibility floor is a product constraint, not a WCAG conformance claim, and
+ * cannot replace reviewing its prominence on the actual map.
  *
- * 为什么要机检：这几个数原本是"我挑的"。挑完看着都行，但明度在 oklch 里是感知量、
- * 对比度是亮度比，两者不是一回事（设计系统定 token 时已经踩过一次）。**第一次跑就抓到
- * 我写在注释里的估计值是错的**：我按 3.2 / 3.5 写，实测 1.59 / 2.70。所以脚本读**生成后的
- * 真实 token** 而不是把值再抄一遍 —— 抄一遍只是在验证我抄得对。
- *
- * 两个 token 判定标准不同，这是 WCAG 1.4.11 的适用范围决定的，不是宽严之分：
- *
- * - **`map-scale` 是内容。** 比例尺是"读出距离"这件事的全部依据，属于该条款所说的
- *   "理解内容所必需的图形部件"，按 **3:1** 判。
- * - **`map-grid` 是装饰性参考线。** 网格整条消失，车辆、lanelet、可通行区域一个都不少 ——
- *   纯装饰图形本就在该条款豁免之内。给它套 3:1 只会得到一张吵到盖住小标记的底图，
- *   而车辆必须是最跳的那一层。所以这里只设一条**可见性下限 1.3:1**，防止它悄悄变成
- *   看不见；它究竟该多淡，要等地图真在屏幕上才判得了，这里不假装已经定了。
- *
- * 顺带被这个脚本改掉的一处：深色网格原为 slate-700（2.70:1），比浅色的 1.59:1 显眼近一倍 ——
- * 同一个元素在两套主题里轻重不一致。换成 slate-800 后是 1.84:1，两边基本齐平。
- *
- * 用法：node docs/tools/check-map-contrast.mjs
- * 任一组不达各自下限即退出码 1。
+ * Usage: node docs/tools/check-map-contrast.mjs
+ * Exits 1 if any pair misses its own threshold. See docs/design/design-system.md.
  */
 
 import { readFileSync } from "node:fs";
@@ -33,24 +21,19 @@ import { fileURLToPath } from "node:url";
 const HERE = dirname(fileURLToPath(import.meta.url));
 const STYLES = resolve(HERE, "..", "..", "frontend", "src", "styles");
 
-/** 待检的配对：前景（图形）× 背景（底图）× 下限与依据。 */
+/** Foreground/background pairs with their purpose-specific threshold and CLI explanation. */
 const PAIRS = [
   ["map-grid", "ros-canvas", 1.3, "装饰参考线：只保可见"],
   ["map-scale", "ros-canvas", 3, "内容图形：WCAG 1.4.11"],
-  // 激光定位标记：实心紫罗兰 puck，画在底图上，与融合蓝区分；按"内容图形"判 3:1。
+  // Lidar is a content marker distinct from fused localization, so it uses the 3:1 floor.
   ["ros-lidar", "ros-canvas", 3, "激光定位：必须看得见"],
 ];
 
 /**
- * 点云背景的两个类别色。
- *
- * 它们**总是带透明度画的**，所以不能像上面那样单独判 —— 透明色的对比度取决于它叠在什么
- * 上面。这里叠的东西是确定的（`ros-canvas`），alpha 也是确定的：栅格化时 obstacle 的
- * alpha 下限是 164/255、floor 的默认值是 82/255（见 `frontend/src/lib/fleet/pointCloud.ts` 的 `paintOccupancy`）。
- * 所以按"最不利但真实会出现"的 alpha 合成后再判。
- *
- * 第三组是这里最要紧的一组：obstacle 与 floor 编码的是**两件不同的事**（撞得到 / 开得过），
- * 把它们混起来才是真正的失效模式，所以它们之间也要够分。
+ * Point-cloud classes are translucent, so check composited colours rather than opaque
+ * swatches. The canvas and each theme's obstacle-floor/floor-default alphas come from
+ * generated semantic tokens, matching the values supplied to paintOccupancy.
+ * Obstacle/floor separation is also essential: they encode collision vs traversability.
  */
 const CLOUD_PAIRS = [
   ["ros-cloud-obstacle", "ros-canvas", 3, "障碍物：必须看得见"],
@@ -73,13 +56,9 @@ const readTokens = (css) => {
 };
 
 /**
- * semantic.css 里同一组 token 出现三次（浅色 @theme、跟随系统的深色、显式深色）。
- * 取第一个 `@theme` 块作为浅色，取 `[data-theme="dark"]` 块作为深色 —— 后者是显式
- * 选择，也是 e2e 与截图实际走的那条路径。
- *
- * 匹配"选择器 + 紧跟的花括号"而不是裸字符串：文件头的注释里既写着 `@theme`，也写着
- * 一段带花括号的示例 CSS，按裸字符串找会把那段示例当成块体读出来（第一版就是这么错的，
- * 症状是"token 缺失: --color-map-grid"而文件里明明有）。
+ * Read the light @theme block and explicit dark block from generated semantic.css.
+ * Match the selector followed by its opening brace, not a bare mention: explanatory
+ * comments can contain both selector names and example CSS without defining real tokens.
  */
 const blockAfter = (css, pattern) => {
   const header = css.match(pattern);
@@ -104,7 +83,7 @@ const linearToSrgb = (channel) =>
   channel <= 0.0031308 ? 12.92 * channel : 1.055 * channel ** (1 / 2.4) - 0.055;
 const clamp01 = (value) => Math.min(1, Math.max(0, value));
 
-/** oklch → 线性 sRGB（Björn Ottosson 的矩阵）。 */
+/** OKLCH to linear sRGB using Bjorn Ottosson's conversion matrices. */
 const oklchToLinear = (lightness, chroma, hue) => {
   const radians = (hue * Math.PI) / 180;
   const a = chroma * Math.cos(radians);
@@ -120,8 +99,8 @@ const oklchToLinear = (lightness, chroma, hue) => {
 };
 
 /**
- * 解析成 8bit sRGB 再回到线性，而不是直接用线性值算亮度：色域裁剪与 8bit 量化都发生在
- * 屏幕上，绕过它们算出来的是理想值而不是用户看到的值。
+ * Gamut-clamp and quantize to 8-bit sRGB before converting back to linear luminance;
+ * unconstrained floating-point colours would test ideal values instead of displayable ones.
  */
 const toLinearRgb = (value) => {
   const hex = value.match(/^#([0-9a-f]{6})$/i);
@@ -137,7 +116,7 @@ const toLinearRgb = (value) => {
       srgbToLinear(Math.round(clamp01(linearToSrgb(clamp01(channel))) * 255) / 255),
     );
   }
-  // 半透明值的对比度取决于它叠在什么上面，不能单独判定 —— 与其偷偷放过，不如报错。
+  // Translucent colours need a known background; reject them here instead of silently passing.
   throw new Error(`无法解析颜色: ${value}（只支持 #rrggbb 与 oklch(L C H)）`);
 };
 
@@ -155,7 +134,7 @@ const themes = {
   深色: readTokens(blockAfter(semanticCss, /^:root\[data-theme="dark"\]\s*\{/m)),
 };
 
-/** 语义 token 可能是 `var(--color-slate-300)`，跟一跳进 ramp。 */
+/** Follow one semantic var(--color-...) reference into the primitive ramp. */
 const resolve1 = (tokens, name) => {
   const value = tokens.get(name);
   if (value === undefined) throw new Error(`token 缺失: --color-${name}`);
@@ -164,10 +143,8 @@ const resolve1 = (tokens, name) => {
 };
 
 /**
- * 把带 alpha 的前景合成到背景上，得到屏幕上真正出现的颜色。
- *
- * 在**线性**空间做合成而不是在 sRGB 空间：alpha 混合是物理光量的加权和，在 gamma 编码的
- * 数值上直接插值会得到偏暗的结果。
+ * This check composites in linear light before calculating luminance; interpolating
+ * gamma-encoded sRGB channels would produce a different, darker result.
  */
 const composite = (fgLinear, bgLinear, alpha) =>
   fgLinear.map((channel, index) => channel * alpha + bgLinear[index] * (1 - alpha));

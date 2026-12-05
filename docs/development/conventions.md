@@ -1,8 +1,8 @@
 # NavFleet 开发规范
 
 本文是项目的房规：写代码、写文案、写文档时都按它来。规则描述的是**目标写法**——遇到与本文不符的旧代码，
-改过来，不要照抄。流程（环境、命令、分支、PR、发版）在 [CONTRIBUTING.md](../CONTRIBUTING.md)；领域名词的
-定义在 [glossary.md](glossary.md)。
+改过来，不要照抄。流程（环境、命令、分支、PR、发版）在 [CONTRIBUTING.md](../../CONTRIBUTING.md)；领域名词的
+定义在 [glossary.md](../reference/glossary.md)。
 
 ## 0. 总则
 
@@ -13,7 +13,7 @@
   来历看 git history。
 - **不硬写会变的数字。** 车辆数、场景数、断言条数、测试条数、路由数、job 数都会变；需要时指向它的来源
   （如「示范车队见 `config-runtime/`」）。
-- **一个概念一个名字、一个主题一处讲。** 名字以 [glossary.md](glossary.md) 为准；同一件事别在两份文档里
+- **一个概念一个名字、一个主题一处讲。** 名字以 [glossary.md](../reference/glossary.md) 为准；同一件事别在两份文档里
   各写一遍，另一处写一句话加链接。
 - **只解决要解决的问题。** 不为想象中的需求加抽象、开关、兼容层；已声明但只实现了特例的能力，倾向端到端补齐。
 
@@ -112,12 +112,12 @@
   3. **操作中**（保存、删除、导入）：按钮禁用，文案按 §2.3 写。
 - **错误**：加载失败用 `role="alert"`；不要给每秒都在变的文字（倒计时、「N 秒前」）加 `role="status"`。
 - **周期时钟**用 `useNowTicker`，不各自起 `setInterval`。
-- **颜色**只用语义令牌（见 [design-system.md](design-system.md)）；组件里出现 `dark:` 或主题媒体查询，说明缺一个令牌。
+- **颜色**只用语义令牌（见 [design-system.md](../design/design-system.md)）；组件里出现 `dark:` 或主题媒体查询，说明缺一个令牌。
 - **间距**：单一步距 16px（`gap-4`），分区之间、同排卡片之间都用它；只有列表与其分页（`gap-2`）、卡内标题与正文
   （`gap-2`~`gap-3`）、行内图标与文字（`gap-1`~`gap-1.5`）更紧。卡片内边距只有两档：统计块与列表行 `p-3`，
   内容卡与图表卡 `p-4`（即 `UiCard` 的 `sm` / `md`）。样板页是消息史。
 - **图表**：option 由纯 builder 生成（可无画布测试）；主题切换要重建 option（`useChartTheme` 监听）；颜色不是唯一通道，
-  用图例、标注或数据表表达。饼图不加数据表，消息级别与处置时长分布只切饼图/柱图，见[设计系统](design-system.md#控制台组件组合)。
+  用图例、标注或数据表表达。饼图不加数据表，消息级别与处置时长分布只切饼图/柱图，见[设计系统](../design/design-system.md#控制台组件组合)。
   画布只上下滚、不左右滚，横滚只留给数据表；排行图用 `TopNSelect`（5 / 10 / 20 / 全部），不写死
   Top-N；热力与顺序色阶走 `--color-heat-0..4`。快照式序列在 fetch 的 `.then` 里赋给 ref，不用 computed 读实时 store
   （避免每个 tick 重绘）。
@@ -165,8 +165,8 @@
 
 ## 8. 测试
 
-- 每个 workspace 都有 vitest 覆盖率门槛（见各自的 `vitest.config.ts`），只升不降；掉了就补真正缺的用例，只有换了
-  度量工具时才重定门槛。
+- 每个 workspace 都有 vitest 覆盖率门槛（backend/frontend 的 `vitest.config.ts`、shared 的 `vitest.config.mts`），只升不降；掉了就补真正缺的用例，只有换了
+  度量工具时才重定门槛。验证分层与隔离流程见[测试指南](testing.md)。
 - 测行为，不测类型：不写只断言存在性的测试、不写纯快照测试、不把被测单元本身 mock 掉。
 - 时间相关一律用假时钟（`vi.useFakeTimers` 或注入 clock），不用真实 sleep 去越过防抖；全局 stub 在 `afterEach` 里还原。
 - 交互找不到元素时要失败：用会抛错的查询，不用 `?.trigger()`。

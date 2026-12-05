@@ -2,16 +2,12 @@
 /**
  * 实时 — the live state of one vehicle, and the reason the detail page exists.
  *
- * Extracted from `DeviceDetailView` when the four tabs became real child routes
- * (设备 › <id> › 实时): the view is now a shell that owns the device header and the
- * tab strip, and this is the content of its default tab. It renders into the shell's
- * `<RouterView>` and takes the device id as a route prop (`props: true`).
+ * Default live tab within `DeviceDetailView`'s route shell. It receives the device ID as
+ * a route prop and leaves the device header and navigation to that shell.
  *
- * The headline section is **报码解读**, and it is the first thing here for a reason:
- * the previous console printed `5102` and whatever string the firmware attached, so the number
- * meant nothing until someone who knew the vehicle explained it. The dictionary in
- * `lib/fleet` turns it into 含义 + 处理建议 + **设备还能做什么** — that last
- * one is VDA 5050's model, and it is the part a dispatcher can act on.
+ * Code interpretation leads because a raw firmware number is not actionable by itself.
+ * The effective codebook supplies meaning, handling advice and the device's remaining
+ * capabilities, so the reader can decide what to inspect without memorizing vendor codes.
  *
  * Every panel is always rendered, and a field the vehicle has no value for reads 缺失
  * rather than the panel disappearing. Across several devices a card that vanishes reads

@@ -1,11 +1,9 @@
 /**
- * 报表页的纯逻辑——从服务端聚合结果推出 KPI、图表序列与 CSV。
- *
- * 抽出成纯函数的理由和图表 option builder 一样：视图里塞不进单测的分支（时间窗口换算、样本加权的
- * 均值、`onlineRatio` 汇总的零除、CSV 转义）恰恰最该被钉住。视图只负责取数、接线、渲染四态。
- *
- * 口径：可用率/电量来自 `/reports/availability`（每设备每桶），告警来自 `/reports/alerts`。桶起点是
- * ISO 串，时序图要 `[epochMs, value]` 且旧点在前——mapper 已按桶起点升序，这里原样转。
+ * Pure report presentation helpers: server aggregates become KPIs, chart series and CSV.
+ * Keeping window conversion, weighting, zero-denominator handling and escaping outside the
+ * view makes them testable without rendering. Availability/charge come from per-device buckets
+ * in `/reports/availability`; message aggregates come from `/reports/alerts`.
+ * ISO bucket starts become epoch/value pairs, ordered oldest first for time-series charts.
  */
 
 import { buildAvailabilityCsv, buildBatteryCsv, csvField } from "@navfleet/shared";
@@ -41,9 +39,9 @@ export const windowForPreset = (preset: RangePreset, now: number): RangeWindow =
 });
 
 /**
- * 粒度的「随窗口自适应」默认值。此前默认一律「按天」——12 小时窗按天切只有一个
- * 桶，趋势图几乎是空的，是加载后"看着没数据"的主因之一。短窗用「按小时」才有曲线，宽窗用「按天」才不
- * 至于上千桶拖慢。仅作默认：用户在 URL 里显式选了 bucket 就照它来，这个函数不参与。
+ * Default granularity adapts to the window: hourly buckets preserve short-window trends,
+ * while daily/monthly buckets bound long-window density. An explicit URL bucket wins over
+ * this default.
  */
 export const defaultBucketForSpanMs = (spanMs: number): "hour" | "day" | "month" => {
   const days = spanMs / 86_400_000;
@@ -52,18 +50,18 @@ export const defaultBucketForSpanMs = (spanMs: number): "hour" | "day" | "month"
   return "month";
 };
 
-/** 预设范围对应的默认粒度。 */
+/** Default bucket unit for a preset lookback. */
 export const defaultBucketForPreset = (preset: RangePreset): "hour" | "day" | "month" =>
   defaultBucketForSpanMs(PRESET_HOURS[preset] * 3_600_000);
 
 /** deviceId → display name; falls back to the id when the fleet store has no name for it. */
 export type DeviceNameOf = (deviceId: string) => string;
 
-/** 一个 ISO 桶起点 → epoch ms；无法解析时返回 NaN（调用方过滤掉）。 */
+/** ISO bucket start to epoch milliseconds; callers discard NaN. */
 const bucketMs = (iso: string): number => Date.parse(iso);
 
 interface BucketFold {
-  /** 在线秒数与统计秒数（按时间加权）。 */
+  /** Online and window seconds for time-weighted availability. */
   online: number;
   total: number;
   socWeighted: number;
@@ -71,11 +69,9 @@ interface BucketFold {
 }
 
 /**
- * 把（设备 × 桶）折叠成「每个时间桶一格」的车队汇总。
- *
- * 为什么折叠成一条线：原来每设备一条线，车队一多，图例挤成一片、数据表被压成竖排完全没法读
- * （验收原话）。而这两张图的标题本就是「趋势 / 均值」——要的是车队层面的一条曲线，不是
- * N 条设备线。筛选到单台设备时 report 只有一台，汇总即那台本身，语义不变。
+ * Fold device/bucket rows into fleet-wide buckets. The unfiltered trend uses one line so
+ * large fleets do not bury the chart and table in series; with one selected device, the
+ * same fold describes that device. Availability is time-weighted, charge sample-weighted.
  */
 const foldByBucket = (report: AvailabilityReport): Map<number, BucketFold> => {
   const byBucket = new Map<number, BucketFold>();
@@ -91,7 +87,7 @@ const foldByBucket = (report: AvailabilityReport): Map<number, BucketFold> => {
       };
       fold.online += bucket.onlineSeconds;
       fold.total += bucket.spanSeconds;
-      // 电量按帧数加权，null 桶不参与（不画成 0）。
+      // Charge is sample-weighted; missing readings do not become zero.
       if (bucket.socMean !== null && bucket.totalSamples > 0) {
         fold.socWeighted += bucket.socMean * bucket.totalSamples;
         fold.socWeight += bucket.totalSamples;
@@ -102,11 +98,11 @@ const foldByBucket = (report: AvailabilityReport): Map<number, BucketFold> => {
   return byBucket;
 };
 
-/** 单台时用设备名，多台折叠时是车队均值——一条线，图例与数据表都清爽。 */
+/** One selected device keeps its name; a multi-device fold names the fleet mean. */
 const foldedName = (report: AvailabilityReport, nameOf: DeviceNameOf): string =>
   report.devices.length === 1 ? nameOf(report.devices[0]!.deviceId) : "全部设备均值";
 
-/** 一台设备的在线率点列（百分比 0–100），按桶起点升序，空桶跳过。 */
+/** Device online percentages, oldest first; skip buckets without covered window time. */
 const deviceOnlinePoints = (device: AvailabilityReport["devices"][number]): [number, number][] =>
   device.buckets
     .filter((bucket) => bucket.spanSeconds > 0)
@@ -114,7 +110,7 @@ const deviceOnlinePoints = (device: AvailabilityReport["devices"][number]): [num
     .filter(([ms]) => Number.isFinite(ms))
     .sort((left, right) => left[0] - right[0]);
 
-/** 一台设备的电量均值点列，按桶起点升序；无 soc 的桶跳过（不画成 0）。 */
+/** Device mean-charge points, oldest first; missing charge is skipped, not drawn as zero. */
 const deviceSocPoints = (device: AvailabilityReport["devices"][number]): [number, number][] =>
   device.buckets
     .filter((bucket) => bucket.socMean !== null)
@@ -123,8 +119,8 @@ const deviceSocPoints = (device: AvailabilityReport["devices"][number]): [number
     .sort((left, right) => left[0] - right[0]);
 
 /**
- * 在线率时序（百分比 0–100）。`perDevice` 时每台设备各一条线（选了设备就是在做横向对比，一人一条才
- * 读得出差异）；否则折成车队按帧加权的一条均值线（不选设备时全队 N 条会糊成一片）。
+ * Online percentage series. `perDevice` keeps selected devices separate for comparison;
+ * otherwise the fleet line uses summed online seconds / summed window seconds, not frame counts.
  */
 export const onlineRatioSeries = (
   report: AvailabilityReport,
@@ -146,7 +142,7 @@ export const onlineRatioSeries = (
   return points.length ? [{ name: foldedName(report, nameOf), points }] : [];
 };
 
-/** 电量 soc 均值时序。`perDevice` 时每台一条线；否则车队按帧加权的一条均值线。 */
+/** Mean charge: one line per selected device, otherwise one sample-weighted fleet line. */
 export const socSeries = (
   report: AvailabilityReport,
   nameOf: DeviceNameOf,
@@ -167,25 +163,25 @@ export const socSeries = (
   return points.length ? [{ name: foldedName(report, nameOf), points }] : [];
 };
 
-/** 「在线率与电量」分区可展开的按设备明细行。 */
+/** Per-device detail rows for the expandable availability section. */
 export interface DeviceAvailabilityRow {
   deviceId: string;
-  /** 展示名（取自实时车队，无则回退 id）。 */
+  /** Live fleet name, falling back to the device ID. */
   name: string;
-  /** 跨桶在线率 = Σ在线时长 / Σ统计时长（按时间加权）；无数据时 null。 */
+  /** Summed online seconds / summed window seconds; null without data. */
   onlineRatio: number | null;
-  /** 样本加权电量均值；无 soc 样本时 null。 */
+  /** Sample-weighted mean charge; null without charge samples. */
   socMean: number | null;
-  /** 期内最低电量；无样本时 null。 */
+  /** Minimum charge over the window; null without samples. */
   socMin: number | null;
-  /** 期内最高电量；无样本时 null。 */
+  /** Maximum charge over the window; null without samples. */
   socMax: number | null;
   totalSamples: number;
 }
 
 /**
- * 把（设备 × 桶）的可用率报表压成「每台一行」的明细，供分区下方的明细表做横向对比。在线率跨桶按时间
- * 汇总、电量按帧加权，和顶部 KPI 的口径一致；按样本数降序。每台都是真实设备，不做任何聚合折叠。
+ * One comparison row per real device, sorted by received sample count. Across buckets,
+ * online rate is time-weighted and charge is sample-weighted, matching the KPI definitions.
  */
 export const deviceAvailabilityRows = (
   report: AvailabilityReport,
@@ -221,20 +217,18 @@ export const deviceAvailabilityRows = (
       socMean: socWeight > 0 ? socWeighted / socWeight : null,
       socMin,
       socMax,
-      // Frames received, as the column's help says — not the seconds the buckets span, which
-      // is what it used to show (a vehicle reporting once a second for a day read 86400 either
-      // way, so the two only came apart for a vehicle that reported less often).
+      // Received frames, not elapsed seconds: different reporting cadences must remain visible.
       totalSamples: samples,
     };
   });
-  // 样本数降序。
+  // Most sampled devices first.
   return rows.sort((left, right) => right.totalSamples - left.totalSamples);
 };
 
 /**
- * 一条折线序列 → 迷你 sparkline 的 SVG `points` 串。把顶部 KPI 从一个孤零零的数字变成
- * 「数字 + 趋势缩影」，用的还是已经取到的数据，不发额外请求。纯函数：按值域归一化到 `width×height`
- * 的盒子里，y 轴翻转（SVG 原点在左上）。点少于 2 个画不成线，返回空串由模板决定不渲染。
+ * First series as SVG sparkline points, reusing fetched data without another request.
+ * Normalize into `width × height` and invert y for SVG's top-left origin. Fewer than two
+ * points cannot form a line, so return an empty string for the template to omit.
  */
 export const sparklinePoints = (
   series: readonly TimeSeries[],
@@ -266,8 +260,8 @@ export const sparklinePoints = (
 };
 
 /**
- * 在线率/电量按（设备 × 桶）导出为 CSV（交班/汇报的刚需）：与定时报表邮件的附件同一份构造（shared）。
- * 桶起点按接口带回的部署时区写成本地时刻；旧后端不带时区时按浏览器时区。
+ * Shared device-by-bucket CSV builder also used by scheduled-report attachments.
+ * Prefer the report's deployment timezone; absent timezone falls back to the browser's.
  */
 export const availabilityCsv = (report: AvailabilityReport, nameOf: DeviceNameOf): string =>
   buildAvailabilityCsv(
@@ -276,7 +270,7 @@ export const availabilityCsv = (report: AvailabilityReport, nameOf: DeviceNameOf
     report.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
   );
 
-/** 电量单独导出，与在线率同口径（时区/分桶）——「导出详情」菜单里的「导出电量」。 */
+/** Charge-only CSV with the same timezone and buckets as the availability export. */
 export const batteryCsv = (report: AvailabilityReport, nameOf: DeviceNameOf): string =>
   buildBatteryCsv(
     report,
@@ -285,12 +279,11 @@ export const batteryCsv = (report: AvailabilityReport, nameOf: DeviceNameOf): st
   );
 
 /**
- * 消息统计（`/reports/alerts`）导出为 CSV，补齐与可用率导出的对等能力（）。
- *
- * 报表是聚合而非逐行明细，所以用长表（分组/项/数值）把页面显示的一切都装进一个文件：严重度分布、
- * 设备 Top-N、按天频次，加上顶部 KPI（总数 / 认领率·忽略率·自动恢复率 / 持续时长）。处置三率为 null
- * （无记录）时留空，不写 0——空单元格是「没有可算的样本」，0 会被读成「一条都没发生」。设备名用实时
- * 车队解析（`topDevices` 只带 id），无则回退 id。
+ * Aggregate-message CSV in long form (group/item/value), not raw occurrence rows.
+ * Includes severity, device Top-N, daily counts/composition, types, duration buckets and KPIs.
+ * Null rates remain blank rather than a misleading zero. Device IDs resolve through the
+ * live fleet with an ID fallback; the device ranking is exported even though the UI chart
+ * ranks message types.
  */
 export const buildAlertStatsCsv = (report: AlertStatsReport, nameOf: DeviceNameOf): string => {
   const lines = [["分组", "项", "数值"].map(csvField).join(",")];
@@ -336,11 +329,11 @@ export const buildAlertStatsCsv = (report: AlertStatsReport, nameOf: DeviceNameO
   return lines.join("\n");
 };
 
-// ── 消息分析：处置趋势 / 高频消息类型 / 处置时长分布 ────────────────────────────────────────────────
+// ── Message analysis: handling trends, message types and durations ────────────────────
 
 /**
- * 一天的四段处置构成，顺序即图例与堆叠顺序。未处置 = 总数 − 其余三段（三段互不重叠，见 shared
- * `ReportDailyDisposition`），不会为负。
+ * Daily disjoint handling segments, in legend/stack order. Unhandled is the non-negative
+ * remainder after claimed, ignored and automatically recovered (see `ReportDailyDisposition`).
  */
 const dispositionParts = (entry: AlertStatsReport["daily"][number]): [string, number][] => [
   ["已认领", entry.claimed],
@@ -350,7 +343,7 @@ const dispositionParts = (entry: AlertStatsReport["daily"][number]): [string, nu
 ];
 
 /**
- * 处置趋势：按天的堆叠柱。四段是一个分类维度（不是严重度），按固定顺序取图表色槽 0–3，从不循环。
+ * Daily handling composition uses fixed categorical palette slots, not severity colours.
  */
 export const dispositionTrend = (
   report: AlertStatsReport,
@@ -359,7 +352,7 @@ export const dispositionTrend = (
   const parts = report.daily.map(dispositionParts);
   const names = ["已认领", "已忽略", "自动恢复", "未处置"];
   return {
-    // MM-DD：同一窗口内年份不变，省掉它让日期在窄卡里不挤。
+    // Compact MM-DD labels save room in the card; the surrounding filter states the full window.
     categories: report.daily.map((entry) => entry.day.slice(5)),
     series: names.map((name, index) => ({
       name,
@@ -370,13 +363,13 @@ export const dispositionTrend = (
 };
 
 /**
- * 一类消息的显示名：报码消息就是码号（如「1501」），规则消息是标题（如「低电量预警」）。
- * 报码含义不进轴标签——码号短、对齐整齐，含义在 消息史 / 报码字典 里查。
+ * Compact type label: code for report-code messages, title for derived rules.
+ * Meanings stay out of axis labels for alignment and can be read in history or the codebook.
  */
 export const messageTypeLabel = (type: Pick<ReportMessageType, "title" | "code">): string =>
   type.code === null ? type.title : String(type.code);
 
-/** 高频消息类型的前 `n` 类（`Infinity` = 全部），柱色取该类最重的严重度。 */
+/** Top `n` message types (`Infinity` means all), coloured by each type's worst severity. */
 export const topMessageTypes = (
   report: AlertStatsReport,
   n: number,
@@ -388,7 +381,7 @@ export const topMessageTypes = (
     color: palette.status[type.severity],
   }));
 
-/** 处置时长分布：每档一根柱，按严重度堆叠（严重度是状态维度，用状态色）。 */
+/** One bar per duration bucket, stacked by severity using status colours. */
 export const durationHistogram = (
   report: AlertStatsReport,
   palette: ChartPalette,
@@ -404,7 +397,7 @@ export const durationHistogram = (
   })),
 });
 
-/** 处置时长分布的玫瑰饼：每档一片（各严重度合计），按档位顺序取图表色槽，从不循环。 */
+/** Rose-pie duration slices total all severities, using fixed categorical slots per bucket. */
 export const durationSlices = (
   report: AlertStatsReport,
   palette: ChartPalette,

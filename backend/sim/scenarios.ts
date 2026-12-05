@@ -1,17 +1,9 @@
 /**
- * Drills: rare, fleet-wide situations an operator rehearses, staged on the live timeline on demand.
- *
- * The everyday timeline only produces what a site produces on an ordinary day; a fleet-wide e-stop
- * or a wireless outage across a whole scene happen a few times a year. These are what the console's
- * extremes are for — the 99+ on the 消息 badge, a vehicle with more messages than its card shows,
- * the toast that collapses a burst of transitions — so a drill puts each on screen when asked,
- * named for what it is, and ends on its own (every injection has a duration).
- *
- *   sim scenario                       list the drills
- *   sim scenario <name> [target]       stage one (target: a vehicle or a scene, where it takes one)
- *
- * A drill is a set of injections (`main.ts inject`) the live publisher applies at its next second;
- * from then on it is part of the timeline like any other event.
+ * On-demand drills exercise fleet-wide extremes that ordinary deterministic activity
+ * rarely produces: badge overflow, dense message cards and burst-transition notices.
+ * Each drill queues vehicle injections for the live publisher. Timed faults expire; low-SOC
+ * injection changes charge state and recovers through charging, not a fixed expiry.
+ * sim scenario lists drills; sim scenario <name> [target] stages one.
  */
 import type { Fleet } from "./fleet";
 import type { InjectionKind } from "./vehicle";
@@ -74,7 +66,7 @@ export const SCENARIOS: readonly Scenario[] = [
       "一个场景的无线 AP 重启：场景内所有车辆同时失联，45 秒后同一秒判离线，2 分钟后同时恢复。几秒内的状态变化超过 4 条，控制台把逐条提示合并成一条「车队状态密集变化」；每台车留下一条离线消息与外发记录。场景号写 all 表示园区核心交换机故障，全部车辆同时离线，大屏「在线设备」变红。",
     target: { what: "scene", default: "kangcheng-airy" },
     // `all`: the campus core switch rather than one AP — every vehicle at once, so the wall
-    // display's 在线设备 tile goes red.
+    // display's online-device tile goes red.
     steps: (fleet, sceneId) =>
       fleet.sites
         .filter((site) => !site.visitor && (sceneId === "all" || site.sceneId === sceneId))

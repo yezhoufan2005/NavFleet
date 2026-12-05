@@ -6,14 +6,14 @@
 # `sim` stands in for the vehicles: it publishes the demo fleet in config-runtime over the real
 # MQTT path, one frame per vehicle per second, from a deterministic simulation (backend/sim). Its
 # state lives in the `sim-state` volume next to `mongo-data`, so the demo behaves like a fleet
-# that has existed all along: the first start generates the retention window of history (about
-# an hour for 32 vehicles × 30 days at the 2-CPU limit below), every later start only catches up the time the stack
-# was down, then goes live. Delete both volumes together to start over (verify-stack --purge).
+# that has existed all along: first start generates the configured retention window; later
+# starts catch up downtime then go live. Duration depends on the roster and resource limits.
+# Resetting Mongo and simulator state together is destructive and requires confirmation.
 #
 # `mailpit` receives the outbound email (alerts, scheduled reports) and `sim` answers the
-# 企业微信 / 钉钉 robots and the ticket-system webhook, so the notification history records real
-# deliveries. Mailpit's inbox is on http://127.0.0.1:${MAILPIT_HOST_PORT:-8025}. Nothing here
-# reaches outside the host.
+# WeCom/DingTalk and webhook receivers. Live sends reach these local receivers; historical
+# backfill send records are synthetic policy output, not network deliveries. The inbox is on
+# http://127.0.0.1:${MAILPIT_HOST_PORT:-8025}; demo endpoints stay inside this stack.
 services:
   sim:
     build:
@@ -37,7 +37,7 @@ services:
       MQTT_PUBLISHER_USERNAME: ${MQTT_PUBLISHER_USERNAME:-navfleet-publisher}
       MQTT_PUBLISHER_PASSWORD: ${MQTT_PUBLISHER_PASSWORD:?MQTT_PUBLISHER_PASSWORD is required}
       TELEMETRY_RETENTION_SECONDS: ${TELEMETRY_RETENTION_SECONDS:-2592000}
-      # First-start catch-up shards the 30-day backfill across child processes; raise this
+      # First-start catch-up shards the retention window across child processes; raise this
       # together with the CPU limit below to speed up the one-time first start. Unset falls
       # back to min(4, host CPUs).
       SIM_SHARDS: ${SIM_SHARDS:-4}
@@ -45,7 +45,7 @@ services:
       REPORT_TIMEZONE: ${REPORT_TIMEZONE:-Asia/Shanghai}
       LOG_LEVEL: warn
       # The same endpoints the backend sends to, so the history's send records match them.
-      # NOTIFY_SMS_WEBHOOK_URL stays unset on purpose: that channel shows as 未配 env.
+      # NOTIFY_SMS_WEBHOOK_URL stays unset to exercise the unconfigured-channel view.
       NOTIFY_WECOM_URL: http://sim:18099/wecom
       NOTIFY_DINGTALK_URL: http://sim:18099/dingtalk
       NOTIFY_TICKET_WEBHOOK_URL: http://sim:18099/ticket
@@ -65,7 +65,7 @@ services:
     deploy:
       resources:
         limits:
-          # The first start backfills 30 days of history (CPU-bound). This caps how many of
+          # First-start history is CPU-bound. This caps how many of
           # the SIM_SHARDS catch-up processes actually run in parallel, so keep it >= SIM_SHARDS
           # for the first start to go faster; raise both (e.g. SIM_CPUS=8, SIM_SHARDS=8) on a
           # host with cores to spare, or lower on a small one. Steady-state live needs ~1.

@@ -15,7 +15,7 @@ export interface DemoDevice {
   ip: string;
 }
 
-// Real browsers' user-agent strings, so 个人中心 names them (`Chrome 131 · macOS`) as it would a
+// Representative browser user-agents let the account profile identify a device as it would a
 // colleague's machine.
 export const UA = {
   chromeMac:

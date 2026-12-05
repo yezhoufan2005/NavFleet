@@ -22,24 +22,19 @@ import { computed, readonly, ref } from "vue";
  * the one that unlocks it. The click a person makes to say "make sound work" is
  * exactly the gesture the policy requires.
  *
- * Until it happens, the console says so. Silently not sounding is the one behaviour
- * that must never happen, because it is indistinguishable from "nothing is wrong".
- *
- * **The choice survives a reload; the gesture cannot.** Acceptance testing found that
- * refreshing put the console back to 声音未启用, which read as the setting having been
- * forgotten. It had not been — a fresh document has had no gesture, and no amount of
- * stored state changes that. So two things are separated here:
+ * Armed and unlocked are separate: a login-session choice survives a reload, but a
+ * document's gesture/autoplay permission cannot be stored. An armed reload attempts resume
+ * and installs a gesture fallback; if a critical proves playback unavailable, the readout
+ * withdraws its optimistic response state and reports the missed gesture.
  *
  * - *Armed* means "this login session has enabled alert sound, deliberately". It is kept
  *   in `sessionStorage`, so it survives a reload and dies with the tab, and it is cleared
  *   when the session ends — see `disarmAlertSound`.
  * - *Unlocked* is a property of this document, and cannot persist.
  *
- * Arming is **per login**, not per browser, and that was a later correction. It used to
- * live in `localStorage`, which made "已启用过" a permanent property of the machine: a shared
- * dispatch terminal stayed armed for whoever sat down next, and the readout could never
- * ask a new operator for the one click it needs. The shape acceptance asked for is
- * 待就绪 → one click → 响应, holding across refreshes, and 待就绪 again after a logout.
+ * Arming is per login, not a permanent browser preference. Otherwise a shared terminal
+ * would silently arm sound for the next operator. `disarmAlertSound` clears the session
+ * choice on sign-out or session expiry.
  *
  * When armed, the next gesture anywhere on the page resumes the context — no second
  * trip to the control — and the readout stays 告警响应 in between rather than nagging,
@@ -269,26 +264,11 @@ const attachGestureListener = (): void => {
 /**
  * On a reload of an armed browser, try to resume — **and arm the gesture path first**.
  *
- * The armed/unlocked split and the 待就绪 readout came first; a later change made this
- * code actually attempt the resume instead of only waiting for a click, because a gesture
- * is not always required (Chrome starts an `AudioContext` on a site the person uses
- * regularly, and a document with sticky activation always can). Reporting "waiting for a
- * click" without having asked is the same error as reporting a value nobody measured.
- *
- * That change got the *order* wrong, and that was a regression: it attached the gesture
- * listener inside `.then`. Chrome does not reject `resume()` when the autoplay policy
- * blocks it — **the promise simply never settles**, so the `.then` never ran and the
- * listener was never attached. Clicking anywhere stopped working; only the control
- * itself did. Reported as 待就绪 surviving every refresh, which is exactly what it
- * looks like from outside.
- *
- * So the listener goes on **unconditionally and first**, and the attempt is fire-and-
- * forget on top of it. Whichever wins, `unlocked` is set once and the other becomes a
- * no-op — the listener checks `armed && !unlocked`, and `resume()` is idempotent.
- *
- * Where the browser does insist on a gesture, 待就绪 is the truth and cannot be
- * engineered away: the alternative is a console that says it will beep and does not,
- * which is the one failure this module exists to prevent.
+ * An armed reload should try resume rather than assume it needs a click: autoplay policy
+ * or sticky activation can permit it. Install the gesture listener first and unconditionally,
+ * because a policy-blocked resume promise may remain pending instead of rejecting.
+ * Whichever path wins sets `unlocked`; the listener checks `armed && !unlocked`, and resume
+ * is idempotent. If a gesture is still required, the failed critical must remain visible.
  */
 const attemptAutoResume = (): void => {
   if (autoResumeAttempted || unlocked.value || !armed.value) return;
@@ -329,7 +309,7 @@ export const useAlertSound = (readStatusTime: () => number = Date.now) => {
     const current = new Set(criticalIds);
 
     if (!seeded) {
-      // See decision 3: signing in to four existing criticals must be quiet.
+      // First observation seeds existing criticals silently; only later additions can sound.
       announcedIds = current;
       seeded = true;
       return false;

@@ -11,8 +11,8 @@ import type { DeviceSnapshot, VehicleInfoState } from "@navfleet/shared";
  * (`online`, `controlMode`, `taskStatus`, the active error code) already arrives on
  * `DeviceSnapshot`, so there is nothing to add to the ingest path — see
  * `enums.ts` for the raw `controlModeMap` / `taskStatusMap`
- * these values come from. Framework-free like the rest of the package so both
- * frontends share one definition rather than each inventing its own.
+ * these values come from. Framework-free so device pages, overview and maps share
+ * one definition rather than inventing their own.
  */
 export type DeviceStatus =
   "offline" | "estop" | "fault" | "teleop" | "charging" | "tasking" | "interrupted" | "standby";

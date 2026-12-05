@@ -4,20 +4,15 @@
  *
  * ## Why this exists at all
  *
- * The alternative is rendering the empty state, and that says **"there is no data"** —
- * a different and wrong message while a request is still in flight. the previous console drew this
- * distinction and the port lost it: `frontend` had zero `*keleton*` files while
- * `stores/fleet.ts:106` still claimed "Views render skeletons while it is set", which
- * made the comment assert a fact the code had stopped providing.
+ * A pending request must not look like an empty result. This is the low-level visual
+ * primitive; pages use `UiLoading` for content-shaped placeholders and loading semantics.
  *
  * ## `aria-hidden`, and where the announcement actually lives
  *
- * The bars are hidden from assistive tech on purpose: the shimmer says "loading"
- * *visually*, and the region that owns it carries `aria-busy="true"` instead. Exposing
- * the bars would make a screen reader read out a row of empty boxes and never say why
- * they are empty. So this component is only half of the mechanism — a caller that
- * renders it without `aria-busy` on the surrounding region has built a loading state
- * that only sighted users can perceive.
+ * Bars are hidden from assistive tech because empty boxes say nothing about loading.
+ * `UiLoading` supplies `aria-busy` and an optional live label. Bespoke stat-value slots
+ * must supply the same region semantics themselves; this visual primitive alone does not
+ * announce progress.
  *
  * ## Why sizing is a preset rather than a prop
  *
@@ -75,11 +70,8 @@ const { rows = 1, variant = "line" } = defineProps<{
 }
 
 /*
- * Sized to the line box of 总览's stat value — `text-3xl font-semibold`, so
- * 30px × 1.2 = 36px (`ramp.css:109-110`). the previous console's was 27px against its own 20px × 1.35
- * scale; copying that number over would have reserved 9px too little and reintroduced
- * exactly the jump this variant exists to prevent (measured at 13px per card before the
- * original existed). **Keep this in step with `--text-3xl` if that scale changes.**
+ * The value preset reserves the `--text-3xl` line box (30px × 1.2 = 36px).
+ * Keep it aligned with the type scale to avoid a layout jump when the value arrives.
  */
 .skeleton-value {
   height: 36px;

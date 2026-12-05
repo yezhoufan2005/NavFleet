@@ -23,16 +23,8 @@ import { notify } from "@/composables/useNotifications";
  * visible to JavaScript, which is why every call passes `credentials: "include"`
  * and none of them sets an `Authorization` header.
  *
- * ## What changed from the previous console port
- *
- * The old refresh was `void request("/api/auth/refresh", …)` on a plain
- * `setInterval`: the response was ignored, a failure did nothing at all, and the
- * timer kept firing into a session that was already gone. `the earlier parity audit`
- * 9.23 files that as a defect, and the current route structure §4 explains why it matters
- * most for the wall display: a screen mounted for three months goes stale after
- * one silently failed refresh, and **shows no sign that it has**.
- *
- * So the timer is now a self-scheduling chain that reacts to the outcome:
+ * The renewal timer is a self-scheduling chain that reacts to the outcome, so an
+ * unattended wall display can recover without hiding a failed refresh:
  *
  * - success → schedule the next one at the normal interval
  * - 401 → the refresh token itself is gone; go anonymous and say so
@@ -49,13 +41,10 @@ import { notify } from "@/composables/useNotifications";
  *
  * ## Why the probe is a refresh, not `/me`
  *
- * The access cookie lives 15 minutes; the refresh cookie lives 7 days. The probe used to be
- * `GET /me`, which only reads the access cookie — so a page opened (or reloaded) more than 15
- * minutes after the last renewal answered 401 and showed the login form, although the session
- * was still good for days. And because a successful `/me` restarted the 10-minute timer without
- * renewing anything, a few reloads in a row pushed the next renewal past the access token's
- * expiry. Probing with the refresh endpoint renews both cookies on every load and anchors the
- * timer to an actual renewal.
+ * `GET /me` only reads the short-lived access cookie. Probing with the refresh endpoint
+ * can recover a still-valid refresh session after the access cookie expires, renews both
+ * cookies on every load, and anchors the timer to an actual renewal. Cookie lifetimes are
+ * configured by the backend, with a separate refresh horizon for kiosk accounts.
  *
  * A background tab or a sleeping laptop fires timers late, so becoming visible again renews at
  * once when the last renewal is older than the interval.
@@ -111,12 +100,9 @@ const request = (path: string, options: RequestInit = {}): Promise<Response> =>
 /**
  * The role vocabulary at runtime, typed by the contract so the two cannot drift.
  *
- * `@navfleet/shared` is type-only by design — it emits nothing into either bundle — so a
- * guard that has to test a value at runtime cannot import a list from it and has to
- * enumerate the union here. `Record<UserRole, true>` is what makes that safe: adding a
- * fourth role to the contract fails to compile in this file instead of silently rejecting
- * every session that carries it, and a typo fails here too. The union used to be
- * re-declared outright as a local `AuthRole`, which had neither property.
+ * `Record<UserRole, true>` makes a missing role or typo a compile error rather than
+ * silently rejecting valid sessions. Shared also exports runtime values: the capability
+ * catalog is imported directly as `CAPABILITIES`, while this local record validates roles.
  */
 const KNOWN_ROLES: Record<UserRole, true> = {
   admin: true,
@@ -249,9 +235,8 @@ export const useAuth = () => {
   /**
    * Ask the backend who we are, by renewing the session (see the header for why that is the
    * refresh endpoint). A 401 is the expected answer for a visitor with no cookie, so it is not
-   * an error and raises no toast — but a *network* failure is a different thing wearing the
-   * same clothes, and the old frontend rendered both as "you are logged out". Saying which one
-   * it was is the difference between "log in again" and "the backend is down".
+   * an error and raises no toast. A network failure must instead preserve the waiting state:
+   * an unreachable backend is not evidence that the user has logged out.
    */
   const fetchMe = async (): Promise<boolean> => {
     if (probeTimer !== null) {

@@ -1,35 +1,12 @@
 /**
- * Where the history backfill's `DashboardStore` writes: the same documents the backend's
- * `Persistence` writes, batched.
- *
- * The backfill runs a month of frames through a real `DashboardStore` — normalisation, merge,
- * rule evaluation, debounce, the offline sweep — so what lands is exactly what the live path
- * would have produced. Only the writes differ: `Persistence` does one round trip per frame,
- * which at 1 Hz × 29 vehicles × 30 days is days of work. This sink keeps the per-frame semantics
- * and turns them into bulk inserts:
- *
- * - telemetry: `toTelemetryDocument`, inserted in batches; a frame at or before the last one
- *   already stored for the vehicle is skipped (the timeline is deterministic, so a replay from a
- *   checkpoint that is a second behind produces the very frames that are already there); an hour
- *   that already has a report summary is marked stale, as `Persistence` does for late frames;
- * - alerts: `Persistence.upsertAlerts`'s reconciliation replayed in memory — an alert still in
- *   the set keeps its occurrence, one that left it is closed at the store's clock, a new one
- *   opens an occurrence — so closed occurrences are inserted once, complete, and the ones still
- *   open at the end are handed over to the live backend as active documents;
- * - device_latest: the last snapshot per vehicle, written at the end.
- *
- * Each new occurrence is also routed the way `NotifyService` routes `alert.created` — channel
- * severities, device scope, silence windows — and a delivered send is recorded in `notify_log`,
- * so the outbound history matches the messages it is about.
- *
- * Both open and closed occurrences carry a **disposition** the way a staffed site handles them —
- * the human axis orthogonal to the signal (see `@navfleet/shared` `alertDisposition`). A few
- * minutes after onset an on-shift operator either claims it (认领, investigating) or ignores it as
- * expected noise (忽略), mostly claiming faults and ignoring notices; otherwise no one engages and
- * it is left unhandled. For a closed occurrence that disposition decides its close kind
- * (claimed→处理后消除, ignored→已忽略后消除, neither→自动恢复); for one still open at the hand-over
- * it is the live state the console shows (处理中 / 已忽略 / 待处理). Each claim/ignore writes an
- * `alert_claim` / `alert_ignore` audit entry at that moment and bumps the optimistic-lock version.
+ * Batched backfill sink for a real DashboardStore: normalization, merging, rules, debounce
+ * and offline evaluation run through the same domain path, while writes are batched.
+ * Telemetry at or before the stored per-device watermark is skipped on deterministic replay;
+ * late frames mark existing hourly runs stale. Reconcile occurrence opens/closes in memory,
+ * insert closed occurrences once, hand active ones to live persistence, and save final snapshots.
+ * Notification policy produces synthetic historical send records without network delivery.
+ * Deterministic staffed-site dispositions model claims, ignores and unattended recovery;
+ * each action adds a synthetic audit entry and advances the occurrence version.
  */
 import { MongoClient, type Db } from "mongodb";
 import { config } from "../src/config";
@@ -69,9 +46,8 @@ interface AlertDoc {
 const BATCH = 5000;
 
 /**
- * Why an occurrence was ignored (忽略) — dismissed as expected/noise, keyed by report code, with a
- * planned-maintenance and an offline pool. A claim (认领) carries no reason: the console records
- * only that someone is investigating, not an off-line resolution note (read-only monitoring).
+ * Ignore reasons model expected noise by report code, maintenance or offline context.
+ * Claims record investigation ownership, not an offline resolution note.
  */
 const IGNORE_REASONS: Record<string, string[]> = {
   "5101": ["定位漂移，已复核"],
@@ -295,7 +271,7 @@ export class BackfillSink {
     for (const open of this.open.values()) {
       for (const { doc, stored } of open.values()) {
         if (stored) continue;
-        // Still firing at the hand-over: give it a live disposition (处理中 / 已忽略 / 待处理) the
+        // Still firing at handover: retain its live handling state for the
         // same way, bounded by the last frame we saw it in, then hand it to the live backend.
         this.dispose(doc, doc.lastSeenAt.getTime());
         const {
@@ -365,12 +341,9 @@ export class BackfillSink {
   }
 
   /**
-   * Give an occurrence its human disposition, deterministic per occurrence: a few minutes after
-   * onset an on-shift operator claims it (认领) or ignores it (忽略), or no one engages and it is
-   * left unhandled. The split follows a staffed site — faults mostly claimed, notices mostly
-   * ignored or left alone; a long planned offline is ignored as 计划内维护. `boundMs` caps the
-   * action time (clearedAt for a closed occurrence, the last frame seen for one still open): past
-   * it, no one got to it in time, so it stays unhandled (→ 自动恢复 once closed).
+   * Deterministic per-occurrence handling: faults are mostly claimed, notices ignored or
+   * untouched, planned offline time ignored as maintenance. boundMs prevents an action
+   * after clearance or the last observed frame; a missed action leaves automatic recovery.
    */
   private dispose(doc: AlertDoc, boundMs: number): void {
     if (doc.claimedBy || doc.ignoredBy) return;
@@ -382,7 +355,7 @@ export class BackfillSink {
     if (actAt >= boundMs) return;
 
     // claim / ignore probabilities by severity; the remainder is left unhandled. A planned outage
-    // is always ignored (计划内维护). Draw `roll` once and split the unit interval between the two.
+    // is always ignored as planned maintenance. Draw roll once for the two action intervals.
     const [claimP, ignoreP] = planned
       ? [0, 1]
       : doc.severity === "critical"
@@ -403,7 +376,7 @@ export class BackfillSink {
       const reason = pool.length && (planned || rng.chance(0.6)) ? (rng.pick(pool) ?? null) : null;
       this.ignore(doc, actor, actAt, reason);
       // Now and then an ignore was a mistake — a critical one especially gets a second look —
-      // and is withdrawn a few minutes later (取消忽略), after which someone may still claim it.
+      // and is later withdrawn, after which an operator may still claim it.
       const undoP = doc.severity === "critical" ? 0.25 : 0.04;
       const undoAt = actAt + rng.between(2, 10) * 60_000;
       if (!planned && rng.chance(undoP) && undoAt < boundMs) {
@@ -421,9 +394,8 @@ export class BackfillSink {
   }
 
   /**
-   * What happens to a claim before the occurrence clears: the claimant hands it back at the end of
-   * a shift (释放认领) and the next shift claims it; or the investigation finds it expected and it
-   * is ignored on top of the claim (认领后忽略 — the claim stays, as the live write path keeps it).
+   * Model shift handover by release then re-claim, or ignore an investigation as expected.
+   * Ignoring retains the previous claim, matching live disposition semantics.
    */
   private followUpClaim(
     doc: AlertDoc,

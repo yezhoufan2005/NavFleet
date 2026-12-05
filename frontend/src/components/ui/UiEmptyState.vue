@@ -3,9 +3,8 @@
  * The "filters matched nothing" placeholder — a bordered, raised, centred panel that stands in the
  * body's place so a bare column header never reads as "there is no data at all".
  *
- * Factored out of the device list, whose exact box the admin tables (审计 / 外发 / …) had each
- * re-typed or, worse, replaced with a bare `<p>` that did not match. One component keeps every
- * empty state the same shape; the message is the slot. `role="status"` so a screen reader hears it.
+ * One shared shape keeps empty lists distinct from loading and unavailable states.
+ * The slot supplies the message; role=status announces the result to assistive tech.
  */
 </script>
 

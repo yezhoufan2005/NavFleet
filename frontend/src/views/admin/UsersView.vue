@@ -1,11 +1,11 @@
 <script setup lang="ts">
 /**
- * 用户 — user management (admin). The console face of the admin user API plus its
+ * User management, gated by `users:manage`. The console face of the user API plus its
  * sessions: list / create / edit (role, profile, enable-disable) / reset password / delete,
  * force-logout, and view-and-revoke a user's individual sessions.
  *
  * Every irreversible action (delete, reset, force-logout, revoke a session) goes through
- * `UiConfirmDialog` — the reason `UiButton`'s `danger` variant waited for this page. The
+ * `UiConfirmDialog`. The
  * backend's lockout guards (last enabled admin, acting on yourself) come back as stable error
  * codes, which `messageFor` turns into a sentence rather than a bare "HTTP 409".
  */
@@ -82,7 +82,7 @@ const { state: authState } = useAuth();
 /**
  * The protected bootstrap admin is managed only out of band by *other* users, so its row actions
  * are disabled for everyone else. The bootstrap admin signed in as itself is the one exception —
- * it keeps a debug/superuser entry over its own account, mirroring the backend's
+ * it may manage its own row subject to the remaining lockout guards, mirroring the backend's
  * `protectedMutationBlocked`. Compared case-insensitively, like usernames are everywhere.
  */
 const isProtectedRowLocked = (user: AdminUser): boolean =>

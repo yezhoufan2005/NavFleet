@@ -12,13 +12,8 @@ export type * from "@navfleet/shared";
 /**
  * One row of the `users` collection.
  *
- * Backend-only on purpose, and it did not start that way: this sat in `@navfleet/shared`
- * between `UserRole` and `PublicUser`, in a package whose own header describes it as the
- * model "shared between the backend and the frontend" — while no frontend file has ever
- * imported it. Nothing leaked, because the package is consumed type-only; what a
- * `passwordHash` field does from over there is invite the next person to plumb the stored
- * shape into a component. `persistence.ts` reads and writes this, and `auth/service.ts`
- * narrows it to `PublicUser` before it can reach a response body.
+ * Backend-only so a password-bearing storage shape cannot become a frontend contract.
+ * Persistence reads/writes this record; auth/service narrows it for public responses.
  */
 export interface UserRecord {
   username: string;
@@ -27,17 +22,15 @@ export interface UserRecord {
   createdAt: string;
   updatedAt: string;
   /**
-   * Fields added by schema migration v2. Existing 1.1.0/1.2.0-pre rows are
-   * backfilled by the migration; the in-memory fallback and every write path produce the
-   * full shape so a Mongo-less dev run behaves identically.
+   * Migration-backed account fields. The in-memory fallback and write paths produce
+   * the full shape so Mongo-less development uses the same account model.
    */
   /** A disabled account cannot authenticate; enforced per request, so disabling is immediate. */
   enabled: boolean;
   /**
-   * Bumped on logout and password change. A token carries the version it was minted at; the
-   * auth middleware rejects any token whose version no longer matches. This is what makes
-   * "log out" and "change password" invalidate already-issued tokens instead of waiting for
-   * them to expire — at the cost of being per-user, so a bump ends every session that user has.
+   * Bumped for account-wide revocation (password/role changes, disable and force-logout).
+   * A token carries its minting version; mismatches invalidate it immediately.
+   * Ordinary logout revokes only the current session's sid and does not bump this version.
    */
   tokenVersion: number;
   displayName: string;
@@ -106,12 +99,12 @@ export interface SessionView {
  * stays excluded by construction.
  */
 export type AdminUserView = Omit<UserRecord, "passwordHash"> & {
-  /** True for the bootstrap admin (`ADMIN_USERNAME`): a protected system account the console
-   * must not let anyone mutate — the row shows, its action buttons are disabled. */
+  /** True for the bootstrap admin (`ADMIN_USERNAME`): other accounts cannot mutate it.
+   * The account itself retains self-service and permitted own-row actions. */
   protected: boolean;
 };
 
-// The auditable-action tuple lives in shared so the console's 审计 labels are typed against it too.
+// Shared auditable-action constants also type the console's audit labels.
 export { AUDIT_ACTIONS, type AuditAction } from "@navfleet/shared";
 
 /** One row of the `audit_log` collection. `ts` is a BSON Date so the TTL index can expire it. */

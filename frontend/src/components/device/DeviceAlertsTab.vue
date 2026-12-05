@@ -2,8 +2,7 @@
 /**
  * 消息史 — this vehicle's messages as a day-by-day chronology.
  *
- * The fourth tab the current route structure asks for at L3, and the first consumer of
- * `/api/v1/alerts` anywhere in the console.
+ * Device message history, including active and cleared occurrences from `/api/v1/alerts`.
  *
  * ## Grouped by day, collapsed on arrival
  *
@@ -125,9 +124,9 @@ interface Row {
   startedLabel: string;
   /** When it cleared, or 仍活跃 — this history, unlike 消息·消息史, holds active rows. */
   endedLabel: string;
-  /** 结案处置（已清除）或在途处置（仍活跃）的中文标签。 */
+  /** Chinese close-disposition or current-handling label, depending on signal state. */
   dispositionLabel: string;
-  /** 经手人：认领人，否则忽略人；都没有则空。 */
+  /** Claimant first, otherwise ignorer; empty when nobody handled it. */
   handledBy: string;
 }
 
@@ -150,7 +149,7 @@ const rows = computed<Row[]>(() =>
       started,
       startedLabel: Number.isFinite(started) ? formatDateTime(started) : "--",
       endedLabel: active ? "仍活跃" : Number.isFinite(cleared) ? formatDateTime(cleared) : "已清除",
-      // 仍活跃 → 在途处置（待处理/处理中/已忽略）；已清除 → 结案处置（处理后消除/自动恢复/已忽略后消除）。
+      // Active rows show handling state; cleared rows show final close disposition.
       dispositionLabel: active
         ? ALERT_DISPOSITION_LABELS[alertDisposition(record)]
         : ALERT_CLOSE_DISPOSITION_LABELS[

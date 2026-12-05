@@ -61,8 +61,7 @@ afterEach(() => {
 
 describe("configuration", () => {
   it("reports missing credentials and names the file to edit", async () => {
-    // the previous console's message named `frontend/.env`, which is a different project from this
-    // console — so following it edited a file that has no effect here.
+    // Vite loads GPS SDK credentials from frontend/.env; the error must name that editable file.
     const amap = await loadModule({ key: "", code: "" });
 
     expect(amap.hasAmapConfig()).toBe(false);

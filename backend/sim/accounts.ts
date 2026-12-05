@@ -1,19 +1,10 @@
 /**
- * The accounts' own dates — 创建于, 最近登录, 密码更新, 会话 — made consistent with the history.
- *
- * `seed:demo` creates the accounts through the admin API, so they are all "created now", "password
- * set now"; but the history the catch-up generated has them signing in, resetting and claiming for
- * a month before that. This aligns the stored dates with that story, as a site's would be: each
- * account created when it joined (most well before the history, the new hire last week), the
- * password set when it was last changed or reset in the trail, the last sign-in its latest one, and
- * a few older sessions from the devices people actually use — not only the ones the seed just
- * opened. It also writes the office address back on the seed's own sign-ins, which the backend
- * recorded at the Docker gateway (it does not believe a client's X-Forwarded-For).
- *
- *   sim accounts      run after `seed:demo` (verify-stack and dev.sh --demo do)
- *
- * Writes only dates, sessions and sign-in addresses of the demo accounts it knows; leaves the
- * bootstrap admin's own sign-ins, every other account and every credential alone. Idempotent.
+ * Align known demo account dates and sessions with the generated story. API seeds create
+ * accounts now, while history may precede them; derive creation/password/login dates from
+ * the story and audit trail, and populate older synthetic sessions. Restore fixture office
+ * addresses for matching seeded clients rather than weakening proxy trust.
+ * Run sim accounts after seed:demo. Credentials and unrelated account records remain untouched;
+ * re-runs update these dates/session rows and matching sign-in addresses.
  */
 import { MongoClient, type Db } from "mongodb";
 import { config } from "../src/config";
@@ -86,7 +77,7 @@ const OLD_SESSIONS: ReadonlyArray<{
     seenHoursAgo: 5,
   },
   {
-    // A session from a script with no user-agent at all (未知设备).
+    // A synthetic script session with an empty user-agent exercises unknown-device display.
     username: "chenjing",
     sessionId: "demo-chenjing-script",
     userAgent: "",

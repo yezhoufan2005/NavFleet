@@ -3,8 +3,8 @@
 #
 # "We take backups" and "we can restore" are different claims. This script only
 # establishes the second one, and does it without touching live data: the archive
-# is restored into a scratch database, the per-collection document counts are
-# compared against the live database, and the scratch database is dropped again.
+# is restored into a scratch database and its counts are displayed next to live counts
+# for human inspection. Equality is not a pass condition; the scratch database is dropped.
 #
 # Usage:
 #   deploy/tools/restore-drill.sh [archive]     # default: newest archive the
@@ -16,7 +16,7 @@
 #
 # An empty collection on its own is not a failure. The backend creates every
 # collection at startup, so a deployment that has never sent a notification
-# backs up an empty `notify_log`, and the drill used to call that a broken backup.
+# backs up an empty notify_log without making the archive invalid.
 # Empty collections are listed so a reader can tell whether that is expected.
 set -euo pipefail
 
@@ -33,11 +33,7 @@ fi
 
 # Where the archives actually are.
 #
-# This used to be a hardcoded `$DEPLOY_DIR/backups`, assigned *before* .env was
-# sourced — so a deployment that pointed BACKUP_HOST_PATH at a NAS or a separate
-# volume (the reason that variable exists) had a drill that searched an empty
-# directory and reported "no backup archive found" while the backups were fine.
-# The default matches docker-compose.backup.yml's own `${BACKUP_HOST_PATH:-./backups}`,
+# Use the same BACKUP_HOST_PATH source as the overlay and manual backup,
 # and a relative value is resolved against deploy/ for the same reason compose
 # resolves it against the compose file's directory.
 BACKUP_DIR="${BACKUP_HOST_PATH:-./backups}"
@@ -67,8 +63,8 @@ echo "drill archive : $(basename "$ARCHIVE") ($(wc -c <"$ARCHIVE" | tr -d ' ') b
 echo "scratch target: $DRILL_DB (live $MONGO_DB is never written)"
 
 # The password reaches the container as an environment variable and is read there, as in
-# mongo-backup.sh: on the command line it showed in `ps` to every user on the host, and spliced
-# into a URI it broke on `@`, `:`, `/` or `%`.
+# mongo-backup.sh, avoiding a credential-bearing stored command or URI. Container
+# process arguments and environment remain visible to privileged operators.
 mongo_exec() {
   $COMPOSE --env-file "$DEPLOY_DIR/.env" -f "$COMPOSE_FILE" exec -T \
     -e MONGO_USER="$MONGO_USER" -e MONGO_PASS="$MONGO_PASS" "$@"

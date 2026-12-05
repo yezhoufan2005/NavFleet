@@ -50,9 +50,9 @@ export const makeActionErrorResponder =
  * Optimistic concurrency for whole-file config writes.
  *
  * A config GET sends the file's version as an `ETag`; an editor that saves sends it back as
- * `If-Match`. If the file changed in between (another admin saved, or it was hand-edited) the write
- * is refused with 409 `config_conflict` and nothing is written, so a change made elsewhere is never
- * silently overwritten. A write without `If-Match` (scripts, older clients) is accepted as before.
+ * `If-Match`. A stale version is three-way merged when the registry still knows the base:
+ * independent units and identical edits merge; incompatible edits or an unknown base return
+ * 409 `config_conflict`. Omitting `If-Match` bypasses version protection.
  */
 export const sendConfigVersion = (response: express.Response, version: string): void => {
   response.setHeader("ETag", `"${version}"`);
@@ -66,9 +66,9 @@ export const expectedConfigVersion = (request: express.Request): string | undefi
 };
 
 /**
- * Lists are capped server-side (newest first). Say so when a result hit the cap, so a client can
- * tell "these are all of them" from "there are more — narrow the window": `truncated` in the body,
- * and the same as an `X-Result-Truncated` header for clients that only read the array.
+ * Lists are capped newest-first. A count at or above the limit marks possible truncation,
+ * not proof that another matching row exists: clients should narrow the window.
+ * The body flag and header carry the same conservative signal.
  */
 export const markTruncation = (
   response: express.Response,

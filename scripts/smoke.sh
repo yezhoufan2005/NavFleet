@@ -1,20 +1,8 @@
 #!/usr/bin/env bash
-# ╔══════════════════════════════════════════════════════════════════════════╗
-# ║ scripts/smoke.sh —— 全量 API 契约冒烟测试                                   ║
-# ╠══════════════════════════════════════════════════════════════════════════╣
-# ║ 构建并起一个临时后端实例（:3100，内存态），逐条断言鉴权边界与关键接口契约。 ║
-# ║ 无需浏览器、无 Docker、无 token 成本，秒级可重复跑。                        ║
-# ║                                                                            ║
-# ║ 用法:  scripts/smoke.sh                                                     ║
-# ║                                                                            ║
-# ║ 三个脚本的分工：                                                           ║
-# ║   dev.sh          —— 开发（热更新）：tsx+vite 前后端；--demo 另起 Mongo 注入演示数据 ║
-# ║   smoke.sh（本脚本）—— 全量 API 契约冒烟：单后端进程断言接口契约，不碰 Docker ║
-# ║   verify-stack.sh —— 完整起栈：Docker Compose 全栈 + 边缘 nginx/编排断言     ║
-# ║                                                                            ║
-# ║ 注意：这是「接口契约」层的全量断言，不含单元测试与构建产物校验 —— 那些走     ║
-# ║   npm run test / npm run build（CI 另有覆盖）。                             ║
-# ╚══════════════════════════════════════════════════════════════════════════╝
+# Build a temporary backend and check selected API/authentication contracts without Docker or a browser.
+# Environment/local configuration is still read: Mongo availability determines memory fallback,
+# and an inherited production environment can reject debug ingestion. This is not an isolated
+# fixture runner or a substitute for unit/build/stack gates. Run scripts/smoke.sh intentionally.
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -24,13 +12,13 @@ COOKIE="$(mktemp)"
 PASS=0
 FAIL=0
 
-check() { # 描述  期望码  实际码
+check() { # description, expected status, actual status
   if [[ "$2" == "$3" ]]; then echo "  ✓ $1 ($3)"; PASS=$((PASS+1));
   else echo "  ✗ $1 期望 $2 实得 $3"; FAIL=$((FAIL+1)); fi
 }
 code() { curl -s -o /dev/null -w "%{http_code}" "$@"; }
 body() { curl -s "$@"; }
-contains() { # 描述  期望子串  实际内容
+contains() { # description, expected substring, actual body
   if [[ "$3" == *"$2"* ]]; then echo "  ✓ $1"; PASS=$((PASS+1));
   else echo "  ✗ $1 (未包含 '$2')"; FAIL=$((FAIL+1)); fi
 }
@@ -72,7 +60,7 @@ check "场景 overlay(鉴权后)"      200 "$(code -b "$COOKIE" "$BASE/api/scene
 check "活动告警查询(鉴权后)"      200 "$(code -b "$COOKIE" "$BASE/api/alerts?status=active")"
 check "token 续签"              200 "$(code -b "$COOKIE" -X POST "$BASE/api/auth/refresh")"
 contains "历史端到端(注入→查询)"  '"measurements"' "$(body -b "$COOKIE" "$BASE/api/devices/smoke-1/history")"
-# 纪元毫秒与纪元秒都收；小于 1e9 的数不当时间（会被误读成 1970 年），所以这里不用 0。
+# Epoch seconds and milliseconds are accepted; values below 1e9 are ambiguous and rejected.
 check "历史 epoch from/to 过滤"   200 "$(code -b "$COOKIE" "$BASE/api/devices/smoke-1/history?from=1000000000000&to=9999999999999")"
 check "历史 epoch 秒也认"         200 "$(code -b "$COOKIE" "$BASE/api/devices/smoke-1/history?from=1000000000&to=9999999999")"
 check "历史 from=0 被拒"          400 "$(code -b "$COOKIE" "$BASE/api/devices/smoke-1/history?from=0")"

@@ -2,9 +2,9 @@
  * Where each demo vehicle drives: a closed loop in its scene, with the points along it that its
  * work happens at.
  *
- * Route sources, in order of preference: the scene's Lanelet2 road network, a hand-authored loop
- * laid in the scene's drivable space (the aisle band around the racks, the yard apron, the lane
- * around the conveyor, the mapped core of the point cloud), then a box inside the scene bounds.
+ * Route sources, in order of preference: a hand-authored loop in the scene's drivable space
+ * (aisles, yard apron, conveyor lanes, mapped cloud core), the Lanelet2 road network,
+ * then a box inside the scene bounds.
  * A demo whose vehicles drive across blank space beside the map says nothing about whether the
  * map is right.
  */
@@ -43,7 +43,7 @@ export interface SceneConfig {
 
 /**
  * A closed polyline with its arc lengths precomputed, so a position lookup is a binary search
- * rather than a walk — the backfill asks for one per vehicle-second, 75 million times a month.
+ * rather than a walk — history generation asks for it once per vehicle-second.
  */
 export class Route {
   readonly length: number;
@@ -119,7 +119,7 @@ export class Route {
 }
 
 /**
- * Hand-authored loops for scenes with no road network; see the file comment. Always **map**
+ * Hand-authored site loops take precedence over road-network stitching. Always map-frame
  * metres, placed through the scene pose: a zero yaw makes that a translation by the origin, not
  * a different coordinate system, so editing a scene's yaw or origin moves its loop with its map.
  */
@@ -174,9 +174,8 @@ const DEMO_ROUTES: Record<string, Point[]> = {
 };
 
 /**
- * The loop for a vehicle with no scene — the perimeter patrol, which has no ROS map and drives on
- * GPS alone: the campus fence, in metres east/north of `CAMPUS_ANCHOR`, round the 康城 road
- * network, 北区装卸场 and the warehouses.
+ * Perimeter-patrol loop without a ROS scene, in campus metres east/north of CAMPUS_ANCHOR
+ * around the road network, yard and warehouses.
  */
 const SCENELESS_ROUTE: Point[] = [
   { x: -70, y: -140 },
@@ -226,7 +225,7 @@ const lerpPolyline = (points: readonly Point[], t: number): Point => {
 /**
  * A lanelet's driving line: its centreline, or the average of its two boundaries (resampled at
  * the same fractions of their own arc length) — what Lanelet2 itself does when the centreline is
- * omitted. In the sample network only 36 of 88 lanelets declare one.
+ * omitted; a scene need not declare explicit centrelines for the demo to follow its lanes.
  */
 const drivingLine = (lanelet: { left: Point[]; right: Point[]; centerline: Point[] }): Point[] => {
   if (lanelet.centerline.length >= 2) return lanelet.centerline;
@@ -323,7 +322,7 @@ export const buildRoutes = async (
   return requests.map(({ sceneId, slot }) => {
     if (!sceneId) return new Route(SCENELESS_ROUTE);
     const scene = scenes.find((item) => item.sceneId === sceneId);
-    // A hand-authored loop wins over the road network: 北区装卸场's lanes include dock spurs a
+    // A hand-authored loop wins over lanes: yard-north includes dock spurs a
     // stitched lanelet loop would wander into and back out of, while its loop is the one-way ring
     // the tugs actually drive (the network's ring has the same centreline).
     const pose = toScenePose(scene?.origin);
@@ -378,16 +377,14 @@ const offsetGps = (anchor: Point, offset: Point): Point => ({
 });
 
 /**
- * The demo campus on the globe (WGS-84): the 康城 road network's projection origin
- * (`scenes.json` › kangcheng-airy › osmProjectionOrigin). Scenes without a projection origin of
- * their own are placed relative to it (`SITE_OFFSETS`), and so is the perimeter patrol.
+ * Demo WGS-84 campus anchor, matching kangcheng-airy osmProjectionOrigin in scenes.json.
+ * Scenes without their own projection origin and the perimeter patrol use SITE_OFFSETS.
  */
 export const CAMPUS_ANCHOR: Point = { y: 31.0988, x: 121.3878 };
 
 /**
- * Where each site's map origin stands on the campus, in metres east/north of `CAMPUS_ANCHOR` — the
- * simulator's model of the site plan, so outdoor vehicles in neighbouring scenes appear side by
- * side on the GPS map. 北区装卸场 and 康城 carry their own `osmProjectionOrigin` instead.
+ * Site-plan offsets in metres east/north of CAMPUS_ANCHOR keep neighboring scenes adjacent
+ * on GPS. yard-north and kangcheng-airy use their explicit projection origins instead.
  */
 const SITE_OFFSETS: Record<string, Point> = {
   "dock-2": { x: 70, y: -120 },

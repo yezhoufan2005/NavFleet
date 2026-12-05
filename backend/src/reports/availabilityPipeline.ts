@@ -1,18 +1,10 @@
 /**
- * 可用率/电量时序的聚合管道——**纯函数，不碰 db、不读 `Date.now()`**。
- *
- * 和告警统计（`alertStatsPipeline.ts`）同样拆成纯 builder + 纯 mapper：`telemetry_ts` 是原生时序集合
- * （timeField `ts`、metaField `meta`），正适合 `$dateTrunc` 降采样。什么会悄悄错——按 UTC 而不是部署
- * 时区切日、把缺失的 soc 当 0 算进均值、`onlineRatio` 零除——机检看不出，所以钉在单测里。
- *
- * **数据来源口径**：`ts` 是 Mongo `Date`（`writeTelemetry` 用 `new Date(snapshot.stamp)` 写入，TTL
- * 也建在它上面）；`measurements.online` 是布尔，`measurements.vehicleInfo.soc` 是电量百分比（可能
- * 缺失/非数值，`$avg`/`$min` 会自动跳过）。
- *
- * **在线率按时间加权，不按帧数**：车离线时不上报，按帧数算（在线帧/总帧）会把离线时段整段漏掉——离线
- * 23 小时、在线 1 小时的车读出来接近 100%。这里让每一帧「覆盖」它到同一台车下一帧之间的时长，但最多
- * 覆盖 `maxGapMs`（离线判定阈值）：间隔超过阈值的部分没有任何帧作证，按离线计。在线率 = 在线覆盖时长 ÷
- * 桶在窗口内的时长（桶与 [from, horizon] 求交），所以没有帧的时段天然算作离线。
+ * Pure raw-telemetry aggregation and mapping, shared with hourly-rollup construction.
+ * BSON ts supplies time bounds; measurements.online is boolean and SOC may be absent.
+ * Online rate is duration-weighted, not frame-weighted: an online frame covers up to its
+ * successor, capped by maxGapMs. Uncovered time counts offline, and bucket denominators are
+ * clipped to the query window. Explicit time-zone boundaries and numeric SOC counts avoid
+ * silently shifting days or treating missing charge as zero.
  */
 
 import type { Document } from "mongodb";
@@ -24,19 +16,33 @@ import type {
 } from "@navfleet/shared";
 
 export interface AvailabilityPipelineParams {
-  /** 只看这些设备；null 或空表示全车队。 */
+  /**
+   * Selected device ids; null/empty means the whole fleet.
+   */
   deviceIds: string[] | null;
-  /** 区间下界（含），按 `ts` 过滤；null 表示不设下界。 */
+  /**
+   * Inclusive BSON ts lower bound; null leaves it unbounded.
+   */
   from: Date | null;
-  /** 区间上界（含）；null 表示不设上界。 */
+  /**
+   * Inclusive upper bound; null leaves it unbounded.
+   */
   to: Date | null;
-  /** 分桶粒度（时/日）。 */
+  /**
+   * Bucket granularity: hour, day or month.
+   */
   bucket: ReportBucketUnit;
-  /** 切桶界用的 IANA 时区，交给 `$dateTrunc`。 */
+  /**
+   * IANA time zone for dateTrunc boundaries.
+   */
   timezone: string;
-  /** 一帧最多覆盖多久（毫秒）：离线判定阈值。超过的间隔按离线计。 */
+  /**
+   * Maximum frame coverage in milliseconds; the remaining gap counts offline.
+   */
   maxGapMs: number;
-  /** 窗口的实际右端（`min(to, now)`）：最后一帧覆盖到这里为止，桶时长也截到这里。 */
+  /**
+   * Actual right edge min(to, now); clips last-frame coverage and the denominator.
+   */
   horizon: Date;
   /**
    * How far past `to` to read frames only to learn each in-range frame's successor (ms). A slice
@@ -48,9 +54,9 @@ export interface AvailabilityPipelineParams {
 }
 
 /**
- * 构造 `telemetry_ts` 上的降采样管道：按（设备 × 时间桶）聚合在线帧数/总帧数与电量均值/最低。
- * `$dateTrunc` 按部署时区切桶界，末尾按设备、桶起点升序，让 mapper 可以顺序切成每台设备一条序列。
- * `deviceIds` 多选时用 `$in` 收窄到选中的若干台，每台仍各自成一条序列。
+ * Aggregate raw frames by device and time bucket, preserving online coverage, sample counts
+ * and SOC sums/counts/extrema for exact merging with hourly rows. Sort by device and bucket
+ * so the mapper can build one comparable series per device.
  */
 export const buildAvailabilityPipeline = (params: AvailabilityPipelineParams): Document[] => {
   const { deviceIds, from, to, bucket, timezone, maxGapMs, horizon } = params;
@@ -117,7 +123,7 @@ export const buildAvailabilityPipeline = (params: AvailabilityPipelineParams): D
         onlineMs: {
           $sum: { $cond: ["$measurements.online", "$coveredMs", 0] },
         },
-        // `$sum`/`$min`/`$max` 跳过缺失或非数值的 soc；桶内一个数值都没有时 socMin/socMax 是 null，而不是 0。
+        // Numeric SOC sum/count avoids replacing absent readings with zero.
         // Sum and count rather than `$avg`, so a bucket split between raw frames and the hourly
         // rollup can be merged into one exact mean.
         socSum: { $sum: "$measurements.vehicleInfo.soc" },
@@ -139,14 +145,20 @@ export const buildAvailabilityPipeline = (params: AvailabilityPipelineParams): D
   return pipeline;
 };
 
-/** `$group` 出来的一行（桶已按设备、时间排序）。`bucketStart` 是 `$dateTrunc` 的 Date。 */
+/**
+ * Sorted group row; bucketStart is the BSON date from dateTrunc.
+ */
 export interface AvailabilityRow {
   _id: { deviceId?: string | null; bucketStart?: Date | string | null };
   onlineSamples?: number;
   totalSamples?: number;
-  /** 在线帧覆盖的时长（毫秒）。 */
+  /**
+   * Milliseconds covered by online frames.
+   */
   onlineMs?: number;
-  /** 桶的右界（`$dateAdd`，按时区算月长）。缺省时按左界推不出，视为空桶。 */
+  /**
+   * Zone-aware dateAdd right edge, including calendar month length; absent means no usable span.
+   */
   bucketEnd?: Date | string | null;
   /** Numeric soc readings summed / counted; the mean is `socSum / socCount`. */
   socSum?: number;
@@ -157,13 +169,17 @@ export interface AvailabilityRow {
   socMax?: number | null;
 }
 
-/** 把 soc 均值/最低这类浮点收敛到 3 位小数，别让报表里出现 79.99999999996。null 原样透传。 */
+/**
+ * Round numeric charge to three decimals for display; propagate missing/non-finite values as null.
+ */
 const round3 = (value: number | null | undefined): number | null =>
   value === null || value === undefined || !Number.isFinite(value)
     ? null
     : Math.round(value * 1000) / 1000;
 
-/** 桶起点统一成 ISO 字符串：Mongo 回 Date，fake db/单测可能已是字符串。 */
+/**
+ * Normalize Mongo dates and test-double strings to ISO text.
+ */
 const toIso = (value: Date | string | null | undefined): string => {
   if (value instanceof Date) return value.toISOString();
   return String(value ?? "");
@@ -221,16 +237,18 @@ export const mergeAvailabilityRows = (rows: readonly AvailabilityRow[]): Availab
   });
 };
 
-/** 窗口：桶时长与 [from, horizon] 求交，左端未给即不截。 */
+/**
+ * Clip bucket duration to [from, horizon]; an absent lower bound does not clip the left edge.
+ */
 export interface AvailabilityWindow {
   from: Date | null;
   horizon: Date;
 }
 
 /**
- * 已排序的行 → `AvailabilityReport`（纯映射，`available` 由调用方决定）。按 deviceId 顺序切段成每台
- * 一条序列，算出按时间加权的 `onlineRatio`（零除保护），并把 soc 收敛精度。每台设备原样成列——报表要的就是逐台
- * 可对比的明细，不做任何折叠。
+ * Map sorted rows to per-device series with duration-weighted, zero-safe online ratios
+ * and rounded charge readings. Keep each device separate for comparison; persistence owns
+ * the unavailable report case.
  */
 export const mapAvailabilityRows = (
   rows: readonly AvailabilityRow[],

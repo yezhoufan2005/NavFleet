@@ -1,27 +1,19 @@
 /**
  * The resilient WebSocket link, on its own and without Vue.
  *
- * In the previous console this lived inside the fleet store — about 130 lines of timers and
- * reconnect bookkeeping wrapped in a `defineStore`, with **no tests at all**. It is
- * pulled out here for one concrete reason: everything interesting about it happens
- * on a timer, and testing a timer-driven state machine through a Pinia store means
- * every test needs a store, a payload normalizer and a fake clock to say anything
- * about backoff. Framework-free, a fake socket plus `vi.useFakeTimers()` is enough,
- * and the store keeps only the part that is genuinely about fleet state.
+ * A framework-free timer-driven state machine can be tested with a fake socket and clock
+ * without constructing a store or payload normalizer. The store owns fleet state, while this
+ * module owns deadlines, heartbeat and backoff.
  *
- * Three failure modes it has to survive, in increasing order of nastiness:
+ * It must recover from three distinct failure modes:
  *
  * 1. **A clean close** — the backend restarts. `close` fires, we back off and retry.
  * 2. **A silently dead socket** — the network black-holes the connection, so no
  *    `close` ever arrives and the socket sits at OPEN forever. The app-level
  *    ping/pong is what detects this (browsers cannot observe protocol-level ping
  *    frames, which is why the backend answers `{type:"ping"}` explicitly).
- * 3. **A connect that never completes** — a socket stuck at CONNECTING. This one is
- *    a **fix, not a port**: the previous console had no open timeout, and its heartbeat began only
- *    on `open`, so a hung connect fired no `close`, armed no pong timer, and
- *    advanced no backoff. One such attempt therefore ended automatic recovery *for
- *    the rest of the session* — the console sat on "正在重连" and never tried again.
- *    A connect attempt now has a deadline like everything else here.
+ * 3. A connect stuck at CONNECTING — no heartbeat can detect it before `open`, so each
+ *    connection attempt needs its own deadline to advance backoff and keep recovery alive.
  */
 
 /** The bits of `WebSocket` this module uses — so a test can pass a fake. */

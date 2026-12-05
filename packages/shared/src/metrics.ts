@@ -1,11 +1,9 @@
 /**
  * Formatting for vehicle metrics whose precision must be identical everywhere a reading is shown.
  *
- * State-of-charge was the cautionary tale: the live chips rounded it to a whole percent while the
- * low-battery message kept one decimal, so a 15.5% battery read "16%" on the row and "15.5%" in
- * its own alert — the same reading, two numbers. The cure is one formatter, reachable by both the
- * rule engine (which writes the alert text and lives in this DOM-free package) and the frontends
- * (which draw the chips), so soc can never drift precision between two places again.
+ * Shared precision prevents one charge sample from reading as two different numbers in
+ * live chips and low-battery messages. Both the backend rule engine and the frontend use
+ * this DOM-free formatter.
  */
 
 /** SOC is shown to one decimal — the resolution the telemetry actually carries (`15.5`). */

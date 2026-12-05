@@ -1,16 +1,12 @@
 <script setup lang="ts">
 /**
- * 消息史面板 — cleared alerts with at-a-glance statistics, shown as the 消息 页 history tab.
+ * Cleared-message history within the messages section. `AlertsView` owns the URL-backed
+ * filter bar; this panel watches onset dates and a single-device filter to reload up to
+ * `HISTORY_LIMIT` records. Severity, multiple devices and search narrow the fetched window
+ * client-side; `lib/alertStats.ts` derives the charts and handling/duration statistics.
  *
- * 消息史 was folded from a top-level page into a tab of `AlertsView`. The shared filter
- * bar (severity / device / search) lives in `AlertsView` and writes the URL; this panel reads
- * the same query params, fetches cleared alerts once on mount, and derives severity
- * distribution, per-device counts, per-day frequency, the disposition rates (认领/忽略/自动恢复)
- * and clear-time durations client-side (`lib/alertStats.ts`) — the split and the 500-row cap
- * unchanged from the former `AlertHistoryView`.
- *
- * Read-only. Without MongoDB a `cleared` query returns nothing, so the empty state links to
- * 系统 / 状态, the page that can say whether Mongo is connected.
+ * Read-only. Without MongoDB the query has no historical source. Authorized readers can
+ * follow the empty-state link to system status to inspect storage availability.
  */
 import UiLoading from "@/components/ui/UiLoading.vue";
 import UiBusyRegion from "@/components/ui/UiBusyRegion.vue";
@@ -63,10 +59,8 @@ const cappedAt = ref<number | null>(null);
 const latestRequest = useLatestRequest();
 
 /**
- * The window this history covers out of the box, and the row cap asked of the server. Ten days
- * by default (an explicit 起 in the filter bar reaches further back, within the cap); up to 10000
- * rows — the former 500 page cut a busy fleet's ten days to its newest hours and read as
- * 「没有更早的」. Both are query/display settings only; the DB's retention TTL is untouched.
+ * Default onset lookback and requested row limit. Explicit dates can reach further back
+ * within the server cap; these are query/display settings, not database retention TTLs.
  */
 const HISTORY_DAYS = 10;
 const HISTORY_LIMIT = 10_000;
@@ -123,14 +117,13 @@ const readParam = (key: string): string => {
   const value = route.query[key];
   return typeof value === "string" ? value : "";
 };
-// 严重度 is comma-joined in `severity` (multi-select since the filter-polish sweep); empty = 全部.
+// Severity is comma-joined in `severity`; an empty list means all tiers.
 const severity = computed<Severity[]>(() => {
   const raw = readParam("severity");
   const valid = ["critical", "warning", "notice"];
   return raw ? (raw.split(",").filter((value) => valid.includes(value)) as Severity[]) : [];
 });
-// 设备 is comma-joined in the one `device` key (multi-select since the filter-polish sweep);
-// an empty list means 全部设备, matching AlertsView's shared bar.
+// Device IDs are comma-joined in `device`; an empty list means the whole fleet.
 const deviceFilter = computed(() => {
   const raw = readParam("device");
   return raw ? raw.split(",").filter(Boolean) : [];
@@ -139,9 +132,8 @@ const search = computed(() => readParam("q"));
 const serverDevice = computed(() => (deviceFilter.value.length === 1 ? deviceFilter.value[0] : ""));
 
 /**
- * Onset window (`from`/`to`, `YYYY-MM-DD`) — the one filter applied **server-side**, unlike
- * severity/device/search which narrow the fetched page in the browser. Without it the query
- * returns the most-recent page of cleared alerts (the server's row cap). An empty start keeps the
+ * Onset dates (`from`/`to`, `YYYY-MM-DD`) and a single device are applied server-side;
+ * other filters narrow the returned window in the browser. An empty start keeps the
  * default lookback; an empty end leaves the upper bound open.
  */
 const fromParam = computed(() => route.query.from || "");
@@ -152,9 +144,8 @@ const dateRange = computed(() =>
 watch([dateRange, serverDevice], () => void load(), { immediate: true });
 
 /**
- * The fleet's current device names, keyed by id. Built from a signature string so it changes only
- * when a name does: read straight off `fleet.devices`, every live frame re-ran the rows and the
- * charts for all 500 records (25–33 long tasks in 3 s, ~6 fps on this tab).
+ * Current device names keyed by ID. A name-only signature prevents every telemetry frame
+ * from recomputing historical rows and charts when no display name has changed.
  */
 const nameSignature = computed(() =>
   fleet.devices.map((device) => `${device.deviceId}\u0001${device.deviceName}`).join("\u0002"),
@@ -231,7 +222,7 @@ const deviceStacked = computed(() => {
   };
 });
 
-/** 按时间：日期 × 小时 的发生热力，显示所查窗口里消息聚在哪天的哪个钟点。 */
+/** Onset counts by local date and hour within the fetched, client-filtered window. */
 const dateHeatmap = computed(() => dateHourHeatmap(filtered.value));
 
 const rateLabel = (value: number | null): string =>
@@ -251,9 +242,9 @@ interface Row {
   onset: number;
   clearedAt: number;
   duration: string;
-  /** 结案处置（已清除）或在途处置（仍活跃）的中文标签。 */
+  /** Chinese close-disposition or current-handling label, depending on signal state. */
   dispositionLabel: string;
-  /** 经手人：认领人，否则忽略人；都没有则空。 */
+  /** Claimant first, otherwise ignorer; empty when nobody handled it. */
   handledBy: string;
 }
 
@@ -357,10 +348,9 @@ const pageRows = computed(() =>
     </UiEmptyState>
 
     <template v-else>
-      <!-- 消息史 is the reference page for the 1.8.0 spacing standard: major 分区 (cap notice /
-         统计 / 图表 / 列表) and the cards within them share one gap-4 (16px) rhythm; only the
-         deliberately tight spots stay smaller — list↔pager at gap-2 (8px), card bodies at
-         gap-2/gap-3, inline label/value at gap-1. 16px is the single vertical/horizontal step. -->
+      <!-- Sections and sibling cards use one gap-4 (16px) rhythm. Deliberately tighter
+         exceptions are list/pager at gap-2, card bodies at gap-2/gap-3 and inline labels at gap-1.
+         See docs/development/conventions.md and docs/design/design-system.md. -->
       <div class="flex flex-col gap-4">
         <p v-if="cappedAt !== null" class="m-0 text-2xs text-ink-subtle">
           仅统计最近

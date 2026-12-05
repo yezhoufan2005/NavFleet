@@ -1,7 +1,6 @@
 <script setup lang="ts">
 /**
- * 消息规则 — the alert-rule editor (admin, ; a tab of the 消息 section since ), the
- * console face of `rules.json`.
+ * Message-rule configuration (`rules.json`), gated by `rules:write` in the messages section.
  *
  * The rules config is a fixed shape — a low-battery rule and an offline rule — so this is one
  * whole-config form (read-modify-write the whole object, like the codebook/vehicles writes), not a
@@ -10,7 +9,7 @@
  * (`PUT /rules/config` re-validates and merges over the built-in defaults); a refused write comes
  * back as `invalid_rules` and is mapped to a sentence.
  *
- * 只读红线：retuning thresholds / toggling a rule is deployment-domain config, not vehicle command
+ * Read-only boundary: retuning thresholds / toggling a rule is deployment-domain config, not vehicle command
  * dispatch — this writes a config file, it does not steer a vehicle.
  */
 import UiHelpTip from "@/components/ui/UiHelpTip.vue";

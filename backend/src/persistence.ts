@@ -476,7 +476,7 @@ export class Persistence {
     if (!names.has("sessions")) {
       await this.db.createCollection("sessions");
     }
-    // RBAC custom roles + user groups (1.6.1). One document (`_id: "state"`) holds both arrays —
+    // RBAC custom roles + user groups. One document (`_id: "state"`) holds both arrays —
     // low-cardinality, single-instance, read/written whole like the codebook — so no per-entity
     // collection or index is needed.
     if (!names.has("rbac")) {
@@ -511,7 +511,7 @@ export class Persistence {
     await this.db.collection("device_latest").createIndex({ stamp: -1 });
     await this.db.collection("alerts").createIndex({ deviceId: 1, ts: -1 });
     await this.db.collection("alerts").createIndex({ severity: 1, active: 1, ts: -1 });
-    // The alert-stats report (`$match`/`$group`/日切日 in reports/alertStatsPipeline) filters and
+    // The alert-stats report (match/group/local-day buckets in reports/alertStatsPipeline) filters and
     // buckets entirely on `firstSeenAt`; without this index a bounded report scanned the whole
     // collection, the slowest path on the reports page.
     await this.db.collection("alerts").createIndex({ firstSeenAt: 1 });
@@ -985,7 +985,9 @@ export class Persistence {
   }
 
   /** Delete every session for a user (logout-all / force-logout / all-devices invalidation). */
-  /** End every session a user has except one (个人中心「下线其他设备」); returns how many ended. */
+  /**
+   * End every session except one; return the number ended.
+   */
   async deleteSessionsExcept(username: string, keepSessionId: string): Promise<number> {
     let ended = 0;
     for (const [id, session] of this.fallbackSessions) {
@@ -1651,8 +1653,8 @@ export class Persistence {
   }
 
   /**
-   * Claim an active occurrence for investigation (认领). Guard: firing + unhandled.
-   * `expectedVersion`, when given, must match the stored version (optimistic lock).
+   * Claim a firing, unhandled occurrence. expectedVersion, when provided, guards the mutation;
+   * optional expectedFirstSeenAt distinguishes an occurrence that reused the same alert key.
    */
   async claimAlert(
     eventKey: string,
@@ -1673,7 +1675,9 @@ export class Persistence {
     );
   }
 
-  /** Release a claim back to unhandled (本人或 admin). Guard: firing + investigating. */
+  /**
+   * Release a firing investigation; ownership is enforced for the claimant or admin.
+   */
   async releaseAlert(
     eventKey: string,
     actor: string,
@@ -1690,7 +1694,9 @@ export class Persistence {
     );
   }
 
-  /** Ignore an active occurrence (忽略). Guard: firing + not already ignored. */
+  /**
+   * Ignore a firing occurrence that is not already ignored.
+   */
   async ignoreAlert(
     eventKey: string,
     by: string,
@@ -1939,9 +1945,9 @@ export class Persistence {
   /**
    * The whole `from`–`to` window, thinned to at most `MAX_HISTORY_POINTS` samples spread evenly
    * over time (newest-first, like `queryHistory`). A window that already fits comes back whole.
-   * Otherwise the window is cut into that many equal time buckets and each bucket contributes
-   * its earliest frame — a real frame, not an average, so playback only shows poses the vehicle
-   * reported; a stretch with no telemetry stays a gap. `total` is the window's full count.
+   * Otherwise roughly half as many equal time buckets contribute their first and last frame,
+   * deduplicated when both are the same document. These are real poses, not averages;
+   * an empty bucket stays a gap. `total` is the full matching count.
    */
   async sampleHistory(query: {
     deviceId: string;
@@ -2028,7 +2034,7 @@ export class Persistence {
       query.active = false;
     }
     // Onset window, bounds on `firstSeenAt` (a Mongo Date), matching the report aggregates. With a
-    // window the MAX_ALERTS_PER_QUERY cap applies within it, so 告警史 can reach a past period whose
+    // window the requested list cap applies within it, so history can reach a past period whose
     // rows are older than the most-recent page.
     const fromDate = toBoundDate(filters.from);
     const toDate = toBoundDate(filters.to);
@@ -2088,7 +2094,7 @@ export class Persistence {
    * Server-side alert statistics over the whole `alerts` collection.
    *
    * The point of doing this in Mongo rather than in the browser (as the alert-history page does)
-   * is to escape the 500-row read cap on `/api/alerts`: a `$facet` aggregate sees every alert in
+   * is to escape list paging (500 rows by default, hard ceiling 10000): a `$facet` sees every alert in
    * the retention window, not just the newest page. With no Mongo there is no history to
    * aggregate, so this returns an honest-empty report flagged `available:false` — the same
    * contract the cleared-alert paths already keep — rather than a zero-filled one that would
@@ -2127,10 +2133,9 @@ export class Persistence {
   }
 
   /**
-   * Server-side availability + battery time-series over `telemetry_ts`.
-   *
-   * Downsamples raw frames into (device × time-bucket) rows — online-frame ratio and soc
-   * mean/min — via `$dateTrunc`, so the report page never scans the whole series client-side.
+   * Server-side availability and battery series from trusted hourly rollups plus raw slices
+   * for incomplete/untrusted hours and window boundaries. Online ratio is duration-weighted;
+   * SOC uses numeric sample sums/counts and extrema. Buckets support hour, day and month.
    * No Mongo means no history to aggregate, so this honest-empties with `available:false` like
    * the alert-stats path, rather than returning zero-filled buckets that read as "all offline".
    */

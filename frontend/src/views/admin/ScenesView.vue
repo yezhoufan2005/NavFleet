@@ -211,7 +211,7 @@ const missingCount = computed(
   () => scenes.value.filter((scene) => rowsOf(scene).some((row) => row.state === false)).length,
 );
 
-// ── Create / edit / delete (admin) ──────────────────────────────────────────
+// ── Create / edit / delete (`scenes:write`) ────────────────────────────────
 /** Upload kinds offered in the form, with the scene URL field each fills. */
 const ASSET_KINDS: { value: SceneAssetKind; label: string; field: string }[] = [
   { value: "image", label: "栅格底图（SVG/PNG/JPG）", field: "imageUrl" },
