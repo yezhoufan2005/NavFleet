@@ -205,8 +205,59 @@ MQTT_SUBSCRIBER_PASSWORD=现场密码
 
 ```bash
 cd /opt/navfleet
-docker compose --env-file deploy/.env -f deploy/docker-compose.yml up -d --build
+scripts/verify-stack.sh --no-mock --no-seed
 ```
+
+这个命令构建并启动基础栈，等待服务及依赖就绪，然后执行验收。使用默认命令
+`scripts/verify-stack.sh` 则叠加演示模拟器和本机收件箱，补齐历史并注入演示账号。
+
+#### 启动模式与重复执行
+
+```bash
+scripts/verify-stack.sh --help                       # 完整中文用法
+scripts/verify-stack.sh --start-only                 # 等到就绪，不播种账号或执行业务验收
+scripts/verify-stack.sh --no-build --start-only      # 使用已经构建的应用镜像
+scripts/verify-stack.sh --check-only                # 只验收现有栈
+scripts/verify-stack.sh --recreate                   # 明确重建容器，保留卷
+scripts/verify-stack.sh --down                       # 正常完成后停栈，保留卷
+```
+
+默认使用 BuildKit 缓存，容器的镜像和配置没有变化时复用现有服务。运行中的演示历史回填只会被等待，
+不会因为重复运行脚本而重新开始。需要更新挂载文件或明确重建容器时使用 `--recreate`；
+它也不能打断正在进行的首次回填。
+
+首次演示启动需要生成保留窗口内的历史并计算小时汇总，这部分是真实的数据处理，不是固定等待。
+缩短重复启动的时间主要依靠复用健康服务、缓存镜像和减少轮询开销，不会删除或缩减默认历史。
+脚本输出各阶段耗时和独立日志路径，以便判断是在构建、回填还是服务等待阶段。
+
+`--check-only` 不构建、不重建、不播种账号，也不注入模拟事件，但鉴权验收会产生会话及审计记录。
+`--start-only` 不执行业务验收，仍等待历史、服务和就绪检查。
+所有模式在播种或鉴权验收前都会读取公开的 `/health/ready`，等待 store、MongoDB、MQTT 和配置全部就绪；
+仅有容器 healthy 或 HTTP 200 不足以判定启动完成。
+失败或 Ctrl-C 时保留容器和历史，便于恢复及排查，不自动执行 `--down`。
+`--fresh` 删除容器但保留卷；`--purge` 会删除项目的数据卷，需确认准确项目名，不能用作普通重试。
+已停止的模拟器因回填状态损坏而拒绝启动时，可在确认接受历史丢失后显式使用 `--purge` 恢复；
+脚本不会自动清卷，且即使确认清卷也不能打断正在进行的回填。
+
+等待预算使用以下 shell 环境变量，单位为秒，必须是正整数。这些变量只调整等待上限或检查频率，
+不改变历史范围、模拟器分片和容器资源限制。
+
+| 环境变量                         | 默认值 | 用途                                            |
+| -------------------------------- | ------ | ----------------------------------------------- |
+| `NAVFLEET_STATE_TIMEOUT_SECONDS` | 30     | Docker 配置、状态、日志和启动计划查询的单次上限 |
+| `NAVFLEET_HISTORY_WAIT_SECONDS`  | 7200   | 等待历史补齐并进入实时上报                      |
+| `NAVFLEET_READY_WAIT_SECONDS`    | 180    | 服务和 API 就绪等待                             |
+| `NAVFLEET_POLL_SECONDS`          | 5      | 状态检查间隔                                    |
+| `NAVFLEET_HTTP_TIMEOUT_SECONDS`  | 20     | 普通 HTTP 请求总超时                            |
+
+HTTP 连接超时为 5 秒。聚合报表请求使用独立预算，至少 180 秒，并根据有效的
+`REPORT_QUERY_TIMEOUT_MS` 留出返回余量。构建和拉取镜像的单次上限为 1800 秒；
+只有暂时性网络错误才最多尝试三次，源码错误不重试。
+
+每次运行生成私有 `navfleet-verify.*` 目录，日志路径会显示在终端。`startup.log` 记录脱敏的构建与启动输出，
+`sim.log` 保存最新有界模拟器日志，`seed.log` 保存账号播种输出，`http.log` 保存请求状态和耗时。
+这些文件按实际执行的阶段生成。退出时清理 cookie、完整配置和原始响应，保留脱敏诊断日志。
+同一项目已有脚本持锁时，新运行会拒绝并提示锁位置，不抢占原进程。
 
 查看状态：
 
@@ -545,7 +596,8 @@ docker compose --env-file deploy/.env \
 `MQTT_CA_FILE` 也是空操作，不会半开一个 TLS。外接一台已有 TLS 的 broker 不必用这个叠加，
 直接把 `.env` 的 `MQTT_URL` 设成 `mqtts://…`（必要时配 `MQTT_CA_FILE`）即可。
 
-验证：`scripts/verify-stack.sh --mqtt-tls`（缺证书会自动生成一套 lab 的）。它复用就绪探针
+验证：`scripts/verify-stack.sh --mqtt-tls`。缺少证书时，先运行
+`sh deploy/tools/generate-mqtt-certs.sh` 生成 lab 证书。脚本复用就绪探针
 的 `mqtt:true` 作为端到端证明 —— 后端连的是 8883 TLS，就绪即代表握手 + CA 校验 + 鉴权全过；
 再断言 broker 日志里出现 8883 监听器。
 
@@ -783,6 +835,30 @@ MQTT_SUBSCRIBER_PASSWORD=密码
 `mosquitto` 服务从 compose 中移除，或用 `docker compose up -d --scale mosquitto=0`。
 
 ## 11. 常见问题
+
+### 构建基础镜像时报 `EOF` 或连接超时
+
+若日志停在 `load metadata for docker.io/library/node:24-alpine`，并出现访问
+`registry-1.docker.io` 或 `auth.docker.io` 的 `EOF`、连接重置或超时，失败的是 Docker 镜像下载链路，
+还没有运行 Dockerfile 中的 npm 安装和源码构建。
+
+先独立验证 Docker 引擎的访问：
+
+```bash
+docker pull node:24-alpine
+```
+
+若仍失败，检查 Docker Desktop 的代理设置、VPN、DNS 以及 Docker Hub 可达性。
+终端可以访问网络不代表 Docker 引擎使用的代理也正常。使用镜像源时，只配置组织认可、能提供原始镜像的来源；
+不要为解决下载问题关闭 TLS 校验或改用不明镜像。遇到限流或鉴权失败时检查登录状态与仓库权限。
+
+`NPM_CONFIG_REGISTRY` 只影响 Dockerfile 中的 npm 包下载，不能解决基础镜像拉取失败。
+`--allow-dirty` 只允许用当前工作区构建，也不会改变网络访问方式。
+
+`scripts/verify-stack.sh` 在停止已有服务之前构建应用镜像并准备运行镜像。暂时性网络失败最多尝试三次，
+源码错误、镜像标签不存在和鉴权失败不自动重试。镜像准备仍失败时，原有服务保持不变，
+即使传入 `--down`、`--fresh` 或 `--purge` 也不会在此时停栈或删卷。
+每次运行的诊断日志保存在独立临时目录，实际路径由脚本打印。
 
 ### 页面打开但没有车辆
 
