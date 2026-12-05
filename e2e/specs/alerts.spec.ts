@@ -131,12 +131,15 @@ test.describe("console alerts", () => {
     // the caret and the characters while the URL stays put. Typed one key at a time
     // because `fill` sets the value in a single event and would prove nothing.
     const box = page.getByRole("searchbox");
+    await page.clock.install();
+    await page.clock.pauseAt(new Date());
 
     await box.pressSequentially(faulted.deviceName.slice(0, 3), { delay: 30 });
     await expect(box).toHaveValue(faulted.deviceName.slice(0, 3));
-    await expect(page).not.toHaveURL(/[?&]q=/);
+    expect(page.url()).not.toMatch(/[?&]q=/);
 
-    // And it does arrive, without another keystroke to push it.
+    // Advance the page timer explicitly, so a slow test runner cannot consume the debounce window.
+    await page.clock.runFor(500);
     await expect(page).toHaveURL(/[?&]q=/, { timeout: 2_000 });
   });
 

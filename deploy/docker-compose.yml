@@ -21,9 +21,15 @@ services:
     volumes:
       - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
       - ./nginx/locations.conf:/etc/nginx/locations.conf:ro
+      - ./nginx/upstreams.conf:/etc/nginx/conf.d/00-upstreams.conf:ro
       - ./nginx/security-headers.conf:/etc/nginx/security-headers.conf:ro
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO /dev/null http://127.0.0.1:8080/health || exit 1"]
+      # A working API alone must not hide a stale frontend upstream.
+      test:
+        [
+          "CMD-SHELL",
+          "wget -T 2 -qO /dev/null http://127.0.0.1:8080/health && wget -T 2 -qO /dev/null http://127.0.0.1:8080/ || exit 1",
+        ]
       interval: 15s
       timeout: 5s
       retries: 5

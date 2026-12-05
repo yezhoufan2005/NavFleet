@@ -7,6 +7,9 @@ export default defineConfig({
     include: ["src/**/*.{test,spec}.ts", "test/**/*.{test,spec}.ts"],
     // Disables HTTP keep-alive; see the file for the flake it fixes.
     setupFiles: ["test/setup.ts"],
+    // CLI integration cases spawn real child processes. Bound file concurrency instead of
+    // extending their timeouts when coverage workers compete for the same host CPU.
+    maxWorkers: 2,
     // The HTTP integration tests log a line per request (and a stack for the
     // deliberate 500), which would drown the reporter output.
     env: { LOG_LEVEL: "silent" },

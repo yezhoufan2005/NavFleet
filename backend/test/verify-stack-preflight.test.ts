@@ -25,7 +25,7 @@ def get(name, default=''):
     return file.read_text() if file.exists() else default
 def put(name, value): (root/name).write_text(str(value))
 def record(op):
-    with open(os.environ['CALLS'], 'a') as file: file.write(json.dumps({'op':op,'args':args})+'\\n')
+    with open(os.environ['CALLS'], 'a') as file: file.write(json.dumps({'op':op,'args':args,'platformRound':int(get('platform-round','0'))})+'\\n')
 if args==['info'] or args==['compose','version']:
     record(args[-1]); sys.exit(0)
 if args[:2]==['image','inspect']:
@@ -81,6 +81,15 @@ if op=='ps':
     if scenario=='state_error': print('engine unreachable'); sys.exit(1)
     if scenario=='unknown_state': print('[{"Service":"sim","State":"unknown"}]'); sys.exit(0)
     missing=scenario in ('missing','startup_failure','sim_crash','history_timeout') and get('deps')!='started'
+    platform=get('platform')=='1' or os.environ.get('CHECK_STALE')=='1'
+    proxybad=bool(os.environ.get('STALE_PROXY')) and not get('reloaded') and not get('replacement')
+    if platform:
+        count=int(get('platform-round','0'))+1; put('platform-round',count)
+        if os.environ.get('HANG_PLATFORM_PS')=='1': time.sleep(15)
+        if get('reloaded'):
+            count=int(get('reload-round','0'))+1; put('reload-round',count)
+            proxybad=count<=int(os.environ.get('POST_RELOAD_POLLS','0'))
+        if os.environ.get('NEW_NGINX')=='1' and count>=3: proxybad=False
     current=[]
     for name in services+(['sim'] if not mock and os.environ.get('ORPHAN_SIM')=='1' else []):
         if missing and name not in ('backend','nginx','frontend'): continue
@@ -99,13 +108,24 @@ if op=='ps':
                     state='running'; health='starting' if round<race_round+4 else 'healthy'; exitcode=0
             if scenario=='sim_crash': state='exited'; health=''; exitcode=137
         if scenario=='platform_timeout' and name=='backend': health='starting'
-        current.append({'Service':name,'Name':project+'-'+name+'-1','ID':name+'-id','State':state,'Health':health,'ExitCode':exitcode})
+        identity=name+'-id'
+        if platform and name in os.environ.get('UPSTREAM_REPLACE','').split(','): identity=name+'-new'
+        if name=='nginx':
+            if os.environ.get('NEW_NGINX')=='1' and not platform: continue
+            if platform and (os.environ.get('NEW_NGINX')=='1' or get('replacement')): identity='nginx-new'
+            if proxybad and os.environ.get('PROXY_HEALTHY')!='1': health='unhealthy'
+        if platform and name=='sim' and os.environ.get('PLATFORM_CATCHUP')=='1' and int(get('platform-round'))<3: health='starting'
+        if platform and name==os.environ.get('TRANSIENT_UNHEALTHY') and int(get('platform-round'))<3: health='unhealthy'
+        if platform and name==os.environ.get('PLATFORM_EXIT'): state='exited'; health=''; exitcode=0
+        if platform and name==os.environ.get('CRITICAL_UNHEALTHY'): health='unhealthy'
+        current.append({'Service':name,'Name':project+'-'+name+'-1','ID':identity,'State':state,'Health':health,'ExitCode':exitcode})
     if os.environ.get('PS_NDJSON')=='1': print('\\n'.join(json.dumps(item) for item in current))
     else: print(json.dumps(current))
     sys.exit(0)
 if op=='logs':
-    if os.environ.get('PURGE_RACE')=='1': print('[sim] catchup running after operator recovery')
-    elif scenario in ('refused','stopped_refused'): print('[sim] refused: no checkpoint, database already holds telemetry')
+    if get('platform')=='1' and os.environ.get('PLATFORM_SIM_REFUSED')=='1': print('[sim] CatchUpRefused: checkpoint corrupt')
+    elif os.environ.get('PURGE_RACE')=='1': print('[sim] catchup running after operator recovery')
+    elif scenario=='refused' or scenario=='stopped_refused' and get('down')!='1': print('[sim] refused: no checkpoint, database already holds telemetry')
     elif scenario=='log_refused': print('[sim] CatchUpRefused: no checkpoint')
     elif 'sim' in args: print('[sim] generated history; connected')
     else: print('Opening ipv4 listen socket on port 8883.')
@@ -136,13 +156,34 @@ if op=='stop':
 if op=='down': put('down','1'); sys.exit(0)
 if op=='up':
     if scenario=='startup_failure': print('startup failed'); sys.exit(1)
-    if '--no-deps' in args: put('backend','started')
+    if '--no-deps' in args: put('backend','started'); put('platform','1')
     else: put('deps','started')
     sys.exit(0)
 if op=='exec':
+    command=args[args.index('exec')+1:]
+    if command==['nginx-id','nginx','-t']:
+        if os.environ.get('HANG_PROXY')=='test': time.sleep(15)
+        if os.environ.get('NGINX_INVALID')=='1': print('invalid config '+os.environ['ADMIN_PASSWORD']); sys.exit(1)
+        if os.environ.get('EXTERNAL_REPLACE')=='1': put('replacement','1')
+        print('syntax is ok'); sys.exit(0)
+    if command==['nginx-id','nginx','-s','reload']:
+        if os.environ.get('HANG_PROXY')=='reload': time.sleep(15)
+        if os.environ.get('RELOAD_FAILURE')=='1': print('reload failed'); sys.exit(1)
+        put('reloaded','1'); sys.exit(0)
+    if command and command[0]=='nginx-id' and command[1:2]==['wget']:
+        url=command[-1]
+        if url=='http://backend:3000/health/ready' and len(command)==6 and command[2]=='-T' and command[4]=='-qO-':
+            if os.environ.get('HANG_PROXY')=='backend': time.sleep(15)
+            degraded=os.environ.get('DIRECT_DEGRADED')=='1'
+            print(json.dumps({'ready':True,'degraded':degraded,'checks':{'store':True,'mongo':True,'mqtt':True,'config':not degraded}})); sys.exit(0)
+        if url=='http://frontend:8080/' and len(command)==7 and command[2]=='-T' and command[4:6]==['-qO-','-S']:
+            if os.environ.get('HANG_PROXY')=='frontend': time.sleep(15)
+            ctype='application/json' if os.environ.get('DIRECT_FRONT_BAD')=='1' else 'text/html; charset=utf-8'
+            print('  HTTP/1.1 200 OK\\n  Content-Type: '+ctype+'\\n<html>direct console</html>'); sys.exit(0)
+        sys.exit(1)
     if 'inject' in args: put('injected','1')
     elif 'accounts' in args: pass
-    elif 'wget' in args: print('navfleet_up 1\\nnavfleet_devices_total 4\\nnavfleet_ingest_queue_depth 0')
+    elif command[:4]==['-T','backend','wget','-T'] and command[-1]=='http://127.0.0.1:3000/metrics': print('navfleet_up 1\\nnavfleet_devices_total 4\\nnavfleet_ingest_queue_depth 0')
     else: sys.exit(1)
     sys.exit(0)
 sys.exit(1)
@@ -154,6 +195,13 @@ args=sys.argv[1:]
 with open(os.environ['HTTP_CALLS'],'a') as file: file.write(json.dumps(args)+'\\n')
 url=args[-1]
 code=200; body={}; ctype='application/json'; headers='HTTP/1.1 200 OK\\r\\n'
+root=pathlib.Path(os.environ['STUB_STATE'])
+def get(name):
+    file=root/name
+    return file.read_text() if file.exists() else ''
+proxybad=bool(os.environ.get('STALE_PROXY')) and not get('reloaded') and not get('replacement')
+if get('reloaded'): proxybad=int(get('reload-round') or '0')<=int(os.environ.get('POST_RELOAD_POLLS','0'))
+if os.environ.get('NEW_NGINX')=='1' and int(get('platform-round') or '0')>=3: proxybad=False
 if os.environ.get('HTTP_FAILURE')=='timeout': print('000 1 ',end=''); sys.exit(28)
 if url.endswith('/health/ready'):
     countfile=pathlib.Path(os.environ['STUB_STATE'])/'api-ready'
@@ -197,13 +245,20 @@ elif url.endswith('/openapi.json'): body={'openapi':'3.1.0'}
 elif '/api/v1/query?' in url: body={'data':{'result':[{'value':[1,'1']}]}}
 elif '/api/' not in url and '/health' not in url and '/-/healthy' not in url and not url.endswith('.css'):
     body='<html>console</html>'; ctype='text/html'
+if proxybad and url.endswith('/health/ready') and os.environ.get('STALE_PROXY') in ('backend','both'):
+    code=200 if os.environ.get('STALE_READY_HTML')=='1' else 502
+    body='<html>wrong upstream</html>' if code==200 else 'bad gateway'; ctype='text/html'
+if url.endswith('/'):
+    if proxybad and os.environ.get('STALE_PROXY') in ('frontend','both'): code=502; body='bad gateway'
+    if os.environ.get('FRONT_BAD_TYPE')=='1': ctype='application/json'
+    if os.environ.get('FRONT_BAD_BODY')=='1': body='not an HTML page'
 if '-H' in args and 'Accept-Encoding: gzip' in args: headers+='Content-Encoding: gzip\\r\\n'
 pathlib.Path(args[args.index('-D')+1]).write_text(headers+'Content-Type: '+ctype+'\\r\\n')
 pathlib.Path(args[args.index('-o')+1]).write_text(body if isinstance(body,str) else json.dumps(body,separators=(',',':'),ensure_ascii=False))
 print(str(code)+' 0.01 '+ctype,end='')
 `;
 
-type Call = { op: string; args: string[] };
+type Call = { op: string; args: string[]; platformRound?: number };
 const roots: string[] = [];
 const locks: string[] = [];
 afterEach(() => {
@@ -322,6 +377,290 @@ print(json.dumps({'status':child.returncode,'output':out+err}))`;
 const mutations = (calls: Call[]) =>
   calls.filter((call) => ["up", "stop", "down", "exec"].includes(call.op));
 
+const proxyExecs = (calls: Call[]) =>
+  calls.filter((call) => call.op === "exec" && call.args.includes("nginx-id"));
+const nginxCommands = (calls: Call[]) =>
+  proxyExecs(calls)
+    .filter((call) => call.args.includes("nginx"))
+    .map((call) => call.args.slice(call.args.indexOf("nginx-id") + 1));
+
+describe("bounded proxy recovery", { timeout: 60_000 }, () => {
+  it("limits unhealthy tolerance to the explicit platform policy and preserves stopped simulator checks", () => {
+    const f = fixture();
+    const state = path.join(f.root, "state/policy.json");
+    const check = (purpose: string, service: string) =>
+      spawnSync(
+        "python3",
+        ["-I", path.join(f.root, "scripts/verify-stack.py"), "check", state, purpose, service],
+        { encoding: "utf8" },
+      ).status;
+    writeFileSync(
+      state,
+      JSON.stringify({
+        backend: { state: "running", health: "unhealthy", exit: 0, ready: false },
+        mongo: { state: "running", health: "unhealthy", exit: 0, ready: false },
+        sim: { state: "exited", health: "", exit: 0, ready: false },
+      }),
+    );
+    expect(check("ready", "backend")).toBe(3);
+    expect(check("platform-recovering", "backend")).toBe(1);
+    expect(check("platform-recovering", "mongo")).toBe(3);
+    expect(check("ready", "sim")).toBe(1);
+    expect(check("stopped", "sim")).toBe(0);
+    expect(check("purgeable", "sim")).toBe(0);
+    expect(check("platform-recovering", "sim")).toBe(3);
+  });
+
+  it.each(["backend", "frontend", "backend,frontend"])(
+    "reloads the surviving stale proxy once after replacing %s without touching dependencies",
+    (upstream) => {
+      const result = fixture({ UPSTREAM_REPLACE: upstream, STALE_PROXY: "both" }).run();
+      expect(result.status, result.output).toBe(0);
+      expect(nginxCommands(result.calls)).toEqual([
+        ["nginx", "-t"],
+        ["nginx", "-s", "reload"],
+      ]);
+      expect(result.calls.filter((call) => call.op === "up")).toHaveLength(1);
+      expect(result.operations).not.toContain("stop");
+      expect(result.operations).not.toContain("down");
+      const direct = proxyExecs(result.calls).filter((call) => call.args.includes("wget"));
+      expect(direct.map((call) => call.args.at(-1))).toEqual([
+        "http://backend:3000/health/ready",
+        "http://frontend:8080/",
+      ]);
+      const testIndex = result.calls.findIndex((call) => call.args.includes("-t"));
+      const signalIndex = result.calls.findIndex((call) => call.args.includes("reload"));
+      expect(result.calls.slice(testIndex + 1, signalIndex).some((call) => call.op === "ps")).toBe(
+        true,
+      );
+      expect(result.http.at(-1)?.at(-1)).toMatch(/\/$/);
+    },
+  );
+  it("waits normally for a new nginx instead of testing or reloading it", () => {
+    const result = fixture({
+      NEW_NGINX: "1",
+      UPSTREAM_REPLACE: "frontend",
+      STALE_PROXY: "both",
+    }).run();
+    expect(result.status, result.output).toBe(0);
+    expect(result.calls.filter((call) => call.op === "exec")).toEqual([]);
+    expect(
+      result.http.filter((call) => call.at(-1)?.endsWith("/health/ready")).length,
+    ).toBeGreaterThan(1);
+  });
+  it("does not reload a healthy unchanged repeated invocation", () => {
+    const f = fixture();
+    expect(f.run().status).toBe(0);
+    const result = f.run();
+    expect(result.status, result.output).toBe(0);
+    expect(proxyExecs(result.calls)).toEqual([]);
+    expect(result.calls.filter((call) => call.op === "up")).toHaveLength(2);
+    expect(result.operations).not.toContain("stop");
+    expect(result.http.map((call) => new URL(call.at(-1)!).pathname)).toEqual([
+      "/health/ready",
+      "/",
+      "/health/ready",
+      "/",
+    ]);
+  });
+  it("recovers an unchanged stale proxy that routes readiness to an HTTP-200 HTML upstream", () => {
+    const result = fixture({ STALE_PROXY: "both", STALE_READY_HTML: "1" }).run();
+    expect(result.status, result.output).toBe(0);
+    expect(nginxCommands(result.calls)).toEqual([
+      ["nginx", "-t"],
+      ["nginx", "-s", "reload"],
+    ]);
+    expect(
+      proxyExecs(result.calls)
+        .filter((call) => call.args.includes("wget"))
+        .map((call) => call.args.at(-1)),
+    ).toEqual(["http://backend:3000/health/ready", "http://frontend:8080/"]);
+    expect(result.http.map((call) => new URL(call.at(-1)!).pathname)).toEqual([
+      "/health/ready",
+      "/health/ready",
+      "/",
+    ]);
+  });
+  it("recovers a frontend-only proxy failure even when nginx and backend health are healthy", () => {
+    const result = fixture({ STALE_PROXY: "frontend", PROXY_HEALTHY: "1" }).run();
+    expect(result.status, result.output).toBe(0);
+    expect(nginxCommands(result.calls)).toEqual([
+      ["nginx", "-t"],
+      ["nginx", "-s", "reload"],
+    ]);
+    expect(result.http.map((call) => new URL(call.at(-1)!).pathname)).toEqual([
+      "/health/ready",
+      "/",
+      "/health/ready",
+      "/",
+    ]);
+  });
+  it("does not signal a nginx replaced externally after configuration validation", () => {
+    const result = fixture({ STALE_PROXY: "frontend", EXTERNAL_REPLACE: "1" }).run();
+    expect(result.status, result.output).toBe(0);
+    expect(nginxCommands(result.calls)).toEqual([["nginx", "-t"]]);
+    expect(result.calls.some((call) => call.args.includes("reload"))).toBe(false);
+    expect(result.http.at(-1)?.at(-1)).toMatch(/\/$/);
+  });
+  it("fails validation without a reload, recreation, leaked credentials or successful --down", () => {
+    const f = fixture({ STALE_PROXY: "both", NGINX_INVALID: "1" });
+    const result = f.run(["--start-only", "--down"]);
+    expect(result.status).toBe(1);
+    expect(nginxCommands(result.calls)).toEqual([["nginx", "-t"]]);
+    expect(result.output).toContain("配置校验失败");
+    expect(result.output).not.toContain(f.environment.ADMIN_PASSWORD);
+    expect(result.operations).not.toContain("down");
+    expect(result.calls.filter((call) => call.op === "up")).toHaveLength(1);
+  });
+  it.each(["backend", "frontend", "test", "reload"])(
+    "bounds the %s operation by the same recovery deadline",
+    (phase) => {
+      const result = fixture({
+        STALE_PROXY: "frontend",
+        HANG_PROXY: phase,
+        NAVFLEET_READY_WAIT_SECONDS: "12",
+      }).run(["--start-only", "--down"]);
+      expect(result.status).toBe(1);
+      expect(result.output).toMatch(/超时|等待超过/);
+      expect(result.operations).not.toContain("down");
+      const commands = nginxCommands(result.calls);
+      expect(commands).toHaveLength(phase === "reload" ? 2 : phase === "test" ? 1 : 0);
+    },
+  );
+  it("does not reset the remaining deadline after reloading a still-unhealthy proxy", () => {
+    const result = fixture({
+      STALE_PROXY: "frontend",
+      POST_RELOAD_POLLS: "100",
+      NAVFLEET_READY_WAIT_SECONDS: "12",
+    }).run(["--start-only", "--down"]);
+    expect(result.status).toBe(1);
+    expect(nginxCommands(result.calls)).toEqual([
+      ["nginx", "-t"],
+      ["nginx", "-s", "reload"],
+    ]);
+    expect(result.operations).not.toContain("down");
+    const limits = result.http.map((call) => Number(call[call.indexOf("--max-time") + 1]));
+    expect(limits.length).toBeGreaterThan(2);
+    for (let index = 1; index < limits.length; index++)
+      expect(limits[index]).toBeLessThanOrEqual(limits[index - 1]!);
+    for (const call of proxyExecs(result.calls).filter((call) => call.args.includes("wget")))
+      expect(Number(call.args[call.args.indexOf("-T") + 1])).toBeLessThanOrEqual(limits[0]!);
+  });
+  it("bounds platform status queries without reaching a proxy operation", () => {
+    const result = fixture({
+      STALE_PROXY: "both",
+      HANG_PLATFORM_PS: "1",
+      NAVFLEET_READY_WAIT_SECONDS: "3",
+    }).run();
+    expect(result.status).toBe(1);
+    expect(result.output).toContain("状态查询失败或超时");
+    expect(proxyExecs(result.calls)).toEqual([]);
+  });
+  it("waits for delayed recovery after a single reload", () => {
+    const result = fixture({ STALE_PROXY: "frontend", POST_RELOAD_POLLS: "2" }).run();
+    expect(result.status, result.output).toBe(0);
+    expect(nginxCommands(result.calls)).toEqual([
+      ["nginx", "-t"],
+      ["nginx", "-s", "reload"],
+    ]);
+    expect(result.http.filter((call) => call.at(-1)?.endsWith("/")).length).toBeGreaterThan(2);
+  });
+  it.each(["backend", "frontend", "nginx"])(
+    "waits for transient running/unhealthy %s",
+    (service) => {
+      const result = fixture({ TRANSIENT_UNHEALTHY: service }).run();
+      expect(result.status, result.output).toBe(0);
+      expect(nginxCommands(result.calls)).toEqual([]);
+    },
+  );
+  it.each(["backend", "frontend", "nginx", "sim"])(
+    "rejects an actual exit-zero %s during platform waiting",
+    (service) => {
+      const result = fixture({ PLATFORM_EXIT: service, STALE_PROXY: "both" }).run([
+        "--start-only",
+        "--down",
+      ]);
+      expect(result.status).toBe(3);
+      expect(proxyExecs(result.calls)).toEqual([]);
+      expect(result.operations).not.toContain("down");
+    },
+  );
+  it("keeps critical dependency unhealthy failures fatal", () => {
+    const result = fixture({ CRITICAL_UNHEALTHY: "mongo", STALE_PROXY: "both" }).run();
+    expect(result.status).toBe(3);
+    expect(proxyExecs(result.calls)).toEqual([]);
+  });
+  it.each(["DIRECT_DEGRADED", "DIRECT_FRONT_BAD"])(
+    "does not reload for unhealthy direct upstreams (%s)",
+    (flag) => {
+      const result = fixture({
+        STALE_PROXY: "frontend",
+        [flag]: "1",
+        NAVFLEET_READY_WAIT_SECONDS: "6",
+      }).run();
+      expect(result.status).toBe(1);
+      expect(nginxCommands(result.calls)).toEqual([]);
+      expect(proxyExecs(result.calls).some((call) => call.args.includes("wget"))).toBe(true);
+    },
+  );
+  it("check-only retains strict unhealthy refusal without entering the recovery policy", () => {
+    const result = fixture({ STALE_PROXY: "both", CHECK_STALE: "1" }).run(["--check-only"]);
+    expect(result.status).toBe(3);
+    expect(mutations(result.calls)).toEqual([]);
+    expect(result.http).toEqual([]);
+  });
+  it("check-only diagnoses a stale frontend but never validates or reloads nginx", () => {
+    const result = fixture({
+      STALE_PROXY: "frontend",
+      PROXY_HEALTHY: "1",
+      CHECK_STALE: "1",
+      NAVFLEET_READY_WAIT_SECONDS: "4",
+    }).run(["--check-only"]);
+    expect(result.status).toBe(1);
+    expect(mutations(result.calls)).toEqual([]);
+    expect(result.http.some((call) => call.at(-1)?.endsWith("/"))).toBe(true);
+    expect(result.http.some((call) => call.at(-1)?.endsWith("/api/auth/login"))).toBe(false);
+  });
+  it.each(["FRONT_BAD_TYPE", "FRONT_BAD_BODY"])(
+    "blocks seed and login on an HTTP-200 non-HTML homepage (%s)",
+    (flag) => {
+      const result = fixture({
+        [flag]: "1",
+        SEED_AVAILABLE: "1",
+        NAVFLEET_READY_WAIT_SECONDS: "6",
+      }).run(["--down"]);
+      expect(result.status).toBe(1);
+      expect(result.operations).not.toContain("seed");
+      expect(result.operations).not.toContain("down");
+      expect(result.http.some((call) => call.at(-1)?.endsWith("/"))).toBe(true);
+      expect(result.http.some((call) => call.at(-1)?.includes("/api/auth/"))).toBe(false);
+    },
+  );
+  it("start-only also requires an HTML homepage before succeeding", () => {
+    const result = fixture({ FRONT_BAD_TYPE: "1", NAVFLEET_READY_WAIT_SECONDS: "6" }).run();
+    expect(result.status).toBe(1);
+    expect(result.http.some((call) => call.at(-1)?.endsWith("/"))).toBe(true);
+    expect(result.operations).not.toContain("seed");
+  });
+  it("refuses newly detected simulator history failure before probing or signaling a proxy", () => {
+    const result = fixture({ STALE_PROXY: "both", PLATFORM_SIM_REFUSED: "1" }).run();
+    expect(result.status).toBe(3);
+    expect(proxyExecs(result.calls)).toEqual([]);
+    expect(result.http).toEqual([]);
+    expect(result.output).toContain("模拟器拒绝回填");
+  });
+  it("waits for a newly active catch-up before any proxy probes or recovery", () => {
+    const result = fixture({ STALE_PROXY: "both", PLATFORM_CATCHUP: "1" }).run();
+    expect(result.status, result.output).toBe(0);
+    expect(proxyExecs(result.calls).every((call) => (call.platformRound ?? 0) >= 3)).toBe(true);
+    expect(nginxCommands(result.calls)).toEqual([
+      ["nginx", "-t"],
+      ["nginx", "-s", "reload"],
+    ]);
+    expect(result.operations).not.toContain("down");
+  });
+});
+
 describe("stack image preparation", { timeout: 60_000 }, () => {
   it.each([[], ["--down"], ["--fresh"], ["--purge"]])(
     "never changes existing resources when metadata requests fail with %j",
@@ -383,8 +722,10 @@ describe("stack lifecycle and modes", { timeout: 60_000 }, () => {
     expect(result.status, result.output).toBe(0);
     expect(result.operations).not.toContain("build");
     expect(result.operations).not.toContain("stop");
-    expect(result.http).toHaveLength(1);
-    expect(result.http[0]!.at(-1)).toMatch(/\/health\/ready$/);
+    expect(result.http.map((args) => new URL(args.at(-1)!).pathname)).toEqual([
+      "/health/ready",
+      "/",
+    ]);
     const up = result.calls.filter((call) => call.op === "up");
     expect(up).toHaveLength(1);
     expect(up[0]!.args).toContain("--no-deps");
@@ -594,8 +935,7 @@ describe("stack lifecycle and modes", { timeout: 60_000 }, () => {
     const seed = fixture({ SEED_AVAILABLE: "1", SEED_FAILURE: "1" }).run(["--down"]);
     expect(seed.status).toBe(1);
     expect(seed.operations).not.toContain("down");
-    expect(seed.http).toHaveLength(1);
-    expect(seed.http[0]!.at(-1)).toMatch(/\/health\/ready$/);
+    expect(seed.http.map((args) => new URL(args.at(-1)!).pathname)).toEqual(["/health/ready", "/"]);
     const sends = fixture({ SEND_FAILURE: "1" }).run(["--no-seed", "--down"]);
     expect(sends.status).toBe(1);
     expect(sends.output).toContain("有外发失败");
@@ -644,7 +984,10 @@ describe("bounded waits, credentials and concurrency", { timeout: 60_000 }, () =
     );
     const start = fixture({ NO_ONLINE: "1" }).run();
     expect(start.status, start.output).toBe(0);
-    expect(start.http.every((call) => call.at(-1)?.endsWith("/health/ready"))).toBe(true);
+    expect(start.http.map((call) => new URL(call.at(-1)!).pathname)).toEqual([
+      "/health/ready",
+      "/",
+    ]);
   });
   it.each([["--start-only", "--down"], ["--down"], ["--check-only"]])(
     "does not seed, log in or tear down an HTTP-200 degraded stack in mode %j",
@@ -652,7 +995,8 @@ describe("bounded waits, credentials and concurrency", { timeout: 60_000 }, () =
       const result = fixture({
         API_DEGRADED: "1",
         SEED_AVAILABLE: "1",
-        NAVFLEET_READY_WAIT_SECONDS: "1",
+        // This case must reach the HTTP barrier; short recovery-deadline tests are separate.
+        NAVFLEET_READY_WAIT_SECONDS: "12",
       }).run(args);
       expect(result.status).toBe(1);
       expect(result.output).toContain("API 就绪等待超过");
@@ -660,6 +1004,7 @@ describe("bounded waits, credentials and concurrency", { timeout: 60_000 }, () =
       expect(result.operations).not.toContain("down");
       expect(result.http.length).toBeGreaterThan(0);
       expect(result.http.every((call) => call.at(-1)?.endsWith("/health/ready"))).toBe(true);
+      expect(nginxCommands(result.calls)).toEqual([]);
       expect(
         result.calls.some(
           (call) =>
@@ -669,15 +1014,19 @@ describe("bounded waits, credentials and concurrency", { timeout: 60_000 }, () =
     },
   );
   it("requires every effective readiness dependency, including configuration, to be true", () => {
-    const result = fixture({ API_BAD_CONFIG: "1", NAVFLEET_READY_WAIT_SECONDS: "1" }).run();
+    const result = fixture({ API_BAD_CONFIG: "1", NAVFLEET_READY_WAIT_SECONDS: "6" }).run();
     expect(result.status).toBe(1);
     expect(result.output).toContain("API 就绪等待超过");
   });
   it("waits for transient API degradation without recording a failed check or writing sessions", () => {
     const result = fixture({ API_TRANSIENT: "1" }).run();
     expect(result.status, result.output).toBe(0);
-    expect(result.http).toHaveLength(2);
-    expect(result.http.every((call) => call.at(-1)?.endsWith("/health/ready"))).toBe(true);
+    expect(result.http.map((call) => new URL(call.at(-1)!).pathname)).toEqual([
+      "/health/ready",
+      "/health/ready",
+      "/",
+    ]);
+    expect(nginxCommands(result.calls)).toEqual([]);
     expect(result.output).toContain("失败 0");
   });
   it.each(["refused", "restarting", "log_refused", "sim_crash"])(
@@ -760,13 +1109,14 @@ describe("bounded waits, credentials and concurrency", { timeout: 60_000 }, () =
     expect(result.http.some((args) => args.at(-1)?.endsWith("/api/auth/me"))).toBe(false);
   });
   it("reports HTTP timeout without retrying login or performing successful --down", () => {
-    const result = fixture({ HTTP_FAILURE: "timeout", NAVFLEET_READY_WAIT_SECONDS: "1" }).run([
+    const result = fixture({ HTTP_FAILURE: "timeout", NAVFLEET_READY_WAIT_SECONDS: "6" }).run([
       "--no-seed",
       "--down",
     ]);
     expect(result.status).toBe(1);
     expect(result.output).toContain("API 就绪等待超过");
     expect(result.operations).not.toContain("down");
+    expect(proxyExecs(result.calls)).toEqual([]);
   });
   it("rejects a same-project concurrent invocation without stealing its lock", () => {
     const f = fixture();
