@@ -81,7 +81,9 @@ npm run screenshots             # 逐页截图到 docs/screenshots/（独立 Pla
 NAVFLEET_SCREENSHOT_DIR=/tmp/navfleet-shots npm run screenshots  # 输出到单独目录
 ```
 
-一键起前后端用 `scripts/dev.sh`。
+一键起前后端用 `scripts/dev.sh`。Docker 整栈启动与验收用 `scripts/verify-stack.sh`，
+中文用法可通过 `scripts/verify-stack.sh --help` 查看；启动模式和重复执行策略见
+[部署指南](deploy/docs/deployment.md#启动模式与重复执行)。
 
 **`npm test` 不等于 CI**：它不带覆盖率门槛，也不跑部署接线等检查。交 PR 前跑 `npm run check`。
 

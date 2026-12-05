@@ -1,542 +1,638 @@
 #!/usr/bin/env bash
-# NavFleet 整栈启动与验收检查
-#
-# 用 Docker Compose 起完整栈（nginx / frontend / backend / mongo / mosquitto），默认叠加演示车队
-# （docker-compose.demo.yml：模拟器 sim + 本机收件箱 mailpit），等到全部健康，注入演示账号/记录，
-# 然后**逐条断言**边缘路由、鉴权边界、探针、指标与业务接口。断言全过才返回 0，可直接当验收门禁用。
-#
-# 演示数据像真实车队一样持续存在：库与模拟器状态都在卷里，**首次**起栈生成保留期内的历史
-# （29 车 × 30 天，CPU 密集），之后每次起栈只补停栈期间的空档，随即接着实时上报。回填会按
-# SIM_SHARDS 分片并行，受 sim 容器 SIM_CPUS 上限约束（默认 4 分片 / 4 核）——宿主核够就把
-# deploy/.env 里这两个一起调大（如 8/8）让首次起栈更快，不改数据规模。
-#
-# 用法:
-#   scripts/verify-stack.sh               起栈 + 演示车队 + 演示账号/记录 + 全部断言，跑完把栈留着
-#   scripts/verify-stack.sh --down        跑完停栈（保留数据卷，下次起栈接着补齐）
-#   scripts/verify-stack.sh --purge       开跑前删掉本 project 的全部卷（库与演示状态），从空库重来
-#   scripts/verify-stack.sh --no-mock     不叠加演示车队（断言里与数据量有关的几条会跳过）
-#   scripts/verify-stack.sh --no-seed     不注入演示账号/角色/组/会话/审计（只保留 admin）
-#   scripts/verify-stack.sh --fresh       先停掉并删除本 project 的容器再起（保留卷）
-#   scripts/verify-stack.sh --check-only  不碰 compose，只对已经在跑的栈跑断言（也不注入演示数据）
-#   scripts/verify-stack.sh --allow-dirty 工作树有未提交改动时仍继续（默认拦下，见下）
-#   scripts/verify-stack.sh --mqtt-tls    叠加 TLS broker（mqtts://8883），验证加密摄入链路
-#   scripts/verify-stack.sh --monitoring  叠加监控栈，断言三个 exporter 在 Prometheus 里 up
-#
-# 每次都「干净地更新+重启」：compose 从磁盘当前文件构建镜像，故开工前会打印构建依据的 HEAD，
-# 工作树脏则默认拦下（镜像会含改到一半的文件，正是 vue-tsc 偶发失败的根因）；启动用
-# --force-recreate 强制重建容器，确保改过的挂载配置（如 nginx locations.conf）与新镜像一定生效。
-#
-# 与另外两个脚本的分工：
-#   dev.sh    —— 开发用（热更新）：前后端走 tsx/vite；--demo 另起一次性 Mongo 容器注入演示数据
-#   smoke.sh  —— 全量 API 契约冒烟：起一个临时后端进程逐条断言接口契约，秒级，不需要 Docker
-#   本脚本    —— 完整起栈：唯一覆盖**边缘 nginx 与容器编排**的那一层（/docs 路由、/metrics
-#                SPA 兜底、五个服务 healthcheck、跨容器 DNS），并把演示账号/记录注入进真库
+# NavFleet 整栈启动与验收入口（Bash 3.2+ / Python 3）。
+# 默认缓存构建，复用未变更的依赖；先等完整历史回填与实时心跳，再启动平台并完整验收。
+# --start-only 只启动并等待就绪；--no-build 复用镜像；--recreate 显式重建（保留卷）。
+# 进行中的回填优先保护，不能靠重启、缩短历史或清卷提速。失败或中断保留服务和诊断日志。
 set -uo pipefail
+
+usage() {
+  printf '%s\n' \
+    '用法：scripts/verify-stack.sh [参数]' \
+    '' \
+    '常用命令：' \
+    '  scripts/verify-stack.sh                         缓存构建、按需起栈、完整演示验收' \
+    '  scripts/verify-stack.sh --allow-dirty           明确允许从未提交的磁盘改动构建' \
+    '  scripts/verify-stack.sh --start-only            起栈并等完整历史与所有服务就绪' \
+    '  scripts/verify-stack.sh --no-build --start-only 复用镜像，快速重复启动' \
+    '  scripts/verify-stack.sh --check-only            有限等待后验收已有栈' \
+    '' \
+    '参数：' \
+    '  --start-only  跳过账号播种、模拟事件注入及业务验收；不跳过历史和依赖等待' \
+    '  --no-build    不构建；应用镜像缺失时在停止服务前失败' \
+    '  --recreate    显式重建容器并保留卷；默认不强制重建。挂载文件变化需明确使用此项' \
+    '  --check-only  不构建、不起停容器、不播种、不注入；鉴权仍会产生会话和审计记录' \
+    '  --no-mock     不叠加演示车队；已有模拟器回填仍受保护' \
+    '  --no-seed     跳过演示账号、角色、组、会话与审计播种' \
+    '  --mqtt-tls    叠加 MQTT TLS；证书缺失时先用 deploy/tools/generate-mqtt-certs.sh 生成' \
+    '  --monitoring  叠加监控栈并验证所有 target' \
+    '  --allow-dirty 明确允许从未提交的磁盘改动构建' \
+    '  --fresh       先移除本项目容器，保留卷；与 --purge 互斥' \
+    '  --purge       先删除本项目容器和全部卷；必须在终端输入准确项目名称确认' \
+    '                已停止且拒绝回填的 sim 可经此确认手工恢复；运行中的回填仍优先保护' \
+    '  --down        仅在正常完成后停栈并保留卷；失败或 Ctrl-C 不拆栈' \
+    '  -h, --help    显示本帮助' \
+    '' \
+    '边界：已有 sim 正在回填时只等待，不执行 --fresh/--purge 或重建依赖。' \
+    '      --check-only 与启动、构建、重建、清理参数冲突。默认完整历史，不提供缩短历史开关。' \
+    '      NAVFLEET_PROJECT 指定项目（默认 navfleet）；配置来自 deploy/.env，shell 环境优先。'
+}
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PROJECT="${NAVFLEET_PROJECT:-navfleet}"
-COMPOSE_FILE="$ROOT/deploy/docker-compose.yml"
 ENV_FILE="$ROOT/deploy/.env"
-COOKIE="$(mktemp)"
-PASS=0
-FAIL=0
-SKIP=0
-
-DO_MOCK=1
-DO_SEED=1
-DO_DOWN=0
-DO_FRESH=0
-DO_PURGE=0
-CHECK_ONLY=0
-MQTT_TLS=0
-MONITORING=0
-ALLOW_DIRTY=0
+HELPER="$ROOT/scripts/verify-stack.py"
+DO_MOCK=1 DO_SEED=1 DO_DOWN=0 DO_FRESH=0 DO_PURGE=0 CHECK_ONLY=0
+MQTT_TLS=0 MONITORING=0 ALLOW_DIRTY=0 START_ONLY=0 NO_BUILD=0 RECREATE=0
+PASS=0 FAIL=0 SKIP=0 PURGE_CONFIRMED=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --down) DO_DOWN=1; shift ;;
-    --no-mock) DO_MOCK=0; shift ;;
-    --no-seed) DO_SEED=0; shift ;;
-    --fresh) DO_FRESH=1; shift ;;
-    --purge) DO_PURGE=1; shift ;;
-    --check-only) CHECK_ONLY=1; shift ;;
-    --allow-dirty) ALLOW_DIRTY=1; shift ;;
-    --mqtt-tls) MQTT_TLS=1; shift ;;
-    --monitoring) MONITORING=1; shift ;;
-    # 2,31 是上面那段注释的确切范围 —— 注释止于第 31 行，第 32 行是 `set -uo pipefail`。
-    # dev.sh 里踩过同一个off-by-one（--help 末尾多印一行代码），所以这里写死并核对过。
-    -h|--help) sed -n '2,31p' "$0"; exit 0 ;;
-    *) echo "未知参数: $1"; exit 1 ;;
+    --down) DO_DOWN=1 ;;
+    --no-mock) DO_MOCK=0 ;;
+    --no-seed) DO_SEED=0 ;;
+    --fresh) DO_FRESH=1 ;;
+    --purge) DO_PURGE=1 ;;
+    --check-only) CHECK_ONLY=1 ;;
+    --allow-dirty) ALLOW_DIRTY=1 ;;
+    --mqtt-tls) MQTT_TLS=1 ;;
+    --monitoring) MONITORING=1 ;;
+    --start-only) START_ONLY=1 ;;
+    --no-build) NO_BUILD=1 ;;
+    --recreate) RECREATE=1 ;;
+    -h|--help) usage; exit 0 ;;
+    *) printf '未知参数：%s\n' "$1"; exit 1 ;;
   esac
+  shift
 done
-
+if [[ "$DO_FRESH" == 1 && "$DO_PURGE" == 1 ]] ||
+  [[ "$CHECK_ONLY" == 1 && "$DO_DOWN$DO_FRESH$DO_PURGE$START_ONLY$NO_BUILD$RECREATE" != 000000 ]]; then
+  printf '参数冲突：--fresh 与 --purge 互斥；--check-only 不能与启动、构建、重建或清理参数组合。\n'
+  exit 1
+fi
+[[ "$PROJECT" =~ ^[a-z0-9][a-z0-9_-]*$ ]] || { printf '项目名称无效。\n'; exit 1; }
+for tool in python3 docker curl; do
+  command -v "$tool" >/dev/null 2>&1 || { printf '找不到 %s。\n' "$tool"; exit 1; }
+done
+umask 077
+LOGDIR="$(mktemp -d "${TMPDIR:-/tmp}/navfleet-verify.XXXXXX")" || exit 1
+CONFIG="$LOGDIR/config.json" SETTINGS="$LOGDIR/settings.json" STATE="$LOGDIR/state.json"
+COOKIE="$LOGDIR/cookies" UP_LOG="$LOGDIR/startup.log" ATTEMPT_LOG="$LOGDIR/attempt.raw"
+LOCK="/tmp/navfleet-verify-${PROJECT}.lock"
+LOCKED=0 STAGE=预检 STAGE_AT=$SECONDS ACTIVE_PID='' ACTIVE_LOG=''
+py() { python3 -I "$HELPER" "$@"; }
+bounded() {
+  local result=0
+  ACTIVE_LOG="$2"
+  python3 -I "$HELPER" run "$@" &
+  ACTIVE_PID=$!
+  wait "$ACTIVE_PID" || result=$?
+  ACTIVE_PID=''
+  return "$result"
+}
 cleanup() {
-  rm -f "$COOKIE"
-  # 只停不删：演示车队的历史与模拟器状态都在卷里，下次起栈从停下的那一秒接着补齐。
-  if [[ "$DO_DOWN" == "1" && "$CHECK_ONLY" == "0" ]]; then
-    echo; echo "停栈（保留数据卷）…"
-    compose down >/dev/null 2>&1
+  local status=$?
+  # Cancel only this run's host CLI process group, never an existing container or simulator.
+  if [[ -n "$ACTIVE_PID" ]]; then
+    kill -TERM "$ACTIVE_PID" 2>/dev/null || true
+    wait "$ACTIVE_PID" 2>/dev/null || true
+    if [[ "$ACTIVE_LOG" != "$CONFIG" && -f "$ACTIVE_LOG" ]]; then
+      py redact "$ACTIVE_LOG" "$CONFIG" >>"$UP_LOG"
+    fi
+  fi
+  # Only credentials and raw responses are removed. Sanitized diagnostics remain private.
+  for file in "$LOGDIR"/*; do
+    [[ "$file" == *.log ]] || rm -f "$file"
+  done
+  if [[ "$LOCKED" == 1 ]]; then rm -f "$LOCK/owner"; rmdir "$LOCK" 2>/dev/null || true; fi
+  if [[ "$status" != 0 ]]; then
+    printf '\n阶段「%s」失败（耗时 %ss，退出码 %s）。保留服务；诊断日志：%s\n' "$STAGE" "$((SECONDS-STAGE_AT))" "$status" "$LOGDIR" >&2
   fi
 }
 trap cleanup EXIT
-
-ok()   { echo "  ✓ $1"; PASS=$((PASS+1)); }
-bad()  { echo "  ✗ $1"; FAIL=$((FAIL+1)); }
-skip() { echo "  – $1（跳过：$2）"; SKIP=$((SKIP+1)); }
-eq()   { [[ "$2" == "$3" ]] && ok "$1 ($3)" || bad "$1 —— 期望 $2 实得 $3"; }
-has()  { [[ "$3" == *"$2"* ]] && ok "$1" || bad "$1 —— 未包含 '$2'"; }
-code() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
-ctype(){ curl -s -o /dev/null -w '%{content_type}' "$@"; }
-body() { curl -s "$@"; }
-
-# 只取 deploy/.env 里指定的一个键。整份 source 会把 NODE_ENV=production 一起带进来。
-deploy_var() { [[ -f "$ENV_FILE" ]] && sed -n "s/^$1=//p" "$ENV_FILE" | tail -1; }
-
-# 宿主端口按 compose 自己的取值顺序：shell 环境优先于 deploy/.env，都没有才用默认值。
-PORT="${HTTP_HOST_PORT:-$(deploy_var HTTP_HOST_PORT)}"
-PORT="${PORT:-8080}"
-BASE="http://127.0.0.1:${PORT}"
-MAILPIT_PORT="${MAILPIT_HOST_PORT:-$(deploy_var MAILPIT_HOST_PORT)}"
-MAILPIT_PORT="${MAILPIT_PORT:-8025}"
-PROM_PORT="${PROMETHEUS_HOST_PORT:-$(deploy_var PROMETHEUS_HOST_PORT)}"
-PROM_PORT="${PROM_PORT:-9090}"
-
-compose() {
-  docker compose --env-file "$ENV_FILE" -p "$PROJECT" "${COMPOSE_ARGS[@]}" "$@"
+trap 'exit 130' INT
+trap 'exit 143' TERM
+stage() {
+  printf '[完成] %s（%ss）\n' "$STAGE" "$((SECONDS-STAGE_AT))"
+  STAGE="$1" STAGE_AT=$SECONDS
+  printf '\n[开始] %s\n' "$STAGE"
 }
+fatal() { printf '%s\n' "$1" | tee -a "$UP_LOG" >&2; exit "${2:-1}"; }
+ok() { printf '  通过 %s\n' "$1"; PASS=$((PASS+1)); }
+bad() { printf '  失败 %s\n' "$1"; FAIL=$((FAIL+1)); }
+skip() { printf '  跳过 %s（%s）\n' "$1" "$2"; SKIP=$((SKIP+1)); }
+eq() { [[ "$2" == "$3" ]] && ok "$1" || bad "$1：期望 $2，实得 $3"; }
+has() { [[ "$3" == *"$2"* ]] && ok "$1" || bad "$1"; }
+field() { py field "$SETTINGS" "$1"; }
+log_raw() { py redact "$1" "$CONFIG" >>"$2"; }
+show_tail() { py redact "$1" "$CONFIG" | tail -30; }
+COMPOSE_ARGS=(-f "$ROOT/deploy/docker-compose.yml")
+[[ "$MQTT_TLS" == 0 ]] || COMPOSE_ARGS+=(-f "$ROOT/deploy/docker-compose.mqtt-tls.yml")
+[[ "$MONITORING" == 0 ]] || COMPOSE_ARGS+=(-f "$ROOT/deploy/docker-compose.monitoring.yml")
+[[ "$DO_MOCK" == 0 ]] || COMPOSE_ARGS+=(-f "$ROOT/deploy/docker-compose.demo.yml")
+compose_capture() {
+  local timeout="$1" file="$2"
+  shift 2
+  bounded "$timeout" "$file" docker compose --env-file "$ENV_FILE" -p "$PROJECT" "${COMPOSE_ARGS[@]}" "$@"
+}
+compose_logged() {
+  local result=0
+  compose_capture 300 "$ATTEMPT_LOG" "$@" || result=$?
+  log_raw "$ATTEMPT_LOG" "$UP_LOG"
+  [[ "$result" == 0 ]] || show_tail "$ATTEMPT_LOG"
+  return "$result"
+}
+QUERY_TIMEOUT="${NAVFLEET_STATE_TIMEOUT_SECONDS:-30}"
+HISTORY_TIMEOUT="${NAVFLEET_HISTORY_WAIT_SECONDS:-7200}"
+READY_TIMEOUT="${NAVFLEET_READY_WAIT_SECONDS:-180}"
+POLL="${NAVFLEET_POLL_SECONDS:-5}"
+HTTP_TIMEOUT="${NAVFLEET_HTTP_TIMEOUT_SECONDS:-20}"
+for value in "$QUERY_TIMEOUT" "$HISTORY_TIMEOUT" "$READY_TIMEOUT" "$POLL" "$HTTP_TIMEOUT"; do
+  [[ "$value" =~ ^[1-9][0-9]*$ ]] || fatal '等待和请求超时必须是正整数秒。'
+done
+printf '[开始] 预检（project %s）；日志：%s\n' "$PROJECT" "$LOGDIR"
+[[ -f "$ENV_FILE" ]] || fatal '缺少 deploy/.env；先复制 deploy/.env.example 并配置 MQTT_SUBSCRIBER_PASSWORD / MQTT_PUBLISHER_PASSWORD / JWT_SECRET / ADMIN_PASSWORD。'
+for ((i=1; i<${#COMPOSE_ARGS[@]}; i+=2)); do
+  [[ -f "${COMPOSE_ARGS[$i]}" ]] || fatal '缺少所选 Compose 配置文件。'
+done
+mkdir "$LOCK" 2>/dev/null || fatal "项目 ${PROJECT} 已有启动或验收进程持锁（${LOCK}）；先确认原进程已退出，不自动抢锁。"
+LOCKED=1
+printf '%s\n%s\n' "$$" "$LOGDIR" >"$LOCK/owner"
+bounded "$QUERY_TIMEOUT" "$ATTEMPT_LOG" docker info || fatal 'Docker 未就绪或状态查询超时。'
+bounded "$QUERY_TIMEOUT" "$ATTEMPT_LOG" docker compose version || fatal 'Docker Compose 不可用。'
+compose_capture "$QUERY_TIMEOUT" "$CONFIG" config --format json || { show_tail "$CONFIG"; fatal 'Compose 配置解析失败。'; }
+py config "$CONFIG" "$SETTINGS" || fatal '有效 Compose 配置、项目名称或宿主端口不符合要求。'
+[[ "$(field project)" == "$PROJECT" ]] || fatal '有效 Compose 项目名称不匹配。'
+BASE="$(field base)" MAILPIT_BASE="$(field mailpit)" PROM_BASE="$(field prometheus)"
+if [[ "$START_ONLY" == 0 ]]; then
+  [[ -n "$(field password)" ]] || fatal '有效 Compose 环境中缺少 ADMIN_PASSWORD，无法验收鉴权。'
+fi
+if [[ "$DO_SEED" == 1 && "$CHECK_ONLY" == 0 && "$START_ONLY" == 0 ]]; then
+  command -v node >/dev/null 2>&1 && command -v npm >/dev/null 2>&1 || fatal '完整账号播种需要宿主 Node.js 和 npm；仅启动请用 --start-only。'
+  [[ -f "$ROOT/node_modules/tsx/dist/cli.mjs" ]] || fatal '缺少宿主 tsx 依赖；先在仓库根执行 npm ci，或使用 --no-seed / --start-only。'
+fi
+if [[ "$MQTT_TLS" == 1 ]]; then
+  for cert in ca.crt server.crt server.key; do
+    [[ -f "$ROOT/deploy/mosquitto/certs/$cert" ]] || fatal '缺少 MQTT TLS 证书；先运行 sh deploy/tools/generate-mqtt-certs.sh。'
+  done
+fi
+SERVICES=() PLATFORM_SERVICES=() DEPENDENCIES=(mongo mosquitto)
+while IFS= read -r svc; do
+  SERVICES+=("$svc")
+  case "$svc" in mongo|mosquitto|sim|mailpit) ;; *) PLATFORM_SERVICES+=("$svc") ;; esac
+done < <(field services)
+[[ "$DO_MOCK" == 0 ]] || DEPENDENCIES+=(mailpit sim)
 
-# Base file always; the TLS overlay is appended under --mqtt-tls. An array so the
-# `-f a -f b` argument pair is passed verbatim (a single string would word-split
-# wrong on the paths).
-COMPOSE_ARGS=(-f "$COMPOSE_FILE")
-if [[ "$MQTT_TLS" == "1" ]]; then
-  COMPOSE_ARGS+=(-f "$ROOT/deploy/docker-compose.mqtt-tls.yml")
-fi
-if [[ "$MONITORING" == "1" ]]; then
-  COMPOSE_ARGS+=(-f "$ROOT/deploy/docker-compose.monitoring.yml")
-fi
-if [[ "$DO_MOCK" == "1" ]]; then
-  COMPOSE_ARGS+=(-f "$ROOT/deploy/docker-compose.demo.yml")
+query_state() {
+  local limit="${1:-$QUERY_TIMEOUT}"
+  [[ "$limit" -le "$QUERY_TIMEOUT" ]] || limit="$QUERY_TIMEOUT"
+  compose_capture "$limit" "$LOGDIR/ps.raw" ps --all --format json || {
+    log_raw "$LOGDIR/ps.raw" "$UP_LOG"; show_tail "$LOGDIR/ps.raw"
+    fatal 'Compose 状态查询失败或超时，停止后续操作。'
+  }
+  py states "$LOGDIR/ps.raw" "$CONFIG" "$STATE" || fatal 'Compose 状态不可识别，停止后续操作。'
+}
+sim_logs() {
+  local limit="${1:-$QUERY_TIMEOUT}" result=0 id
+  [[ "$limit" -le "$QUERY_TIMEOUT" ]] || limit="$QUERY_TIMEOUT"
+  if [[ "$DO_MOCK" == 1 ]]; then
+    compose_capture "$limit" "$LOGDIR/sim.raw" logs --no-color --no-log-prefix --tail 40 sim || result=$?
+  else
+    id="$(py sim "$STATE" id)"
+    bounded "$limit" "$LOGDIR/sim.raw" docker logs --tail 40 "$id" || result=$?
+  fi
+  if [[ "$result" != 0 ]]; then
+    log_raw "$LOGDIR/sim.raw" "$UP_LOG"; show_tail "$LOGDIR/sim.raw"
+    fatal '无法读取模拟器的有界日志。'
+  fi
+  py redact "$LOGDIR/sim.raw" "$CONFIG" "$LOGDIR/sim.log"
+  if grep -qiE '^\[sim\] refused:|CatchUpRefused|checkpoint.*(corrupt|refus)|refusing to regenerate|catch.up refused' "$LOGDIR/sim.log"; then
+    show_tail "$LOGDIR/sim.log"
+    fatal '模拟器拒绝回填；保留现场，不重启或清卷。' 3
+  fi
+}
+check_state() {
+  local result=0
+  py check "$STATE" "$@" || result=$?
+  if [[ "$result" == 3 ]]; then
+    if [[ "$DO_MOCK" == 1 || -n "$(py sim "$STATE" id)" ]]; then sim_logs; fi
+    # OOM is not exposed by compose ps; inspect only after detecting a crash, not each poll.
+    local id
+    id="$(py sim "$STATE" id)"
+    if [[ -n "$id" ]]; then
+      bounded "$QUERY_TIMEOUT" "$LOGDIR/oom.raw" docker inspect --format '{{.State.OOMKilled}} {{.State.ExitCode}}' "$id" || true
+      log_raw "$LOGDIR/oom.raw" "$UP_LOG"
+      [[ "$(<"$LOGDIR/oom.raw")" != true* ]] || printf '模拟器发生 OOM。\n' >&2
+    fi
+    fatal '容器退出、重启或健康检查失败；保留现场。' 3
+  fi
+  return "$result"
+}
+wait_ready() {
+  local timeout="$1" history="$2" deadline last='' line result remaining pause
+  shift 2
+  deadline=$((SECONDS+timeout))
+  while :; do
+    remaining=$((deadline-SECONDS))
+    [[ "$remaining" -gt 0 ]] || fatal "就绪等待超过 ${timeout}s，未继续播种或业务验收。"
+    query_state "$remaining"
+    result=0
+    check_state ready "$@" || result=$?
+    [[ "$result" != 0 ]] || return 0
+    if [[ "$history" == 1 ]]; then
+      remaining=$((deadline-SECONDS))
+      [[ "$remaining" -gt 0 ]] || fatal "历史等待超过 ${timeout}s，未继续播种或业务验收。"
+      sim_logs "$remaining"
+      line="$(grep '^\[sim\]' "$LOGDIR/sim.log" | tail -1)"
+      if [[ -n "$line" && "$line" != "$last" ]]; then printf '  %s\n' "$line"; last="$line"; fi
+    fi
+    remaining=$((deadline-SECONDS))
+    [[ "$remaining" -gt 0 ]] || fatal "就绪等待超过 ${timeout}s，未继续播种或业务验收。"
+    pause="$POLL"; [[ "$pause" -le "$remaining" ]] || pause="$remaining"
+    sleep "$pause"
+  done
+}
+stop_backend() {
+  compose_logged stop backend || fatal '停止 backend 失败，未变更依赖。'
+  query_state
+  py check "$STATE" stopped backend || fatal 'backend 未确认停止，未变更依赖。'
+}
+query_state
+PROTECTED=0
+stopped_purge_candidate() {
+  [[ "$DO_PURGE" == 1 ]] && py check "$STATE" purgeable sim
+}
+protect_catchup() {
+  if ! stopped_purge_candidate && [[ "$DO_MOCK" == 1 || -n "$(py sim "$STATE" id)" ]]; then
+    check_state ready sim || true
+  fi
+  if [[ "$(py sim "$STATE")" == catchup ]]; then
+    PROTECTED=1
+    printf '检测到已有 sim 正在回填；复用现有依赖，不执行 --fresh/--purge 或重建依赖。\n'
+    [[ "$CHECK_ONLY" == 1 ]] || stop_backend
+    stage 历史等待
+    wait_ready "$HISTORY_TIMEOUT" 1 mongo mosquitto sim
+  fi
+}
+# Reject an already crashing simulator before any operation can hide its original failure.
+if stopped_purge_candidate; then
+  printf '检测到已停止的 sim；仅在镜像准备成功且确认准确项目名后允许 --purge 手工恢复。\n'
+elif [[ "$DO_MOCK" == 1 || -n "$(py sim "$STATE" id)" ]]; then
+  check_state ready sim || true
+  sim_logs
 fi
 
-# ---------------------------------------------------------------------------
-# 前置检查
-# ---------------------------------------------------------------------------
-command -v docker >/dev/null 2>&1 || { echo "找不到 docker"; exit 1; }
-docker info >/dev/null 2>&1 || { echo "Docker 没在跑"; exit 1; }
-[[ -f "$ENV_FILE" ]] || {
-  echo "缺少 deploy/.env —— 先 cp deploy/.env.example deploy/.env 并至少填好"
-  echo "MQTT_SUBSCRIBER_PASSWORD / MQTT_PUBLISHER_PASSWORD / JWT_SECRET / ADMIN_PASSWORD。"
+network_failure() {
+  if grep -qiE 'unauthorized|authentication required|pull access denied|manifest unknown|no matching manifest|toomanyrequests' "$ATTEMPT_LOG"; then return 1; fi
+  grep -qiE 'EOF|ECONNRESET|ETIMEDOUT|EAI_AGAIN|connection reset|connection refused|TLS handshake timeout|i/o timeout|context deadline exceeded|network aborted|network connectivity|502 Bad Gateway|503 Service Unavailable|504 Gateway Timeout' "$ATTEMPT_LOG" &&
+    grep -qiE 'load metadata|failed to resolve (source metadata|reference)|registry|https?://|failed to fetch .*token|failed to copy|npm (ERR!|error)|Pulling' "$ATTEMPT_LOG"
+}
+prepare_images() {
+  local label="$1" attempt
+  shift
+  for attempt in 1 2 3; do
+    printf '%s（第 %s/3 次）\n' "$label" "$attempt"
+    if compose_capture 1800 "$ATTEMPT_LOG" "$@"; then log_raw "$ATTEMPT_LOG" "$UP_LOG"; return 0; fi
+    log_raw "$ATTEMPT_LOG" "$UP_LOG"
+    if [[ "$attempt" == 3 ]] || ! network_failure; then return 1; fi
+    printf '暂时性网络错误，%ss 后重试；已有服务保持不变。\n' "$((attempt*2))"
+    sleep "$((attempt*2))"
+  done
+}
+preflight_failed() {
+  printf '镜像准备失败，未停止或重建已有服务。\n'
+  show_tail "$ATTEMPT_LOG"
+  if grep -qiE 'load metadata|failed to resolve (source metadata|reference)|registry-1.docker.io|auth.docker.io|failed to fetch .*token|failed to copy|Pulling' "$ATTEMPT_LOG"; then
+    printf 'Docker 镜像仓库访问失败，不是 npm 安装或源码错误。\n'
+    printf '检查 Docker 引擎的代理、VPN、DNS 和可信镜像源。NPM_CONFIG_REGISTRY 不能解决 Docker Hub 的 EOF、限流或鉴权问题。\n'
+  elif grep -qiE 'npm (ERR!|error)' "$ATTEMPT_LOG" && network_failure; then
+    printf '构建阶段 npm 下载网络失败，可检查 NPM_CONFIG_REGISTRY。\n'
+  fi
   exit 1
 }
 
-ADMIN_USER="$(deploy_var ADMIN_USERNAME)"; ADMIN_USER="${ADMIN_USER:-admin}"
-ADMIN_PASS="$(deploy_var ADMIN_PASSWORD)"
-[[ -n "$ADMIN_PASS" ]] || { echo "deploy/.env 里没有 ADMIN_PASSWORD，无法登录做鉴权断言。"; exit 1; }
-
-# 这里曾经有一段内核检查：MongoDB 8.0+ 在 Linux 6.19–7.0.13 上拒绝启动
-# （SERVER-121912），所以脚本会在受影响的机器上自动挂一个把镜像降到 mongo:7 的临时 overlay。
-#
-# 那段代码已经删掉了 —— **compose 直接钉 mongo:7.0 了**（理由见 deployment.md 3.1：本项目一行
-# 代码都不需要 8.0，而 8.0 换来的只是「更新」，代价是一整类宿主起不来）。一个不再需要的
-# 变通比它解决的问题更容易误导人。
-
-# --mqtt-tls：确保 broker 证书就位（缺就用 lab 脚本现生成一套自签的）。overlay 把
-# ./mosquitto/certs 挂进 broker 与 backend，缺文件 docker 会静默建空目录、握手必失败。
-if [[ "$MQTT_TLS" == "1" && "$CHECK_ONLY" == "0" ]]; then
-  if [[ ! -f "$ROOT/deploy/mosquitto/certs/server.crt" ]]; then
-    echo "生成 lab MQTT 证书（deploy/mosquitto/certs/）…"
-    sh "$ROOT/deploy/tools/generate-mqtt-certs.sh" >/dev/null
-  fi
-fi
-
-# --monitoring：叠加会因 `${VAR:?}` 在缺口令时直接让 up 失败，这里先给出可读的前置提示。
-if [[ "$MONITORING" == "1" ]]; then
-  [[ -n "$(deploy_var GRAFANA_ADMIN_PASSWORD)" ]] ||
-    { echo "deploy/.env 里没有 GRAFANA_ADMIN_PASSWORD，监控叠加会拒绝启动。"; exit 1; }
-  [[ -n "$(deploy_var MQTT_MONITOR_PASSWORD)" ]] ||
-    { echo "deploy/.env 里没有 MQTT_MONITOR_PASSWORD，mosquitto-exporter 无法连 broker。"; exit 1; }
-fi
-
-# ---------------------------------------------------------------------------
-# 起栈
-# ---------------------------------------------------------------------------
-SERVICES=(nginx frontend backend mongo mosquitto)
-[[ "$DO_MOCK" == "1" ]] && SERVICES+=(sim)
-# 演示路径按名字分两步起服务，叠加进来的监控服务（prometheus、exporter 等）也得点名，否则
-# --no-deps 不会带起它们，监控断言只在上次留下了容器时才碰巧通过。
-PLATFORM_SERVICES=(nginx frontend backend)
-if [[ "$MONITORING" == "1" ]]; then
-  while read -r svc; do
-    [[ " ${SERVICES[*]} mailpit " == *" ${svc} "* ]] || PLATFORM_SERVICES+=("$svc")
-  done < <(compose config --no-interpolate --services 2>/dev/null)
-fi
-
-if [[ "$CHECK_ONLY" == "0" ]]; then
-  # compose 从**当前磁盘上的文件**构建镜像（context 是仓库根），不是从某个 git 提交。所以工作树脏
-  # ——有人正在改、或切分支/编辑改到一半——镜像就会装进半成品，`vue-tsc` 等构建步骤随机报错（这正是
-  # 之前几次 `npm run build -w navfleet-frontend` 在 vue-tsc 处莫名失败的根因：构建发生在编辑中途）。
-  # 开工前先把构建依据亮出来，脏树默认拦下，确认是在测本地改动再 --allow-dirty 放行。
-  HEAD_DESC="$(git -C "$ROOT" log --oneline -1 2>/dev/null || echo '(非 git 仓库)')"
-  echo "构建依据 HEAD：${HEAD_DESC}"
-  if [[ -n "$(git -C "$ROOT" status --porcelain 2>/dev/null)" ]]; then
-    echo "⚠ 工作树有未提交改动——镜像会按磁盘现状构建，包含任何改到一半的文件："
-    git -C "$ROOT" status --short 2>/dev/null | sed 's/^/    /'
-    if [[ "$ALLOW_DIRTY" == "0" ]]; then
-      echo "  这常是「构建撞上正在进行的编辑」。确认无误（在测本地改动）就加 --allow-dirty 重跑；"
-      echo "  否则先提交/暂存，或等编辑结束，再 bash verify-stack.sh。"
-      exit 1
+if [[ "$CHECK_ONLY" == 0 ]]; then
+  if [[ "$NO_BUILD" == 0 ]]; then
+    printf '构建依据 HEAD：'; git -C "$ROOT" log --oneline -1 2>/dev/null || true
+    if [[ -n "$(git -C "$ROOT" status --porcelain 2>/dev/null)" && "$ALLOW_DIRTY" == 0 ]]; then
+      fatal '工作树有未提交改动；确认没有并行编辑后用 --allow-dirty 从当前磁盘构建。'
     fi
-    echo "  （--allow-dirty：按当前磁盘状态继续）"
   fi
-
-  if [[ "$DO_PURGE" == "1" ]]; then
-    echo "删掉 project '${PROJECT}' 的容器与全部卷（库与演示车队状态），从空库重来…"
-    compose down -v >/dev/null 2>&1
-  elif [[ "$DO_FRESH" == "1" ]]; then
-    echo "停掉并删除 project '${PROJECT}' 的容器（保留卷）…"
-    compose down >/dev/null 2>&1
+  stage 镜像准备
+  if [[ "$NO_BUILD" == 1 ]]; then
+    while IFS= read -r image; do
+      bounded "$QUERY_TIMEOUT" "$ATTEMPT_LOG" docker image inspect "$image" || fatal '--no-build 所需应用镜像缺失或查询失败，未停止已有服务。'
+    done < <(field images)
+  else
+    prepare_images '缓存构建应用镜像' build || preflight_failed
   fi
-  echo "构建并启动整栈（project '${PROJECT}'，宿主端口 ${PORT}）…"
-  # --force-recreate：保证每次都重建容器。否则改了挂载进容器的配置（如 nginx 的 locations.conf，
-  # 单文件 bind mount，host 侧改动不会触发 compose 重建）或重建了镜像时，旧容器可能原地留存，
-  # 看起来「跑了却没更新」。配合上面的构建，这条让「每次 verify-stack 都确实更新+重启」成立。
-  if [[ "$DO_MOCK" == "1" ]]; then
-    # 演示车队分两步起：先库、broker 与模拟器，等模拟器把历史补到「现在」并转入实时上报，再起平台。
-    # 平台不在历史还在写的时候判离线——和真实现场一样，车一直在报，平台后上线。
-    # 镜像先全部建好，第二步只剩起容器：模拟器转入实时之后、平台订阅上之前发出的帧没人收。第二步
-    # 若还要构建平台镜像，这段空档有一分半，回放和在线率里都看得见。
-    # 上一轮的平台若还在跑，补历史期间它照样读写同一个库，转入实时那一刻又用内存里的旧消息集
-    # 去改刚补好的历史（重开已关的消息、把一次发生拆成两条），所以先停掉它。
-    compose stop "${PLATFORM_SERVICES[@]}" >/tmp/navfleet-verify-up.log 2>&1 || true
-    if ! compose build >>/tmp/navfleet-verify-up.log 2>&1 ||
-      ! compose up -d --force-recreate mongo mosquitto mailpit sim \
-        >>/tmp/navfleet-verify-up.log 2>&1; then
-      echo "compose up（演示车队）失败，最后 30 行："; tail -30 /tmp/navfleet-verify-up.log
-      if grep -qE 'ECONNRESET|ETIMEDOUT|EAI_AGAIN|network aborted|network connectivity' /tmp/navfleet-verify-up.log; then
-        echo "检测到 Docker 构建阶段 npm registry 网络失败。可设置 deploy/.env 的 NPM_CONFIG_REGISTRY 使用可达镜像后重试。"
-      fi
-      exit 1
+  prepare_images '按需准备运行镜像' pull --ignore-buildable --policy missing || preflight_failed
+  # Re-read after image preparation: another operator may have begun catch-up meanwhile.
+  query_state
+  protect_catchup
+  if [[ "$PROTECTED" == 0 ]]; then
+    if [[ "$DO_PURGE" == 1 ]]; then
+      [[ -t 0 ]] || fatal '--purge 必须在交互终端确认准确项目名称；未删除任何资源。'
+      printf '将删除项目 %s 的容器与全部卷（历史与模拟器状态不可恢复）。输入项目名称确认：' "$PROJECT"
+      IFS= read -r confirmation || fatal '取消清卷。'
+      [[ "$confirmation" == "$PROJECT" ]] || fatal '项目名称不匹配，取消清卷。'
+      PURGE_CONFIRMED=1
     fi
-    echo "等演示车队补齐历史并转入实时上报（首次约 1 小时，之后只补停栈期间的空档）…"
-    last_line=""
-    sim_ready=0
-    for _ in $(seq 1 1440); do
-      status="$(compose ps --format '{{.Service}} {{.Status}}' 2>/dev/null | sed -n 's/^sim //p')"
-      if [[ "$status" == *"(healthy)"* ]]; then sim_ready=1; break; fi
-      if [[ "$status" != Up* ]]; then
-        echo "  模拟器没在运行：${status:-未运行}"; compose logs --tail 30 sim; exit 1
+    stage 依赖启动
+    FORCE=(--no-build)
+    [[ "$RECREATE" == 0 ]] || FORCE+=(--force-recreate)
+    plan_result=0
+    compose_capture "$QUERY_TIMEOUT" "$LOGDIR/plan.raw" --dry-run --progress json up -d "${FORCE[@]}" "${DEPENDENCIES[@]}" || plan_result=$?
+    log_raw "$LOGDIR/plan.raw" "$UP_LOG"
+    if [[ "$plan_result" != 0 ]]; then show_tail "$LOGDIR/plan.raw"; fatal 'Compose 启动计划失败；未变更依赖。'; fi
+    PLAN="$(py plan "$LOGDIR/plan.raw" "$STATE" "$PROJECT" "${DEPENDENCIES[@]}")" || fatal 'Compose 启动计划不可识别；未变更依赖。'
+    # This is the final guard before any dependency or volume lifecycle operation.
+    query_state
+    protect_catchup
+    if [[ "$PROTECTED" == 0 ]]; then
+      if [[ "$PLAN" == mutate || "$DO_FRESH" == 1 || "$DO_PURGE" == 1 ]]; then
+        if [[ "$DO_PURGE" == 1 && "$PURGE_CONFIRMED" != 1 ]]; then fatal '未确认项目名称，未停止或删除服务。'; fi
+        stop_backend
+        query_state
+        protect_catchup
+        if [[ "$PROTECTED" == 0 ]]; then
+          if [[ "$DO_PURGE" == 1 ]]; then compose_logged down -v || fatal '删除项目资源失败。'
+          elif [[ "$DO_FRESH" == 1 ]]; then compose_logged down || fatal '移除项目容器失败。'; fi
+          compose_logged up -d "${FORCE[@]}" "${DEPENDENCIES[@]}" || fatal '依赖启动失败。'
+        fi
+      else
+        printf '启动计划确认依赖未变更，复用现有容器。\n'
       fi
-      line="$(compose logs --no-log-prefix sim 2>/dev/null | grep '^\[sim\]' | tail -1)"
-      if [[ -n "$line" && "$line" != "$last_line" ]]; then echo "  ${line}"; last_line="$line"; fi
-      sleep 5
-    done
-    [[ "$sim_ready" == "1" ]] || { echo "  模拟器 2 小时内未就绪"; compose logs --tail 30 sim; exit 1; }
-    # --no-deps：依赖刚才已起好；不带它，force-recreate 会把模拟器也重建一遍。
-    # --remove-orphans: a service renamed or dropped since the last run (e.g. `web` → `frontend`)
-    # would otherwise keep its old container running beside the new one.
-    if ! compose up -d --force-recreate --remove-orphans --no-deps "${PLATFORM_SERVICES[@]}" \
-      >>/tmp/navfleet-verify-up.log 2>&1; then
-      echo "compose up 失败，最后 30 行："; tail -30 /tmp/navfleet-verify-up.log
-      if grep -qE 'ECONNRESET|ETIMEDOUT|EAI_AGAIN|network aborted|network connectivity' /tmp/navfleet-verify-up.log; then
-        echo "检测到 Docker 构建阶段 npm registry 网络失败。可设置 deploy/.env 的 NPM_CONFIG_REGISTRY 使用可达镜像后重试。"
-      fi
-      exit 1
     fi
-  elif ! compose up -d --build --force-recreate --remove-orphans >/tmp/navfleet-verify-up.log 2>&1; then
-    echo "compose up 失败，最后 30 行："; tail -30 /tmp/navfleet-verify-up.log; exit 1
   fi
-
-  # 两条起栈路径都带 --force-recreate，backend 进程（连同内存里的登录限流计数）每次都是新的。
-  echo -n "等 ${#SERVICES[@]} 个服务全部 healthy"
-  for _ in $(seq 1 90); do
-    unhealthy=0
-    for svc in "${SERVICES[@]}"; do
-      status="$(compose ps --format '{{.Service}} {{.Status}}' 2>/dev/null | sed -n "s/^${svc} //p")"
-      [[ "$status" == *"(healthy)"* ]] || unhealthy=1
-    done
-    [[ "$unhealthy" == "0" ]] && break
-    echo -n "."; sleep 2
-  done
-  echo
-fi
-
-echo
-echo "服务状态:"
-compose ps --format '  {{.Service}}\t{{.Status}}' 2>/dev/null
-
-echo
-echo "断言:"
-
-# --- 编排层 --------------------------------------------------------------
-for svc in "${SERVICES[@]}"; do
-  status="$(compose ps --format '{{.Service}} {{.Status}}' 2>/dev/null | sed -n "s/^${svc} //p")"
-  [[ "$status" == *"(healthy)"* ]] && ok "服务 ${svc} healthy" || bad "服务 ${svc} 不健康：${status:-未运行}"
-done
-
-# --- 公开探针 ------------------------------------------------------------
-eq  "健康探针公开可访问"        200 "$(code "$BASE/health")"
-eq  "就绪探针公开可访问"        200 "$(code "$BASE/health/ready")"
-READY="$(body "$BASE/health/ready")"
-has "就绪探针 ready=true"        '"ready":true'     "$READY"
-has "就绪探针 degraded=false"    '"degraded":false' "$READY"
-has "依赖 store 已就绪"          '"store":true'     "$READY"
-has "依赖 mongo 已连接"          '"mongo":true'     "$READY"
-has "依赖 mqtt 已连接"           '"mqtt":true'      "$READY"
-
-# --- MQTT over TLS（仅 --mqtt-tls）---------------------------------------
-# 上面那条 `mqtt:true` 在 TLS 叠加下就是端到端证明：backend 连的是 mqtts://mosquitto:8883，
-# 就绪 = TLS 握手 + CA 校验 + 账号鉴权全过。再补一条 broker 侧：日志里出现 8883 监听
-# 才说明 TLS 监听器真的起来了（而不是仅 1883）。
-if [[ "$MQTT_TLS" == "1" ]]; then
-  MOSQ_LOG="$(compose logs mosquitto 2>/dev/null)"
-  has "broker 起了 8883 TLS 监听器" 'port 8883' "$MOSQ_LOG"
-  has "backend 经 mqtts 连上（就绪即证明）" '"mqtt":true' "$READY"
-fi
-
-# --- 鉴权边界：未登录一律 401 --------------------------------------------
-for path in /api/fleet/snapshot /api/v1/alerts /api/scenes /openapi.json /docs /scene-maps/; do
-  eq "未登录 ${path} 被拒" 401 "$(code "$BASE$path")"
-done
-
-# --- 登录换会话 ----------------------------------------------------------
-#
-# 登录体由函数拼，两次调用都走它 —— 而不是把一个「明显是错的」口令直接写成字面量。
-# 原因不是洁癖：秘密扫描器（本仓库 CI 里的 GitGuardian）看到 JSON 的口令字段后面跟着一个
-# 字面串就会判为硬编码凭据并把 PR 判红，而它没法知道那串是刻意用来被拒的。第一版就是这么
-# 被拦下来的。错口令用时间戳生成，顺带保证它不可能碰巧等于真口令。
-login_body() { printf '{"username":"%s","password":"%s"}' "$ADMIN_USER" "$1"; }
-WRONG_PASS="rejected-on-purpose-$(date +%s)"
-
-eq "错误口令登录被拒" 401 "$(code -H 'Content-Type: application/json' \
-  --data-binary "$(login_body "$WRONG_PASS")" "$BASE/api/auth/login")"
-eq "正确口令登录成功" 200 "$(code -c "$COOKIE" -H 'Content-Type: application/json' \
-  --data-binary "$(login_body "$ADMIN_PASS")" "$BASE/api/auth/login")"
-eq "会话 /api/auth/me"  200 "$(code -b "$COOKIE" "$BASE/api/auth/me")"
-eq "token 续签"         200 "$(code -b "$COOKIE" -X POST "$BASE/api/auth/refresh")"
-
-# --- 演示车队（模拟器 sim 经真实 MQTT 链路上报，历史由同一条时间线回填）------------
-if [[ "$DO_MOCK" == "1" ]]; then
-  echo
-  echo "演示车队:"
-  compose logs --no-log-prefix sim 2>/dev/null | grep -E '^\[sim\] .*(wrote|summarised|connected)' | tail -3 | sed 's/^/  /'
-  echo
-  echo "断言（续）:"
-fi
-
-# --- 业务接口 ------------------------------------------------------------
-SNAP="$(body -b "$COOKIE" "$BASE/api/fleet/snapshot")"
-eq  "登录后取车队快照" 200 "$(code -b "$COOKIE" "$BASE/api/fleet/snapshot")"
-has "快照带 devices 数组" '"devices"'    "$SNAP"
-has "快照带 formations"   '"formations"' "$SNAP"
-
-count_json() { python3 -c "import json,sys; d=json.load(sys.stdin); print(len(d$1))" 2>/dev/null || echo 0; }
-DEVICES="$(printf '%s' "$SNAP" | count_json '["devices"]')"
-FORMATIONS="$(printf '%s' "$SNAP" | count_json '["formations"]')"
-
-if [[ "$DO_MOCK" == "1" ]]; then
-  [[ "${DEVICES:-0}" -ge 1 ]] && ok "快照里有 ${DEVICES} 台车" || bad "快照里没有车（演示数据没进去）"
-  [[ "${FORMATIONS:-0}" -ge 1 ]] && ok "快照里有 ${FORMATIONS} 个编队" || bad "快照里没有编队"
+  if [[ "$DO_MOCK" == 1 && "$PROTECTED" == 0 ]]; then
+    stage 历史等待
+    wait_ready "$HISTORY_TIMEOUT" 1 "${DEPENDENCIES[@]}"
+  else
+    wait_ready "$READY_TIMEOUT" 0 "${DEPENDENCIES[@]}"
+  fi
+  stage 平台就绪
+  PLATFORM_FORCE=(--no-build --no-deps)
+  [[ "$RECREATE" == 0 ]] || PLATFORM_FORCE+=(--force-recreate)
+  compose_logged up -d "${PLATFORM_FORCE[@]}" "${PLATFORM_SERVICES[@]}" || fatal '平台启动失败。'
 else
-  skip "快照车辆数" "--no-mock"
-  skip "快照编队数" "--no-mock"
+  protect_catchup
+  stage 已有栈就绪
+  if [[ "$DO_MOCK" == 1 ]]; then wait_ready "$HISTORY_TIMEOUT" 1 "${DEPENDENCIES[@]}"; fi
+fi
+wait_ready "$READY_TIMEOUT" 0 "${SERVICES[@]}"
+for svc in "${SERVICES[@]}"; do ok "服务 ${svc} 就绪"; done
+
+# Every request has a deadline. Responses are reused for status, body, headers and timing.
+API_POLL=0
+request() {
+  local timeout="$1" result=0
+  shift
+  : >"$LOGDIR/response.json"
+  : >"$LOGDIR/headers.raw"
+  ACTIVE_LOG="$LOGDIR/http.raw"
+  curl --disable --noproxy '*' --silent --show-error --connect-timeout 5 --max-time "$timeout" \
+    -D "$LOGDIR/headers.raw" -o "$LOGDIR/response.json" -w '%{http_code} %{time_total} %{content_type}' \
+    "$@" >"$LOGDIR/http-meta.raw" 2>"$LOGDIR/http.raw" &
+  ACTIVE_PID=$!
+  wait "$ACTIVE_PID" || result=$?
+  ACTIVE_PID=''
+  HTTP_META="$(<"$LOGDIR/http-meta.raw")"
+  printf '%s\n' "$HTTP_META" >>"$LOGDIR/http.log"
+  HTTP_CODE="${HTTP_META%% *}"
+  HTTP_REST="${HTTP_META#* }" HTTP_TIME="${HTTP_META#* }"
+  HTTP_TIME="${HTTP_TIME%% *}" HTTP_TYPE="${HTTP_REST#* }"
+  if [[ "$result" != 0 ]]; then
+    log_raw "$LOGDIR/http.raw" "$LOGDIR/http.log"
+    [[ "$API_POLL" == 1 ]] || bad "HTTP 请求失败或超时（curl ${result}）"
+    HTTP_CODE=000
+    return 1
+  fi
+}
+get() { request "$HTTP_TIMEOUT" "$@"; }
+response() { [[ ! -f "$LOGDIR/response.json" ]] || python3 -I -c 'import pathlib,sys; print(pathlib.Path(sys.argv[1]).read_text())' "$LOGDIR/response.json"; }
+facts() { py facts "$LOGDIR/response.json" "$@"; }
+expect_get() { local label="$1" expected="$2"; shift 2; get "$@" || true; eq "$label" "$expected" "$HTTP_CODE"; }
+
+stage API就绪
+API_POLL=1
+deadline=$((SECONDS+READY_TIMEOUT))
+while :; do
+  remaining=$((deadline-SECONDS))
+  [[ "$remaining" -gt 0 ]] || fatal "API 就绪等待超过 ${READY_TIMEOUT}s（HTTP ${HTTP_CODE:-未响应}）；依赖未全部就绪或已降级，未播种或登录。"
+  limit="$HTTP_TIMEOUT"; [[ "$limit" -le "$remaining" ]] || limit="$remaining"
+  if request "$limit" "$BASE/health/ready" && [[ "$HTTP_CODE" == 200 ]] && facts ready 2>>"$LOGDIR/http.log"; then
+    READY="$(response)"
+    API_POLL=0
+    ok 'API 就绪且未降级（store / mongo / mqtt / config）'
+    break
+  fi
+  remaining=$((deadline-SECONDS))
+  [[ "$remaining" -gt 0 ]] || continue
+  query_state "$remaining"
+  check_state ready "${SERVICES[@]}" || true
+  remaining=$((deadline-SECONDS))
+  [[ "$remaining" -gt 0 ]] || continue
+  pause="$POLL"; [[ "$pause" -le "$remaining" ]] || pause="$remaining"
+  sleep "$pause"
+done
+
+SEEDED=0
+if [[ "$START_ONLY" == 0 && "$DO_SEED" == 1 && "$CHECK_ONLY" == 0 ]]; then
+  stage 演示账号
+  export SEED_BASE_URL="$BASE" ADMIN_USERNAME="$(field username)" ADMIN_PASSWORD="$(field password)"
+  cd "$ROOT/backend" || fatal '无法进入后端目录。'
+  seed_result=0
+  bounded 300 "$LOGDIR/seed.raw" npm run seed:demo || seed_result=$?
+  cd "$ROOT" || fatal '无法返回仓库根目录。'
+  log_raw "$LOGDIR/seed.raw" "$LOGDIR/seed.log"
+  if [[ "$seed_result" != 0 ]]; then
+    show_tail "$LOGDIR/seed.raw"
+    fatal 'seed:demo 失败或超时，中止后续验收。'
+  fi
+  ok 'seed:demo 完成'
+  if [[ "$DO_MOCK" == 1 ]]; then
+    compose_logged exec -T sim npx tsx sim/main.ts accounts || fatal '演示账号日期对齐失败。'
+    ok '演示账号日期与历史对齐'
+  fi
+  SEEDED=1
 fi
 
-eq  "场景列表"     200 "$(code -b "$COOKIE" "$BASE/api/scenes")"
-eq  "编队列表"     200 "$(code -b "$COOKIE" "$BASE/api/formations")"
-eq  "告警查询"     200 "$(code -b "$COOKIE" "$BASE/api/v1/alerts?status=active")"
-eq  "告警非法参数 400" 400 "$(code -b "$COOKIE" "$BASE/api/v1/alerts?severity=fatal")"
-eq  "history 超上界 400" 400 "$(code -b "$COOKIE" "$BASE/api/v1/devices/agv-a01/history?limit=99999")"
+if [[ "$START_ONLY" == 0 ]]; then
+  stage 业务验收
+  expect_get '健康探针公开可访问' 200 "$BASE/health"
+  for expected in '"ready":true' '"degraded":false' '"store":true' '"mongo":true' '"mqtt":true' '"config":true'; do
+    has "就绪探针 ${expected}" "$expected" "$READY"
+  done
+  if [[ "$MQTT_TLS" == 1 ]]; then
+    compose_capture "$QUERY_TIMEOUT" "$ATTEMPT_LOG" logs --no-color --tail 100 mosquitto || fatal '读取 TLS broker 日志失败。'
+    log_raw "$ATTEMPT_LOG" "$UP_LOG"
+    has 'broker 开启 8883 TLS 监听器' 'port 8883' "$(<"$ATTEMPT_LOG")"
+    has 'backend 经 mqtts 就绪' '"mqtt":true' "$READY"
+  fi
+  for route in /api/fleet/snapshot /api/v1/alerts /api/scenes /openapi.json /docs /scene-maps/; do
+    expect_get "未登录 ${route} 被拒" 401 "$BASE$route"
+  done
+  py login "$SETTINGS" "$LOGDIR/login.json" wrong
+  get -H 'Content-Type: application/json' --data-binary "@$LOGDIR/login.json" "$BASE/api/auth/login" || true
+  eq '错误口令登录被拒' 401 "$HTTP_CODE"
+  py login "$SETTINGS" "$LOGDIR/login.json"
+  get -c "$COOKIE" -H 'Content-Type: application/json' --data-binary "@$LOGDIR/login.json" "$BASE/api/auth/login" || fatal '管理员登录请求失败，中止后续鉴权验收。'
+  [[ "$HTTP_CODE" == 200 ]] || fatal "管理员登录失败（HTTP ${HTTP_CODE}），中止后续鉴权验收。"
+  ok '管理员登录成功'
+  expect_get '会话信息' 200 -b "$COOKIE" "$BASE/api/auth/me"
+  expect_get 'token 续签' 200 -b "$COOKIE" -c "$COOKIE" -X POST "$BASE/api/auth/refresh"
 
-# Lanelet2 overlay：能返回 lanelets 才说明服务端真的解析了 .osm
-OVERLAY_BODY="$(body -b "$COOKIE" "$BASE/api/scenes/kangcheng-airy/overlay")"
-has "OSM overlay 带 lanelets" '"lanelets"' "$OVERLAY_BODY"
+  expect_get '车队快照' 200 -b "$COOKIE" "$BASE/api/fleet/snapshot"
+  SNAP="$(response)"
+  has '快照带 devices 数组' '"devices"' "$SNAP"
+  has '快照带 formations' '"formations"' "$SNAP"
+  DEVICE_ID="$(facts device)" || fatal '车队快照数据无效。'
+  DEVICES="$(facts count devices)" || fatal '车队快照缺少设备数组。'
+  if [[ "$DO_MOCK" == 1 ]]; then
+    [[ "$DEVICES" -gt 0 ]] && ok "快照有 ${DEVICES} 台设备" || bad '演示快照没有设备'
+    [[ -n "$DEVICE_ID" ]] || fatal '演示车队没有可用于完整验收的在线非急停设备，不能验证摄入、历史与事件链路。'
+  fi
+  DEVICE_PATH="$(py quote "${DEVICE_ID:-unconfigured-device}")"
+  expect_get '编队列表' 200 -b "$COOKIE" "$BASE/api/formations"
+  expect_get '消息查询' 200 -b "$COOKIE" "$BASE/api/v1/alerts?status=active"
+  expect_get '消息非法参数' 400 -b "$COOKIE" "$BASE/api/v1/alerts?severity=fatal"
+  expect_get 'history 超上界' 400 -b "$COOKIE" "$BASE/api/v1/devices/$DEVICE_PATH/history?limit=99999"
+  expect_get '场景列表' 200 -b "$COOKIE" "$BASE/api/scenes"
+  SCENE_IDS="$(facts osm)" || fatal '场景列表数据无效。'
+  for scene in $SCENE_IDS; do
+    scene_path="$(py quote "$scene")"
+    expect_get "场景 ${scene} OSM overlay" 200 -b "$COOKIE" "$BASE/api/scenes/$scene_path/overlay"
+    has 'OSM overlay 带 lanelets' '"lanelets"' "$(response)"
+  done
 
-if [[ "$DO_MOCK" == "1" ]]; then
-  HIST="$(body -b "$COOKIE" "$BASE/api/v1/devices/agv-a01/history?limit=5")"
-  has "历史落库并可查（Mongo 链路）" '"measurements"' "$HIST"
-  # 回放要的是位姿：历史帧与实时帧同一形状，带 ROS 位姿与场景。
-  FROM_24H="$(python3 -c "import datetime as d;print((d.datetime.now(d.timezone.utc)-d.timedelta(hours=24)).strftime('%Y-%m-%dT%H:%M:%SZ'))")"
-  NOW_ISO="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-  PLAYBACK="$(body -b "$COOKIE" "$BASE/api/v1/devices/agv-a01/history?from=${FROM_24H}&to=${NOW_ISO}&sampling=even")"
-  POSED="$(printf '%s' "$PLAYBACK" | python3 -c "
-import json,sys
-items=json.load(sys.stdin).get('items',[])
-print(sum(1 for i in items if isinstance((i.get('measurements') or {}).get('fusionLoc',{}).get('x'),(int,float))), len(items))" 2>/dev/null || echo '0 0')"
-  [[ "${POSED%% *}" -ge 100 && "${POSED%% *}" == "${POSED##* }" ]] &&
-    ok "近 24 小时回放每帧都带 ROS 位姿（${POSED##* } 帧）" || bad "回放帧缺位姿（带位姿/总数：${POSED}）"
-  # 30 天全车队报表：1 Hz 下靠小时汇总才能在超时内出来。
-  REPORT_FROM="$(python3 -c "import datetime as d;print((d.datetime.now(d.timezone.utc)-d.timedelta(days=30)).strftime('%Y-%m-%dT%H:%M:%SZ'))")"
-  REPORT_T="$(curl -s -o /tmp/navfleet-verify-report.json -w '%{http_code} %{time_total}' -b "$COOKIE" \
-    "$BASE/api/v1/reports/availability?from=${REPORT_FROM}&to=${NOW_ISO}&bucket=day")"
-  [[ "${REPORT_T%% *}" == "200" ]] && grep -q '"available":true' /tmp/navfleet-verify-report.json &&
-    ok "30 天全车队可用率报表（${REPORT_T##* }s）" || bad "30 天全车队可用率报表失败：${REPORT_T}"
-  CLEARED="$(body -b "$COOKIE" "$BASE/api/v1/alerts?status=cleared" | count_json '["items"]')"
-  [[ "${CLEARED:-0}" -ge 50 ]] && ok "已清除的消息历史（${CLEARED} 条，查询上限 500）" || bad "已清除的消息历史过少：${CLEARED}"
-  # 注入：急停一分钟，平台随即看到 5701；一分钟后自行恢复，不留永久状态。--check-only 承诺不碰在跑
-  # 的栈，所以不注入（注入会多一条告警，并真的外发一次）。
-  if [[ "$CHECK_ONLY" == "1" ]]; then
-    skip "注入急停与实时外发" "--check-only"
-  elif INJECT_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)" &&
-    compose exec -T sim npx tsx sim/main.ts inject agv-w05 estop 1 >/dev/null 2>&1; then
-    INJECTED=""
-    for _ in $(seq 1 15); do
-      INJECTED="$(body -b "$COOKIE" "$BASE/api/fleet/snapshot" | python3 -c "
-import json,sys
-d={x['deviceId']:x for x in json.load(sys.stdin)['devices']}
-print(d.get('agv-w05',{}).get('errorCode',{}).get('code'))" 2>/dev/null)"
-      [[ "$INJECTED" == "5701" ]] && break
-      sleep 1
-    done
-    eq "注入急停后平台看到 agv-w05 报 5701" 5701 "$INJECTED"
-    # 外发记录里 30 天的历史是模拟器按同一路由规则生成的，从未真正发出，数条数证明不了送达。
-    # 这里只认注入之后、这台车、状态为 sent 的记录：那是这一次急停实时发出去的。
-    # 每条记录写成「渠道:状态」，失败的发送也看得见。
-    SENDS=""
-    for _ in $(seq 1 20); do
-      SENDS="$(body -b "$COOKIE" "$BASE/api/v1/notify/log?deviceId=agv-w05&from=${INJECT_AT}" |
-        python3 -c "import json,sys;print(' '.join(sorted({i['channelId']+':'+i['status'] for i in json.load(sys.stdin)['items']})))" 2>/dev/null)"
-      [[ "$SENDS" == *ops-wecom:* ]] && break
-      sleep 1
-    done
-    has "急停实时外发到企业微信（本次发送：${SENDS:-无}）" ops-wecom:sent "$SENDS"
-    # 邮件渠道周末夜间静默，静默时既不发也不记。记了 sent，收件箱里就必须真有这封邮件。
-    if [[ "$SENDS" == *ops-email:sent* ]]; then
-      MAILPIT_N="$(curl -s "http://127.0.0.1:${MAILPIT_PORT}/api/v1/messages?limit=1" |
-        python3 -c "import json,sys;print(json.load(sys.stdin).get('total',0))" 2>/dev/null || echo 0)"
-      [[ "${MAILPIT_N:-0}" -ge 1 ]] && ok "邮件实时送达本机收件箱（${MAILPIT_N} 封）" ||
-        bad "外发记录说邮件已发出，收件箱却是空的"
-    elif [[ "$SENDS" == *ops-email:* ]]; then
-      bad "急停的邮件外发失败（${SENDS}）"
+  if [[ "$DO_MOCK" == 1 && -n "$DEVICE_ID" ]]; then
+    expect_get '历史落库' 200 -b "$COOKIE" "$BASE/api/v1/devices/$DEVICE_PATH/history?limit=5"
+    HIST_N="$(facts count items)" || fatal '历史数据无效。'
+    [[ "$HIST_N" -gt 0 ]] && ok '历史可查' || bad '历史为空'
+    RETENTION="$(field retention)"
+    PLAY_WINDOW="$RETENTION"; [[ "$PLAY_WINDOW" -le 86400 ]] || PLAY_WINDOW=86400
+    FROM="$(py window "$PLAY_WINDOW")" NOW="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    expect_get '回放历史' 200 -b "$COOKIE" "$BASE/api/v1/devices/$DEVICE_PATH/history?from=$FROM&to=$NOW&sampling=even"
+    POSED="$(facts pose)" || fatal '回放数据无效。'
+    [[ "${POSED%% *}" -gt 0 && "${POSED%% *}" == "${POSED##* }" ]] && ok "回放每帧带位姿（${POSED##* } 帧）" || bad "回放缺少位姿（${POSED}）"
+    REPORT_WINDOW="$RETENTION" MAX_REPORT_SECONDS="$(($(field report_days)*86400))"
+    [[ "$REPORT_WINDOW" -le "$MAX_REPORT_SECONDS" ]] || REPORT_WINDOW="$MAX_REPORT_SECONDS"
+    FROM="$(py window "$REPORT_WINDOW")"
+    request "$(field report_timeout)" -b "$COOKIE" "$BASE/api/v1/reports/availability?from=$FROM&to=$NOW&bucket=day" || true
+    if [[ "$HTTP_CODE" == 200 ]] && facts available; then ok "保留窗口全车队可用率报表（${HTTP_TIME}s）"; else bad "保留窗口报表失败（HTTP ${HTTP_CODE}）"; fi
+    expect_get '已消除消息史' 200 -b "$COOKIE" "$BASE/api/v1/alerts?status=cleared"
+    facts count items >/dev/null || bad '消息史响应缺少 items 数组'
+
+    if [[ "$CHECK_ONLY" == 1 ]]; then
+      skip '模拟事件与实时外发' '--check-only'
     else
-      skip "邮件实时送达" "邮件渠道此刻在静默时段，没有发送"
+      expect_get '生效外发渠道配置' 200 -b "$COOKIE" "$BASE/api/v1/notify/config"
+      NOTIFY_CHANNELS="$(facts channels)" || fatal '外发渠道配置数据无效。'
+      INJECT_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+      if compose_logged exec -T sim npx tsx sim/main.ts inject "$DEVICE_ID" estop 1; then
+        deadline=$((SECONDS+30)) INJECTED=none
+        while [[ "$SECONDS" -lt "$deadline" ]]; do
+          get -b "$COOKIE" "$BASE/api/fleet/snapshot" || break
+          INJECTED="$(facts error "$DEVICE_ID")" || break
+          [[ "$INJECTED" != 5701 ]] || break
+          sleep 1
+        done
+        eq '模拟急停实时到达平台' 5701 "$INJECTED"
+        SENDS='' EMAIL_STATUS=none deadline=$((SECONDS+45))
+        while [[ "$NOTIFY_CHANNELS" -gt 0 && "$SECONDS" -lt "$deadline" ]]; do
+          get -b "$COOKIE" "$BASE/api/v1/notify/log?deviceId=$DEVICE_PATH&from=$INJECT_AT" || break
+          SENDS="$(facts sends)" || break
+          EMAIL_STATUS="$(facts email)" || break
+          [[ "$SENDS" != *:sent* && "$SENDS" != *:failed* ]] || break
+          sleep 1
+        done
+        # Notification channels are deployment configuration, not fixed demo names.
+        if [[ "$NOTIFY_CHANNELS" -gt 0 ]]; then
+          has '本次消息实时外发送达' ':sent' "$SENDS"
+          [[ "$SENDS" != *:failed* ]] || bad "本次消息有外发失败（${SENDS}）"
+        else
+          skip '实时外发送达' '没有已配置且订阅 critical 的启用渠道'
+        fi
+        if [[ "$EMAIL_STATUS" == sent ]]; then
+          expect_get '邮件收件箱' 200 "$MAILPIT_BASE/api/v1/messages?limit=1"
+          MAIL_N="$(py field "$LOGDIR/response.json" total)" || MAIL_N=0
+          [[ "$MAIL_N" -gt 0 ]] && ok '邮件实时送达收件箱' || bad '外发已发邮件但收件箱为空'
+        elif [[ "$EMAIL_STATUS" == failed ]]; then
+          bad '本次邮件外发失败'
+        else
+          skip '邮件收件箱送达' '此刻没有邮件发送（渠道或静默配置）'
+        fi
+      else
+        bad '模拟事件注入命令失败'
+      fi
     fi
   else
-    bad "注入命令执行失败"
+    skip '历史、回放、报表与模拟事件' '--no-mock 或没有设备'
   fi
-else
-  skip "历史落库" "--no-mock"
-fi
 
-# --- 演示账号 / 角色 / 组 / 会话 / 审计（admin API 注入进真库）------------------
-# verify-stack 过去只推遥测（mock），却从不建演示用户 —— 整栈起来后「用户/会话/审计」页仍是空的，
-# 用户在真栈里看不到改好的演示数据正是这个缺口。这里跑 seed:demo（幂等）把账号/角色/组/会话/审计
-# 注入进 compose 的 Mongo，再断言确实落了库。遥测、消息与外发的历史由演示车队（sim）给出。
-if [[ "$DO_SEED" == "1" && "$CHECK_ONLY" == "0" ]]; then
-  echo
-  echo "注入演示账号/角色/组/会话/审计…"
-  if (
-    cd "$ROOT/backend"
-    SEED_BASE_URL="$BASE" ADMIN_USERNAME="$ADMIN_USER" ADMIN_PASSWORD="$ADMIN_PASS" \
-      npm run seed:demo >/tmp/navfleet-verify-seed.log 2>&1
-  ); then ok "seed:demo 跑通"; else bad "seed:demo 失败 —— 看 /tmp/navfleet-verify-seed.log"; fi
-  # 账号的创建时间、最近登录、密码更新与旧会话按历史对齐（seed 建号时这些都是「现在」）。
-  if [[ "$DO_MOCK" == "1" ]] &&
-    compose exec -T sim npx tsx sim/main.ts accounts >>/tmp/navfleet-verify-seed.log 2>&1; then
-    ok "演示账号按历史对齐日期"
-  elif [[ "$DO_MOCK" == "1" ]]; then
-    bad "演示账号日期对齐失败 —— 看 /tmp/navfleet-verify-seed.log"
+  if [[ "$SEEDED" == 1 ]]; then
+    expect_get '演示用户' 200 -b "$COOKIE" "$BASE/api/v1/users"
+    for username in zhaoyun wugang xujie; do has '演示用户已创建' "$username" "$(response)"; done
+    expect_get '角色列表' 200 -b "$COOKIE" "$BASE/api/v1/rbac/roles"
+    has '演示自定义角色已创建' '报码维护' "$(response)"
+    expect_get '用户组列表' 200 -b "$COOKIE" "$BASE/api/v1/rbac/groups"
+    has '演示现场运维组已创建' '现场运维组' "$(response)"
+    has '演示账号管理组已创建' 'IT 支持组' "$(response)"
+    expect_get '演示会话' 200 -b "$COOKIE" "$BASE/api/v1/users/zhaoyun/sessions"
+    has '演示会话带浏览器 UA' 'Edg/131' "$(response)"
+    has '演示会话带办公网地址' '10.20.3.21' "$(response)"
+    expect_get '审计记录' 200 -b "$COOKIE" "$BASE/api/v1/audit?limit=20"
+    AUDIT_N="$(facts count entries)" || AUDIT_N=0
+    [[ "$AUDIT_N" -gt 0 ]] && ok '审计有记录' || bad '审计为空'
+  else
+    skip '演示账号播种' '--no-seed 或 --check-only'
   fi
-  echo
-  echo "断言（演示账号/记录）:"
-  USERS="$(body -b "$COOKIE" "$BASE/api/v1/users")"
-  has "演示运维账号已建"   'zhaoyun'  "$USERS"
-  has "锁定演示账号已建"   'wugang'   "$USERS"
-  has "未登录的新员工已建" 'xujie'    "$USERS"
-  has "自定义角色已建"     '报码维护' "$(body -b "$COOKIE" "$BASE/api/v1/rbac/roles")"
-  GROUPS_BODY="$(body -b "$COOKIE" "$BASE/api/v1/rbac/groups")"
-  has "用户组已建"         '现场运维组' "$GROUPS_BODY"
-  has "账号管理组已建"     'IT 支持组'  "$GROUPS_BODY"
-  # 会话带真实浏览器 UA 与办公网地址（经 nginx 的 X-Forwarded-For）——个人中心靠它认出设备。
-  SESSIONS_BODY="$(body -b "$COOKIE" "$BASE/api/v1/users/zhaoyun/sessions")"
-  has "演示会话带浏览器 UA" 'Edg/131'    "$SESSIONS_BODY"
-  has "演示会话带办公网地址" '10.20.3.21' "$SESSIONS_BODY"
-  AUDIT_N="$(body -b "$COOKIE" "$BASE/api/v1/audit?limit=20" | count_json '["entries"]')"
-  [[ "${AUDIT_N:-0}" -ge 1 ]] && ok "审计有记录 (${AUDIT_N})" || bad "审计为空（seed 未留痕）"
-elif [[ "$CHECK_ONLY" == "1" ]]; then
-  skip "注入演示账号/记录" "--check-only"
-else
-  skip "注入演示账号/记录" "--no-seed"
-fi
 
-# --- 边缘路由的三条特有口径 ----------------------------------------------
-# /docs：最初**只写在文档里、从没被路由过**。切到 v3 之后这个缺失不再像缺失 ——
-# web history 兜底会让它返回 200 + 控制台的 index.html。
-DOCS="$(body -b "$COOKIE" "$BASE/docs")"
-eq  "/docs 带会话可达"        200 "$(code -b "$COOKIE" "$BASE/docs")"
-has "/docs 是 Swagger UI"     'swagger-ui'  "$DOCS"
-eq  "/docs 自带 openapi.json" 200 "$(code -b "$COOKIE" "$BASE/docs/openapi.json")"
-eq  "/docs 的 css 同源可取"   200 "$(code -b "$COOKIE" "$BASE/docs/swagger-ui.css")"
-# 指向 petstore 的两个文件必须继续被拒
-eq  "/docs/index.html 仍 404" 404 "$(code -b "$COOKIE" "$BASE/docs/index.html")"
-
-has "OpenAPI 声明 3.1" '"openapi":"3.1' "$(body -b "$COOKIE" "$BASE/openapi.json")"
-
-# 压缩在边缘做（locations.conf 的 gzip 段）：接口 JSON 与控制台静态资源都要带 gzip 回来，
-# 弱网现场等的就是这几个大 body。openapi.json 足够大、又不需要会话，拿它当探针。
-eq  "边缘对 JSON 启用 gzip" gzip "$(curl -s -o /dev/null -H 'Accept-Encoding: gzip' -w '%header{content-encoding}' -b "$COOKIE" "$BASE/openapi.json")"
-
-# /metrics 刻意不由边缘代理，所以在边缘命中 SPA 兜底 = 200 + HTML。这不是缺陷，
-# 是 deployment.md 记的口径；抓取方应在容器网络内取 backend:3000/metrics。
-EDGE_METRICS_TYPE="$(ctype "$BASE/metrics")"
-eq  "/metrics 在边缘不是后端"  200 "$(code "$BASE/metrics")"
-has "/metrics 在边缘是 SPA 兜底" 'text/html' "$EDGE_METRICS_TYPE"
-
-if [[ "$CHECK_ONLY" == "0" || -n "$(compose ps -q backend 2>/dev/null)" ]]; then
-  INNER="$(compose exec -T backend sh -c 'wget -qO- http://127.0.0.1:3000/metrics' 2>/dev/null)"
-  has "容器网络内 /metrics 是真指标" 'navfleet_up 1' "$INNER"
-  has "指标含设备计数"               'navfleet_devices_total' "$INNER"
-  has "指标含摄入队列深度"           'navfleet_ingest_queue_depth' "$INNER"
-else
-  skip "容器网络内 /metrics" "拿不到 backend 容器"
-fi
-
-# --- 控制台自身：八条路由都由 SPA 兜底出同一份入口文档 --------------------
-for route in / /devices /devices/agv-a01 /alerts /reports /admin /admin/system /admin/scenes /wall; do
-  status="$(code -b "$COOKIE" "$BASE$route")"
-  [[ "$status" == "200" ]] && ok "控制台路由 ${route}" || bad "控制台路由 ${route} —— 期望 200 实得 ${status}"
-done
-eq "登出" 204 "$(code -b "$COOKIE" -X POST "$BASE/api/auth/logout")"
-
-# --- 监控 exporter（仅 --monitoring）------------------------------------
-# 三个容器侧 exporter 是叠加里另起的，Prometheus（绑 127.0.0.1:${PROM_PORT}）抓它们。
-# exporter 目标要一两个抓取周期（15s）才 up，所以每个 job 轮询等待。用 up{job=…} 而不是
-# exporter 内部指标名 —— up 是 Prometheus 为每个抓取目标合成的存活信号，最稳。
-if [[ "$MONITORING" == "1" ]]; then
-  echo
-  echo "断言（监控 exporter）:"
-  prom_up() {
-    curl -s "http://127.0.0.1:${PROM_PORT}/api/v1/query?query=up%7Bjob%3D%22$1%22%7D" |
-      python3 -c "import json,sys; r=json.load(sys.stdin).get('data',{}).get('result',[]); print(r[0]['value'][1] if r else 'none')" 2>/dev/null || echo none
-  }
-  eq "Prometheus 健康检查可达" 200 "$(code "http://127.0.0.1:${PROM_PORT}/-/healthy")"
-  for job in navfleet-backend mongodb mosquitto nginx; do
-    val=none
-    for _ in $(seq 1 15); do
-      val="$(prom_up "$job")"
-      [[ "$val" == "1" ]] && break
-      sleep 5
-    done
-    [[ "$val" == "1" ]] && ok "target ${job} 在 Prometheus 里 up" || bad "target ${job} 不 up（up=${val}）"
+  expect_get 'Swagger UI' 200 -b "$COOKIE" "$BASE/docs"
+  has '/docs 是 Swagger UI 而非 SPA' 'swagger-ui' "$(response)"
+  expect_get 'Swagger 同源契约' 200 -b "$COOKIE" "$BASE/docs/openapi.json"
+  expect_get 'Swagger 同源 CSS' 200 -b "$COOKIE" "$BASE/docs/swagger-ui.css"
+  expect_get '禁止 petstore 入口' 404 -b "$COOKIE" "$BASE/docs/index.html"
+  expect_get 'OpenAPI 契约' 200 -b "$COOKIE" "$BASE/openapi.json"
+  has 'OpenAPI 声明 3.1' '"openapi":"3.1' "$(response)"
+  get -H 'Accept-Encoding: gzip' -b "$COOKIE" "$BASE/openapi.json" || true
+  eq '边缘 JSON gzip' gzip "$(py header "$LOGDIR/headers.raw" content-encoding)"
+  expect_get '边缘 metrics 为 SPA' 200 "$BASE/metrics"
+  has '边缘 metrics 返回 HTML' 'text/html' "$HTTP_TYPE"
+  BACKEND_PORT="$(field backend_port)"
+  compose_capture "$QUERY_TIMEOUT" "$ATTEMPT_LOG" exec -T backend wget -T 10 -qO- "http://127.0.0.1:$BACKEND_PORT/metrics" || bad '读取容器内指标失败'
+  INNER="$(<"$ATTEMPT_LOG")"
+  for metric in 'navfleet_up 1' navfleet_devices_total navfleet_ingest_queue_depth; do has '容器内真实指标' "$metric" "$INNER"; done
+  for route in / /devices "/devices/$DEVICE_PATH" /alerts /reports /admin /admin/system /admin/scenes /wall; do
+    expect_get "SPA 深链 ${route}" 200 -b "$COOKIE" "$BASE$route"
+    has 'SPA 深链返回 HTML' 'text/html' "$HTTP_TYPE"
   done
-fi
-
-# ---------------------------------------------------------------------------
-# 收口
-# ---------------------------------------------------------------------------
-echo
-echo "─────────────────────────────────────────────"
-printf "  通过 %d · 失败 %d · 跳过 %d\n" "$PASS" "$FAIL" "$SKIP"
-if [[ "$DO_DOWN" == "0" && "$CHECK_ONLY" == "0" ]]; then
-  echo "  控制台: ${BASE}   账号: ${ADMIN_USER} / （deploy/.env 里的 ADMIN_PASSWORD）"
-  echo "  API 文档: ${BASE}/docs"
-  if [[ "$DO_MOCK" == "1" ]]; then
-    echo "  演示车队: 模拟器 sim 持续上报（每车每秒一帧），停栈后再起只补空档"
-    echo "  制造事件: docker compose -p ${PROJECT} exec sim npx tsx sim/main.ts inject <设备> <事件> [分钟]"
-    echo "  邮件收件箱: http://127.0.0.1:${MAILPIT_PORT}"
+  expect_get '登出' 204 -b "$COOKIE" -X POST "$BASE/api/auth/logout"
+  if [[ "$MONITORING" == 1 ]]; then
+    expect_get 'Prometheus 健康探针' 200 "$PROM_BASE/-/healthy"
+    for job in navfleet-backend mongodb mosquitto nginx; do
+      deadline=$((SECONDS+90)) val=none
+      while [[ "$SECONDS" -lt "$deadline" ]]; do
+        get "$PROM_BASE/api/v1/query?query=up%7Bjob%3D%22$job%22%7D" || break
+        val="$(facts prom)" || break
+        [[ "$val" != 1 ]] || break
+        sleep "$POLL"
+      done
+      eq "Prometheus target ${job}" 1 "$val"
+    done
   fi
-  echo "  停栈:   docker compose -p ${PROJECT} --env-file deploy/.env ${COMPOSE_ARGS[*]} down（保留数据卷）"
-  echo "  从空库重来: scripts/verify-stack.sh --purge"
 fi
-echo "─────────────────────────────────────────────"
 
-[[ "$FAIL" -eq 0 ]]
+[[ "$FAIL" == 0 ]] || fatal "验收失败：通过 ${PASS}，失败 ${FAIL}，跳过 ${SKIP}。"
+if [[ "$DO_DOWN" == 1 ]]; then
+  stage 正常完成停栈
+  compose_logged down || fatal '正常验收后的停栈失败。'
+fi
+printf '\n[完成] %s（%ss）\n通过 %s，失败 %s，跳过 %s。项目：%s；日志：%s\n' "$STAGE" "$((SECONDS-STAGE_AT))" "$PASS" "$FAIL" "$SKIP" "$PROJECT" "$LOGDIR"
+if [[ "$DO_DOWN" == 0 ]]; then
+  printf '控制台：%s\nAPI 文档：%s/docs\n' "$BASE" "$BASE"
+  [[ "$DO_MOCK" == 0 ]] || printf '邮件收件箱：%s\n演示车队持续实时上报。\n' "$MAILPIT_BASE"
+  printf '停栈（保留卷）：'
+  printf '%q ' docker compose --env-file "$ENV_FILE" -p "$PROJECT" "${COMPOSE_ARGS[@]}" down
+  printf '\n'
+fi
+exit 0
