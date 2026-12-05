@@ -135,9 +135,10 @@ def state_check(file, purpose, services):
             if item and item["state"] not in ("exited", "created"):
                 return 1
             continue
+        recovering = purpose == "platform-recovering" and service in ("backend", "frontend", "nginx")
         if item and (item["state"] in ("restarting", "dead", "paused", "removing")
-                     or item["state"] == "exited" and item["exit"] != 0
-                     or item["health"] == "unhealthy"):
+                     or item["state"] == "exited" and (item["exit"] != 0 or purpose == "platform-recovering")
+                     or item["health"] == "unhealthy" and not (recovering and item["state"] == "running")):
             print(f"{service} 异常：{item['state']} / {item['health']} / exit={item['exit']}")
             return 3
         if not item or not item["ready"]:
@@ -200,6 +201,11 @@ def run(timeout, outfile, command):
 
 def facts(file, mode, args):
     data = load(file)
+    if mode == "ready-response":
+        checks = data.get("checks", {}) if isinstance(data, dict) else {}
+        return 0 if isinstance(data, dict) and isinstance(checks, dict) and all(
+            isinstance(data.get(name), bool) for name in ("ready", "degraded")) and all(
+            isinstance(checks.get(name), bool) for name in ("store", "mongo", "mqtt", "config")) else 1
     if mode == "ready":
         checks = data.get("checks", {}) if isinstance(data, dict) else {}
         if not isinstance(checks, dict):
@@ -238,6 +244,16 @@ def facts(file, mode, args):
     return 0
 
 
+def html(file, content_type=None):
+    text = Path(file).read_text(errors="replace")
+    if content_type is None:
+        # wget -S combines response headers and the body in the private capture.
+        types = re.findall(r"^\s*Content-Type:\s*([^\r\n]+)", text, re.I | re.M)
+        content_type = types[-1] if types else ""
+    return 0 if content_type.split(";", 1)[0].strip().lower() == "text/html" and re.search(
+        r"<html\b[^>]*>.*</html\s*>", text, re.I | re.S) else 1
+
+
 def main():
     op, *args = sys.argv[1:]
     if op == "run":
@@ -251,6 +267,10 @@ def main():
         states(*args)
     elif op == "check":
         return state_check(args[0], args[1], args[2:])
+    elif op == "id":
+        print((load(args[0]).get(args[1]) or {}).get("id", ""))
+    elif op == "html":
+        return html(*args)
     elif op == "sim":
         item = load(args[0]).get("sim")
         if len(args) > 1:

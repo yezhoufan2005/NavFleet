@@ -226,14 +226,20 @@ scripts/verify-stack.sh --down                       # 正常完成后停栈，�
 不会因为重复运行脚本而重新开始。需要更新挂载文件或明确重建容器时使用 `--recreate`；
 它也不能打断正在进行的首次回填。
 
+更新前后端不需要靠 `--recreate` 刷新代理地址。nginx 通过 Docker DNS 动态跟踪两个上游；
+脚本先等上游就绪，再检查入口。存活 nginx 的上游容器更换，或代理失败而 nginx 内直连两个上游均健康时，
+会先检查 nginx 配置，成功后至多优雅重载一次。健康且未变化的重复启动不会重载。
+重载切换与健康状态更新使用剩余就绪预算等待，不在首个 502 或短暂 unhealthy 时立即退出；
+配置错误、容器退出、关键依赖失败和模拟器拒绝回填仍会报错，不自动重启全栈或清卷。
+
 首次演示启动需要生成保留窗口内的历史并计算小时汇总，这部分是真实的数据处理，不是固定等待。
 缩短重复启动的时间主要依靠复用健康服务、缓存镜像和减少轮询开销，不会删除或缩减默认历史。
 脚本输出各阶段耗时和独立日志路径，以便判断是在构建、回填还是服务等待阶段。
 
-`--check-only` 不构建、不重建、不播种账号，也不注入模拟事件，但鉴权验收会产生会话及审计记录。
-`--start-only` 不执行业务验收，仍等待历史、服务和就绪检查。
-所有模式在播种或鉴权验收前都会读取公开的 `/health/ready`，等待 store、MongoDB、MQTT 和配置全部就绪；
-仅有容器 healthy 或 HTTP 200 不足以判定启动完成。
+`--check-only` 不构建、不重建、不重载 nginx、不播种账号，也不注入模拟事件，但鉴权验收会产生会话及审计记录。
+`--start-only` 不执行业务验收，仍等待历史、服务和入口就绪。
+所有模式在播种或鉴权验收前都会读取公开的 `/health/ready`，等待 store、MongoDB、MQTT 和配置全部就绪，
+并确认首页返回 HTML；仅有容器 healthy 或 HTTP 200 不足以判定启动完成。
 失败或 Ctrl-C 时保留容器和历史，便于恢复及排查，不自动执行 `--down`。
 `--fresh` 删除容器但保留卷；`--purge` 会删除项目的数据卷，需确认准确项目名，不能用作普通重试。
 已停止的模拟器因回填状态损坏而拒绝启动时，可在确认接受历史丢失后显式使用 `--purge` 恢复；
@@ -477,12 +483,16 @@ VITE_AMAP_SECURITY_JS_CODE=你的安全密钥
 前端构建时会把这两个值写入静态资源，所以修改后需要重新构建：
 
 ```bash
-docker compose --env-file deploy/.env -f deploy/docker-compose.yml up -d --build web nginx
+docker compose --env-file deploy/.env -f deploy/docker-compose.yml up -d --build frontend nginx
 ```
 
 ## 9. Nginx 路由
 
-`deploy/nginx/default.conf` 负责：
+HTTP 入口 `default.conf` 和 TLS 入口共用 `locations.conf` 路由表与 `upstreams.conf` 上游定义。
+上游使用独立共享 zone，通过 Docker DNS `127.0.0.11` 动态解析，缓存有效期和解析超时均为 5 秒；
+后端、前端容器更换地址后不必重建 nginx。代理健康检查同时覆盖后端存活探针和前端首页。
+
+路由表负责：
 
 - `/` 代理到 `frontend` 容器（并注入 SPA 安全响应头与高德地图作用域的 CSP）。
 - `/api/` 代理到后端（边缘限流 ~30r/s）。

@@ -77,7 +77,7 @@ LOGDIR="$(mktemp -d "${TMPDIR:-/tmp}/navfleet-verify.XXXXXX")" || exit 1
 CONFIG="$LOGDIR/config.json" SETTINGS="$LOGDIR/settings.json" STATE="$LOGDIR/state.json"
 COOKIE="$LOGDIR/cookies" UP_LOG="$LOGDIR/startup.log" ATTEMPT_LOG="$LOGDIR/attempt.raw"
 LOCK="/tmp/navfleet-verify-${PROJECT}.lock"
-LOCKED=0 STAGE=预检 STAGE_AT=$SECONDS ACTIVE_PID='' ACTIVE_LOG=''
+LOCKED=0 STAGE=预检 STAGE_AT=$SECONDS ACTIVE_PID='' ACTIVE_LOG='' PLATFORM_DEADLINE=''
 py() { python3 -I "$HELPER" "$@"; }
 bounded() {
   local result=0
@@ -113,7 +113,7 @@ trap 'exit 143' TERM
 stage() {
   printf '[完成] %s（%ss）\n' "$STAGE" "$((SECONDS-STAGE_AT))"
   STAGE="$1" STAGE_AT=$SECONDS
-  printf '\n[开始] %s\n' "$STAGE"
+  printf '[开始] %s\n' "$STAGE"
 }
 fatal() { printf '%s\n' "$1" | tee -a "$UP_LOG" >&2; exit "${2:-1}"; }
 ok() { printf '  通过 %s\n' "$1"; PASS=$((PASS+1)); }
@@ -213,12 +213,17 @@ check_state() {
   local result=0
   py check "$STATE" "$@" || result=$?
   if [[ "$result" == 3 ]]; then
-    if [[ "$DO_MOCK" == 1 || -n "$(py sim "$STATE" id)" ]]; then sim_logs; fi
+    local limit="$QUERY_TIMEOUT" id
+    if [[ -n "$PLATFORM_DEADLINE" ]]; then
+      recovery_budget
+      [[ "$limit" -le "$remaining" ]] || limit="$remaining"
+    fi
+    if [[ "$DO_MOCK" == 1 || -n "$(py sim "$STATE" id)" ]]; then sim_logs "$limit"; fi
     # OOM is not exposed by compose ps; inspect only after detecting a crash, not each poll.
-    local id
     id="$(py sim "$STATE" id)"
     if [[ -n "$id" ]]; then
-      bounded "$QUERY_TIMEOUT" "$LOGDIR/oom.raw" docker inspect --format '{{.State.OOMKilled}} {{.State.ExitCode}}' "$id" || true
+      if [[ -n "$PLATFORM_DEADLINE" ]]; then recovery_budget; limit="$remaining"; fi
+      bounded "$limit" "$LOGDIR/oom.raw" docker inspect --format '{{.State.OOMKilled}} {{.State.ExitCode}}' "$id" || true
       log_raw "$LOGDIR/oom.raw" "$UP_LOG"
       [[ "$(<"$LOGDIR/oom.raw")" != true* ]] || printf '模拟器发生 OOM。\n' >&2
     fi
@@ -309,6 +314,138 @@ preflight_failed() {
   exit 1
 }
 
+# Every request has a deadline. Responses are reused for status, body, headers and timing.
+API_POLL=0
+request() {
+  local timeout="$1" result=0
+  shift
+  : >"$LOGDIR/response.json"
+  : >"$LOGDIR/headers.raw"
+  ACTIVE_LOG="$LOGDIR/http.raw"
+  curl --disable --noproxy '*' --silent --show-error --connect-timeout 5 --max-time "$timeout" \
+    -D "$LOGDIR/headers.raw" -o "$LOGDIR/response.json" -w '%{http_code} %{time_total} %{content_type}' \
+    "$@" >"$LOGDIR/http-meta.raw" 2>"$LOGDIR/http.raw" &
+  ACTIVE_PID=$!
+  wait "$ACTIVE_PID" || result=$?
+  ACTIVE_PID=''
+  HTTP_META="$(<"$LOGDIR/http-meta.raw")"
+  printf '%s\n' "$HTTP_META" >>"$LOGDIR/http.log"
+  HTTP_CODE="${HTTP_META%% *}"
+  HTTP_REST="${HTTP_META#* }" HTTP_TIME="${HTTP_META#* }"
+  HTTP_TIME="${HTTP_TIME%% *}" HTTP_TYPE="${HTTP_REST#* }"
+  if [[ "$result" != 0 ]]; then
+    log_raw "$LOGDIR/http.raw" "$LOGDIR/http.log"
+    [[ "$API_POLL" == 1 ]] || bad "HTTP 请求失败或超时（curl ${result}）"
+    HTTP_CODE=000
+    return 1
+  fi
+}
+get() { request "$HTTP_TIMEOUT" "$@"; }
+response() { [[ ! -f "$LOGDIR/response.json" ]] || python3 -I -c 'import pathlib,sys; print(pathlib.Path(sys.argv[1]).read_text())' "$LOGDIR/response.json"; }
+facts() { py facts "$LOGDIR/response.json" "$@"; }
+expect_get() { local label="$1" expected="$2"; shift 2; get "$@" || true; eq "$label" "$expected" "$HTTP_CODE"; }
+
+recovery_budget() {
+  remaining=$((PLATFORM_DEADLINE-SECONDS))
+  [[ "$remaining" -gt 0 ]] || fatal "API 就绪等待超过 ${READY_TIMEOUT}s（HTTP ${HTTP_CODE:-未响应}）；依赖未全部就绪、代理或首页异常，未播种或登录。"
+}
+proxy_request() {
+  local limit
+  recovery_budget
+  limit="$HTTP_TIMEOUT"; [[ "$limit" -le "$remaining" ]] || limit="$remaining"
+  request "$limit" "$1"
+}
+proxy_ready() {
+  PROXY_FAILED=0
+  proxy_request "$BASE/health/ready" || return 1
+  if [[ "$HTTP_CODE" != 200 ]]; then
+    [[ "$HTTP_CODE" == 000 ]] || PROXY_FAILED=1
+    return 1
+  fi
+  # A well-formed degraded backend response is not evidence of stale proxy addresses.
+  if ! facts ready 2>>"$LOGDIR/http.log"; then
+    facts ready-response 2>>"$LOGDIR/http.log" || PROXY_FAILED=1
+    return 1
+  fi
+  READY="$(response)"
+  proxy_request "$BASE/" || return 1
+  if [[ "$HTTP_CODE" != 200 ]] || ! py html "$LOGDIR/response.json" "$HTTP_TYPE" 2>>"$LOGDIR/http.log"; then
+    [[ "$HTTP_CODE" == 000 ]] || PROXY_FAILED=1
+    return 1
+  fi
+}
+proxy_command() {
+  local id="$1" result=0
+  shift
+  recovery_budget
+  bounded "$remaining" "$ATTEMPT_LOG" docker exec "$id" "$@" || result=$?
+  log_raw "$ATTEMPT_LOG" "$UP_LOG"
+  return "$result"
+}
+direct_upstreams_ready() {
+  local id="$1" limit
+  recovery_budget
+  limit="$HTTP_TIMEOUT"; [[ "$limit" -le "$remaining" ]] || limit="$remaining"
+  proxy_command "$id" wget -T "$limit" -qO- "http://backend:$(field backend_port)/health/ready" &&
+    py facts "$ATTEMPT_LOG" ready 2>>"$UP_LOG" || return 1
+  recovery_budget
+  limit="$HTTP_TIMEOUT"; [[ "$limit" -le "$remaining" ]] || limit="$remaining"
+  proxy_command "$id" wget -T "$limit" -qO- -S 'http://frontend:8080/' &&
+    py html "$ATTEMPT_LOG" 2>>"$UP_LOG"
+}
+platform_state() {
+  local purpose=ready
+  [[ "$CHECK_ONLY" == 1 ]] || purpose=platform-recovering
+  recovery_budget
+  query_state "$remaining"
+  ALL_READY=0
+  check_state "$purpose" "${SERVICES[@]}" && ALL_READY=1
+  # Never diagnose or signal a proxy while a simulator is catching up or refusing history.
+  if [[ "$DO_MOCK" == 1 || -n "$(py sim "$STATE" id)" ]]; then
+    recovery_budget
+    sim_logs "$remaining"
+    check_state "$purpose" sim || return 1
+  fi
+  check_state "$purpose" "${DEPENDENCIES[@]}" || return 1
+  py check "$STATE" "$purpose" backend frontend
+}
+wait_platform() {
+  local id changed proxy_ok pause attempted=0
+  API_POLL=1
+  while :; do
+    if platform_state; then
+      id="$(py id "$STATE" nginx)"
+      changed=0 proxy_ok=0
+      if [[ -n "$BEFORE_BACKEND" && -n "$(py id "$STATE" backend)" && "$BEFORE_BACKEND" != "$(py id "$STATE" backend)" ]] ||
+        [[ -n "$BEFORE_FRONTEND" && -n "$(py id "$STATE" frontend)" && "$BEFORE_FRONTEND" != "$(py id "$STATE" frontend)" ]]; then changed=1; fi
+      proxy_ready && proxy_ok=1
+      if [[ "$CHECK_ONLY" == 0 && "$attempted" == 0 && -n "$BEFORE_NGINX" && "$id" == "$BEFORE_NGINX" ]] &&
+        [[ "$changed" == 1 || "$PROXY_FAILED" == 1 ]] && direct_upstreams_ready "$id"; then
+        attempted=1
+        proxy_command "$id" nginx -t || { show_tail "$ATTEMPT_LOG"; fatal 'nginx 配置校验失败或超时，未重载；保留现场。'; }
+        # Pin the signal to the surviving container, not a replacement created by another operator.
+        if platform_state && [[ "$(py id "$STATE" nginx)" == "$id" ]]; then
+          proxy_command "$id" nginx -s reload || { show_tail "$ATTEMPT_LOG"; fatal 'nginx 优雅重载失败或超时；保留现场。'; }
+          printf '已校验并优雅重载存活的 nginx，等待代理恢复。\n'
+        fi
+        proxy_ok=0
+      fi
+      if [[ "$proxy_ok" == 1 && "$ALL_READY" == 1 ]]; then
+        recovery_budget
+        API_POLL=0
+        ok 'API 就绪且未降级（store / mongo / mqtt / config）'
+        ok '控制台首页返回 HTML（Content-Type / 页面内容）'
+        PLATFORM_DEADLINE=''
+        return 0
+      fi
+    fi
+    recovery_budget
+    pause="$POLL"; [[ "$pause" -le "$remaining" ]] || pause="$remaining"
+    sleep "$pause"
+  done
+}
+BEFORE_NGINX='' BEFORE_BACKEND='' BEFORE_FRONTEND=''
+
 if [[ "$CHECK_ONLY" == 0 ]]; then
   if [[ "$NO_BUILD" == 0 ]]; then
     printf '构建依据 HEAD：'; git -C "$ROOT" log --oneline -1 2>/dev/null || true
@@ -372,68 +509,27 @@ if [[ "$CHECK_ONLY" == 0 ]]; then
   stage 平台就绪
   PLATFORM_FORCE=(--no-build --no-deps)
   [[ "$RECREATE" == 0 ]] || PLATFORM_FORCE+=(--force-recreate)
-  compose_logged up -d "${PLATFORM_FORCE[@]}" "${PLATFORM_SERVICES[@]}" || fatal '平台启动失败。'
+  PLATFORM_DEADLINE=$((SECONDS+READY_TIMEOUT))
+  recovery_budget
+  query_state "$remaining"
+  BEFORE_NGINX="$(py id "$STATE" nginx)"
+  BEFORE_BACKEND="$(py id "$STATE" backend)"
+  BEFORE_FRONTEND="$(py id "$STATE" frontend)"
+  recovery_budget
+  result=0
+  compose_capture "$remaining" "$ATTEMPT_LOG" up -d "${PLATFORM_FORCE[@]}" "${PLATFORM_SERVICES[@]}" || result=$?
+  log_raw "$ATTEMPT_LOG" "$UP_LOG"
+  [[ "$result" == 0 ]] || { show_tail "$ATTEMPT_LOG"; fatal '平台启动失败或超时。'; }
 else
   protect_catchup
   stage 已有栈就绪
   if [[ "$DO_MOCK" == 1 ]]; then wait_ready "$HISTORY_TIMEOUT" 1 "${DEPENDENCIES[@]}"; fi
+  PLATFORM_DEADLINE=$((SECONDS+READY_TIMEOUT))
 fi
-wait_ready "$READY_TIMEOUT" 0 "${SERVICES[@]}"
-for svc in "${SERVICES[@]}"; do ok "服务 ${svc} 就绪"; done
-
-# Every request has a deadline. Responses are reused for status, body, headers and timing.
-API_POLL=0
-request() {
-  local timeout="$1" result=0
-  shift
-  : >"$LOGDIR/response.json"
-  : >"$LOGDIR/headers.raw"
-  ACTIVE_LOG="$LOGDIR/http.raw"
-  curl --disable --noproxy '*' --silent --show-error --connect-timeout 5 --max-time "$timeout" \
-    -D "$LOGDIR/headers.raw" -o "$LOGDIR/response.json" -w '%{http_code} %{time_total} %{content_type}' \
-    "$@" >"$LOGDIR/http-meta.raw" 2>"$LOGDIR/http.raw" &
-  ACTIVE_PID=$!
-  wait "$ACTIVE_PID" || result=$?
-  ACTIVE_PID=''
-  HTTP_META="$(<"$LOGDIR/http-meta.raw")"
-  printf '%s\n' "$HTTP_META" >>"$LOGDIR/http.log"
-  HTTP_CODE="${HTTP_META%% *}"
-  HTTP_REST="${HTTP_META#* }" HTTP_TIME="${HTTP_META#* }"
-  HTTP_TIME="${HTTP_TIME%% *}" HTTP_TYPE="${HTTP_REST#* }"
-  if [[ "$result" != 0 ]]; then
-    log_raw "$LOGDIR/http.raw" "$LOGDIR/http.log"
-    [[ "$API_POLL" == 1 ]] || bad "HTTP 请求失败或超时（curl ${result}）"
-    HTTP_CODE=000
-    return 1
-  fi
-}
-get() { request "$HTTP_TIMEOUT" "$@"; }
-response() { [[ ! -f "$LOGDIR/response.json" ]] || python3 -I -c 'import pathlib,sys; print(pathlib.Path(sys.argv[1]).read_text())' "$LOGDIR/response.json"; }
-facts() { py facts "$LOGDIR/response.json" "$@"; }
-expect_get() { local label="$1" expected="$2"; shift 2; get "$@" || true; eq "$label" "$expected" "$HTTP_CODE"; }
 
 stage API就绪
-API_POLL=1
-deadline=$((SECONDS+READY_TIMEOUT))
-while :; do
-  remaining=$((deadline-SECONDS))
-  [[ "$remaining" -gt 0 ]] || fatal "API 就绪等待超过 ${READY_TIMEOUT}s（HTTP ${HTTP_CODE:-未响应}）；依赖未全部就绪或已降级，未播种或登录。"
-  limit="$HTTP_TIMEOUT"; [[ "$limit" -le "$remaining" ]] || limit="$remaining"
-  if request "$limit" "$BASE/health/ready" && [[ "$HTTP_CODE" == 200 ]] && facts ready 2>>"$LOGDIR/http.log"; then
-    READY="$(response)"
-    API_POLL=0
-    ok 'API 就绪且未降级（store / mongo / mqtt / config）'
-    break
-  fi
-  remaining=$((deadline-SECONDS))
-  [[ "$remaining" -gt 0 ]] || continue
-  query_state "$remaining"
-  check_state ready "${SERVICES[@]}" || true
-  remaining=$((deadline-SECONDS))
-  [[ "$remaining" -gt 0 ]] || continue
-  pause="$POLL"; [[ "$pause" -le "$remaining" ]] || pause="$remaining"
-  sleep "$pause"
-done
+wait_platform
+for svc in "${SERVICES[@]}"; do ok "服务 ${svc} 就绪"; done
 
 SEEDED=0
 if [[ "$START_ONLY" == 0 && "$DO_SEED" == 1 && "$CHECK_ONLY" == 0 ]]; then

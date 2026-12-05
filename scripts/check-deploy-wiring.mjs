@@ -83,6 +83,49 @@ for (const conf of ["nginx/locations.conf", "nginx/default.conf", "nginx/tls.con
   }
 }
 
+// Named upstreams need runtime resolution as well as a valid Compose service name.
+const dnsConfig = join(DEPLOY, "nginx/upstreams.conf");
+if (!existsSync(dnsConfig)) {
+  bad("nginx/upstreams.conf 不存在");
+} else {
+  const text = read(dnsConfig);
+  if (
+    /resolver\s+127\.0\.0\.11\s+[^;]*valid=[1-9]\d*s[^;]*;/.test(text) &&
+    /resolver_timeout\s+[1-9]\d*s\s*;/.test(text)
+  ) {
+    ok("nginx 使用 Docker DNS，缓存与解析超时有明确时限");
+  } else {
+    bad("nginx 动态 DNS 缺少 Docker resolver、有限缓存或解析超时");
+  }
+  for (const [service, port] of [
+    ["backend", 3000],
+    ["frontend", 8080],
+  ]) {
+    const block = text.match(new RegExp(`upstream\\s+${service}\\s*\\{([^}]+)\\}`))?.[1] ?? "";
+    const zone = new RegExp(`\\bzone\\s+${service}\\s+\\d+[km]?\\s*;`);
+    const target = new RegExp(`\\bserver\\s+${service}:${port}\\s+resolve\\s*;`);
+    if (baseServices.includes(service) && zone.test(block) && target.test(block)) {
+      ok(`nginx 动态上游 ${service} 使用独立 zone 和服务端口 ${port}`);
+    } else {
+      bad(`nginx 动态上游 ${service} 的服务、zone、端口或 resolve 不匹配`);
+    }
+  }
+  if (baseText.includes("./nginx/upstreams.conf:/etc/nginx/conf.d/00-upstreams.conf:ro")) {
+    ok("nginx 动态上游配置在 HTTP/TLS 共用的 conf.d 中只读挂载");
+  } else {
+    bad("基础 Compose 缺少 nginx 动态上游的只读挂载");
+  }
+  if (
+    /proxy_pass\s+http:\/\/(?:backend|frontend):\d+/.test(
+      read(join(DEPLOY, "nginx/locations.conf")),
+    )
+  ) {
+    bad("命名 nginx 上游不能在 proxy_pass 中重复指定端口");
+  } else {
+    ok("nginx 路由使用命名上游，端口由 upstream 管理");
+  }
+}
+
 // ---------------------------------------------------------------------------
 // 2. 叠加文件只能覆盖基础文件里已有的服务
 // ---------------------------------------------------------------------------

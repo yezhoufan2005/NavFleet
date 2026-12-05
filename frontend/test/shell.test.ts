@@ -610,16 +610,20 @@ describe("the realtime indicator", () => {
     // subscription nobody is watching and a claim the session no longer supports.
     const wrapper = await signedIn();
     await flushPromises();
-    expect(openedSockets.at(-1)?.closed).toBe(false);
+    const socket = openedSockets.at(-1);
+    expect(socket?.closed).toBe(false);
 
-    await openSessionMenu(wrapper);
+    // Menu selection is covered in the session-menu tests. Isolate the shell's
+    // logout event here so portal focus timing cannot bypass the lifecycle assertion.
     fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
-    menuItems("menuitem")
-      .find((item) => item.textContent?.includes("退出"))
-      ?.click();
+    wrapper.getComponent(AppShell).vm.$emit("logout");
     await flushPromises();
 
-    await vi.waitFor(() => expect(openedSockets.at(-1)?.closed).toBe(true));
+    await vi.waitFor(() => {
+      expect(useAuth().state.status).toBe("anonymous");
+      expect(socket?.closed).toBe(true);
+      expect(openedSockets.some((entry) => !entry.closed)).toBe(false);
+    });
   });
 });
 
