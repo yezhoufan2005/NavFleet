@@ -13,7 +13,14 @@ import UiButton from "@/components/ui/UiButton.vue";
 import UiScrollTable from "@/components/ui/UiScrollTable.vue";
 import { useChartTheme } from "@/composables/useChartTheme";
 import { useEchart } from "@/composables/useEchart";
-import { buildStackedBarOption, echarts, type StackedSeries } from "./stackedBarOption";
+import { vOverflowTitle } from "@/directives/overflowTitle";
+import { textClasses } from "@/lib/uiClasses";
+import {
+  buildStackedBarOption,
+  echarts,
+  STACKED_BAR_HORIZONTAL_LAYOUT,
+  type StackedSeries,
+} from "./stackedBarOption";
 
 const {
   categories,
@@ -53,14 +60,14 @@ const {
 
 const { palette, animate } = useChartTheme();
 
-/** Min on-screen slot per bar before the plot outgrows the card and scrolls. */
-const SLOT_PX = 34;
+/** Row pitch and grid margins must agree with the option to keep Top-N spacing stable. */
+const layout = STACKED_BAR_HORIZONTAL_LAYOUT;
 
 const surfaceStyle = computed<CSSProperties>(() =>
   scroll && orientation === "horizontal"
     ? {
         width: "100%",
-        height: `${Math.max(height, categories.length * SLOT_PX)}px`,
+        height: `${Math.max(height, layout.top + categories.length * layout.rowHeight + layout.bottom)}px`,
       }
     : { width: "100%", height: "100%" },
 );
@@ -79,6 +86,7 @@ const option = computed(() =>
     unit,
     animate: animate.value,
     orientation,
+    scroll,
   }),
 );
 
@@ -112,19 +120,22 @@ useEchart({
 </script>
 
 <template>
-  <figure class="m-0 flex flex-col gap-2">
+  <figure class="m-0 flex min-w-0 flex-col gap-2">
     <figcaption
       v-if="!labelHidden || showLocalToggle"
-      class="flex items-center justify-between gap-3"
+      class="flex min-w-0 items-center justify-between gap-3"
     >
-      <div v-if="!labelHidden" class="flex items-center gap-2">
-        <span class="text-sm font-medium text-ink">{{ label }}</span>
-        <!-- Header controls the parent injects (e.g. a Top-N selector), right of the title. -->
-        <slot name="actions" />
+      <div v-if="!labelHidden" class="flex min-w-0 flex-1 items-center gap-2">
+        <span v-overflow-title class="text-sm font-medium text-ink" :class="textClasses.field">{{
+          label
+        }}</span>
+        <!-- Header controls keep their width; only the title gives way. -->
+        <div v-if="$slots.actions" class="shrink-0"><slot name="actions" /></div>
       </div>
       <span v-else aria-hidden="true" />
       <UiButton
         v-if="showLocalToggle"
+        class="shrink-0"
         variant="ghost"
         size="sm"
         :aria-pressed="showTable"

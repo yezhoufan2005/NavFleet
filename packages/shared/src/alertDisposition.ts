@@ -94,6 +94,7 @@ export type DispositionTransitionError =
   | "already_ignored"
   | "not_investigating"
   | "not_claimant"
+  | "not_ignorer"
   | "not_ignored";
 
 /** What a transition guard needs to know about the target message. */
@@ -129,17 +130,27 @@ export const canRelease = (
   return null;
 };
 
-/** Ignore a message (忽略) — mark it expected/noise. Allowed while firing and not already
- *  ignored; a claim does not block it (ignoring supersedes an in-progress claim). */
-export const canIgnore = (state: DispositionState): DispositionTransitionError | null => {
+/** Ignore an unhandled message, or one's own investigation. The retained claim is restored
+ *  when the ignorer (or an admin) cancels the ignore. Capability checks precede these guards. */
+export const canIgnore = (
+  state: DispositionState,
+  actor: string,
+  isAdmin = false,
+): DispositionTransitionError | null => {
   if (!state.active) return "not_active";
   if (state.ignoredBy) return "already_ignored";
+  if (state.claimedBy && !isAdmin && state.claimedBy !== actor) return "not_claimant";
   return null;
 };
 
-/** Cancel an ignore (取消忽略) back to unhandled. Allowed while firing and currently ignored. */
-export const canUnignore = (state: DispositionState): DispositionTransitionError | null => {
+/** Cancel one's own ignore (or force it as admin), restoring any retained investigation. */
+export const canUnignore = (
+  state: DispositionState,
+  actor: string,
+  isAdmin = false,
+): DispositionTransitionError | null => {
   if (!state.active) return "not_active";
   if (!state.ignoredBy) return "not_ignored";
+  if (!isAdmin && state.ignoredBy !== actor) return "not_ignorer";
   return null;
 };

@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { createMemoryHistory, createRouter, type Router } from "vue-router";
 import { createPinia, setActivePinia } from "pinia";
-import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
+import { DOMWrapper, enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import { __resetAuth, useAuth } from "@/composables/useAuth";
 import type { Capability } from "@navfleet/shared";
 import { fleetApi, type AlertRecord } from "@/lib/fleet";
@@ -16,6 +16,25 @@ import AlertHistoryPanel from "@/components/alerts/AlertHistoryPanel.vue";
  */
 enableAutoUnmount(afterEach);
 
+vi.mock("@/components/charts/categoryBarOption", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/components/charts/categoryBarOption")>();
+  return {
+    ...actual,
+    echarts: {
+      init: () => ({ setOption: vi.fn(), on: vi.fn(), resize: vi.fn(), dispose: vi.fn() }),
+    },
+  };
+});
+vi.mock("@/components/charts/pieOption", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/components/charts/pieOption")>();
+  return {
+    ...actual,
+    echarts: {
+      init: () => ({ setOption: vi.fn(), on: vi.fn(), resize: vi.fn(), dispose: vi.fn() }),
+    },
+  };
+});
+
 // The charts need a canvas; stub them and assert the panel feeds them the right data instead.
 const barStub = {
   props: { data: Array, label: String, tableView: Boolean },
@@ -25,9 +44,9 @@ const barStub = {
 // 按严重度分布 defaults to the pie; same data shape, so a matching stub lets the data assertions
 // read it the same way as the bars.
 const pieStub = {
-  props: { data: Array, label: String, tableView: Boolean },
+  props: { data: Array, label: String },
   template:
-    '<div class="pie-stub" :data-label="label" :data-count="data.length" :data-total="data.reduce((s, d) => s + d.value, 0)"><div v-if="tableView" class="data-table-stub">数据表</div></div>',
+    '<div class="pie-stub" :data-label="label" :data-count="data.length" :data-total="data.reduce((s, d) => s + d.value, 0)" />',
 };
 // 消息最多的设备 is a severity-stacked Top-N bar (categories + series), a different shape.
 const stackStub = {
@@ -58,7 +77,7 @@ const record = (over: Partial<AlertRecord> = {}): AlertRecord => ({
 
 let router: Router;
 
-const mountPanel = async (query = "") => {
+const mountPanel = async (query = "", realCharts = false) => {
   setActivePinia(createPinia());
   router = createRouter({
     history: createMemoryHistory(),
@@ -74,9 +93,13 @@ const mountPanel = async (query = "") => {
     global: {
       plugins: [router],
       stubs: {
-        CategoryBarChart: barStub,
-        PieChart: pieStub,
-        StackedBarChart: stackStub,
+        ...(realCharts
+          ? {}
+          : {
+              CategoryBarChart: barStub,
+              PieChart: pieStub,
+              StackedBarChart: stackStub,
+            }),
         DateHourHeatmap: heatmapStub,
       },
     },
@@ -244,12 +267,7 @@ describe("the statistics", () => {
     const toggle = wrapper.findAll("button").find((button) => button.text() === "柱状图");
     expect(toggle).toBeTruthy();
 
-    const tableButton = wrapper.findAll("button").find((button) => button.text() === "数据表");
-    expect(tableButton).toBeTruthy();
-    await tableButton!.trigger("click");
-    expect(wrapper.findAll('.pie-stub[data-label="按严重度分布"] .data-table-stub')).toHaveLength(
-      1,
-    );
+    expect(wrapper.findAll("button").some((button) => button.text() === "数据表")).toBe(false);
 
     await toggle!.trigger("click");
     await flushPromises();
@@ -259,6 +277,28 @@ describe("the statistics", () => {
       .find((node) => node.attributes("data-label") === "按严重度分布");
     expect(severityBar).toBeTruthy();
     expect(wrapper.find(".pie-stub").exists()).toBe(false);
+  });
+
+  it("neither severity branch exposes or announces a table, while the device ranking retains one", async () => {
+    const wrapper = await mountPanel("", true);
+    const pie = wrapper.get('[data-testid="pie-surface"]');
+    const card = new DOMWrapper(pie.element.closest("section"));
+    expect(pie.attributes("aria-label")).toBe("按严重度分布（饼图）");
+    expect(card.findAll("button").map((button) => button.text())).toEqual(["柱状图"]);
+    expect(card.find("table").exists()).toBe(false);
+    await card.get("button").trigger("click");
+    expect(card.get('[data-testid="bar-surface"]').attributes("aria-label")).toBe(
+      "按严重度分布（柱状图）",
+    );
+    expect(card.findAll("button").map((button) => button.text())).toEqual(["饼图"]);
+    expect(card.find("table").exists()).toBe(false);
+    expect(wrapper.get('[data-testid="stacked-bar-surface"]').attributes("aria-label")).toContain(
+      "可切换为数据表",
+    );
+    const tableButton = wrapper.findAll("button").find((button) => button.text() === "数据表");
+    if (!tableButton) throw new Error("Device ranking table toggle not found");
+    await tableButton.trigger("click");
+    expect(wrapper.get("[data-table-body] caption").text()).toBe("按设备分布");
   });
 
   it("labels the per-device chart by its dimension (按设备分布), not 告警", async () => {

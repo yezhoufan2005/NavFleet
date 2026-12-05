@@ -112,6 +112,61 @@ const seriesOf = (count: number, pointsPer = 10): TimeSeries[] =>
   }));
 
 describe("buildTimeSeriesOption", () => {
+  it("controls value labels, grid and unit names independently without changing time/unit semantics", () => {
+    const series = [
+      {
+        name: "速度",
+        points: [
+          [1000, null],
+          [2000, 0],
+        ] as const,
+      },
+    ];
+    const base = { series, palette, unit: "m/s", xMin: 0, xMax: 900_000 };
+    const hidden = buildTimeSeriesOption({
+      ...base,
+      showYAxis: false,
+      showYGrid: false,
+      showYAxisName: false,
+    });
+    expect(hidden.yAxis).toMatchObject({
+      show: false,
+      name: "",
+      axisLabel: { show: false },
+      splitLine: { show: false },
+    });
+    expect(hidden.xAxis).toMatchObject({ type: "time", min: 0, max: 900_000 });
+    expect(hidden.series).toMatchObject([
+      {
+        data: [
+          [1000, null],
+          [2000, 0],
+        ],
+        connectNulls: false,
+      },
+    ]);
+    const valuesWithoutName = buildTimeSeriesOption({ ...base, showYAxisName: false });
+    expect(valuesWithoutName.yAxis).toMatchObject({
+      name: "",
+      axisLabel: { show: true },
+      splitLine: { show: true },
+    });
+    const gridOnly = buildTimeSeriesOption({ ...base, showYAxis: false });
+    expect(gridOnly.yAxis).toMatchObject({
+      name: "",
+      axisLabel: { show: false },
+      splitLine: { show: true },
+    });
+    const labelsOnly = buildTimeSeriesOption({ ...base, showYGrid: false });
+    expect(labelsOnly.yAxis).toMatchObject({
+      name: "m/s",
+      axisLabel: { show: true },
+      splitLine: { show: false },
+    });
+    const tooltip = hidden.tooltip as { valueFormatter: (value: number) => string };
+    expect(tooltip.valueFormatter(0)).toBe("0.00m/s");
+  });
+
   it("assigns colours in slot order so filtering cannot repaint the survivors", () => {
     const option = buildTimeSeriesOption({ series: seriesOf(3), palette });
     expect(option.color).toEqual(palette.series);
@@ -398,7 +453,7 @@ describe("TimeSeriesChart", () => {
     await wrapper.get("button").trigger("click");
 
     expect(wrapper.find("[data-testid='chart-surface']").exists()).toBe(false);
-    const headers = wrapper.findAll("thead th").map((cell) => cell.text());
+    const headers = wrapper.findAll("[data-table-head] thead th").map((cell) => cell.text());
     expect(headers).toEqual(["时间", "设备 1 (%)", "设备 2 (%)"]);
     expect(wrapper.findAll("tbody tr")).toHaveLength(3);
   });
@@ -423,13 +478,18 @@ describe("TimeSeriesChart", () => {
     expect(wrapper.get("caption").text()).toContain("抽样");
   });
 
-  it("keeps native column headers inside a height-limited scroll area", async () => {
-    const wrapper = mountChart(seriesOf(1, 20), { tableMaxRows: 5 });
+  it("keeps visual headers above the scroll area and native column headers inside the data table", async () => {
+    const wrapper = mountChart(seriesOf(1, 20));
     await wrapper.get("button").trigger("click");
 
-    const region = wrapper.get("[role='region']");
+    const head = wrapper.get("[data-table-head]");
+    expect(head.attributes("aria-hidden")).toBe("true");
+    expect(head.get("table").attributes("role")).toBe("presentation");
+    const region = wrapper.get("[data-table-body]");
     expect(region.attributes("style")).toContain("max-height");
+    expect(wrapper.findAll("table")).toHaveLength(2);
     expect(region.findAll("table")).toHaveLength(1);
+    expect(region.get("table").get("thead").classes()).toContain("sr-only");
     expect(region.get("table").find("thead th[scope='col']").exists()).toBe(true);
     expect(region.get("table").findAll("tbody tr")).toHaveLength(20);
   });
@@ -465,6 +525,66 @@ describe("buildCategoryBarOption", () => {
     { label: "预警", value: 5, color: "#c07000" },
     { label: "提示", value: 2 },
   ];
+
+  it.each(["horizontal", "vertical"] as const)(
+    "bounds %s category names, keeps raw hover labels and never truncates values",
+    (orientation) => {
+      const label = "长消息类型".repeat(8) + '<img src=x onerror="fail()">';
+      const option = buildCategoryBarOption({
+        data: [{ label, value: 123456 }],
+        palette,
+        orientation,
+      });
+      const axis = orientation === "horizontal" ? option.yAxis : option.xAxis;
+      const numeric = orientation === "horizontal" ? option.xAxis : option.yAxis;
+      expect(axis).toMatchObject({
+        data: [label],
+        axisLabel: {
+          width: 80,
+          height: 14,
+          lineHeight: 14,
+          lineOverflow: "truncate",
+          overflow: "truncate",
+          ellipsis: "…",
+        },
+        tooltip: { show: true },
+      });
+      expect(numeric).not.toHaveProperty("axisLabel.width");
+      expect(numeric).not.toHaveProperty("axisLabel.overflow");
+      expect(option.grid).toMatchObject({
+        containLabel: false,
+        left: orientation === "horizontal" ? 96 : 44,
+      });
+      expect(option.tooltip).toMatchObject({
+        confine: true,
+        extraCssText: expect.stringContaining("overflow-wrap: anywhere"),
+      });
+      expect(option.tooltip).not.toHaveProperty("formatter");
+    },
+  );
+
+  it.each([5, 10, 20, 32, 64])(
+    "keeps %s horizontal ranking rows at one pitch and thickness",
+    (count) => {
+      const option = buildCategoryBarOption({
+        data: Array.from({ length: count }, (_, index) => ({
+          label: `类型 ${index}`,
+          value: index,
+        })),
+        palette,
+        orientation: "horizontal",
+        scroll: true,
+      });
+      expect(option.grid).toMatchObject({
+        top: 12,
+        bottom: 28,
+        height: count * 32,
+        containLabel: false,
+        outerBoundsMode: "none",
+      });
+      expect(option.series).toMatchObject([{ barWidth: 20 }]);
+    },
+  );
 
   it("declares exactly one value axis, never two", () => {
     const option = buildCategoryBarOption({ data, palette });
@@ -528,6 +648,44 @@ describe("CategoryBarChart", () => {
   const mountBar = (data: CategoryDatum[], props: Record<string, unknown> = {}) =>
     mount(CategoryBarChart, { props: { data, label: "分布", ...props } });
 
+  it("does not claim a data table when the built-in toggle is disabled", () => {
+    const wrapper = mountBar([{ label: "告警", value: 3 }], { showTableToggle: false });
+    expect(wrapper.get("[data-testid='bar-surface']").attributes("aria-label")).toBe(
+      "分布（柱状图）",
+    );
+    expect(wrapper.find("button").exists()).toBe(false);
+    expect(wrapper.find("table").exists()).toBe(false);
+  });
+
+  it.each([5, 10, 20, 32, 64])(
+    "fits %s rows and their margins inside a fixed 240px vertical-only viewport",
+    (count) => {
+      const wrapper = mountBar(
+        Array.from({ length: count }, (_, index) => ({
+          label: "消息类型".repeat(12) + index,
+          value: index,
+        })),
+        {
+          orientation: "horizontal",
+          scroll: true,
+          height: 240,
+        },
+      );
+      const surface = wrapper.get("[data-testid='bar-surface']");
+      expect(surface.attributes("style")).toContain(
+        `height: ${Math.max(240, 12 + count * 32 + 28)}px`,
+      );
+      const viewport = surface.element.parentElement!;
+      expect(viewport.style.height).toBe("240px");
+      expect(viewport.classList.contains("overflow-x-hidden")).toBe(true);
+      expect(viewport.classList.contains("overflow-y-auto")).toBe(true);
+      expect(wrapper.get("figcaption > div").classes()).toContain("min-w-0");
+      expect(wrapper.get("figcaption span").classes()).toContain("truncate");
+      expect(wrapper.get("button").classes()).toContain("shrink-0");
+      wrapper.unmount();
+    },
+  );
+
   it("names the figure for a screen reader and offers the table as an alternative", () => {
     const wrapper = mountBar([{ label: "告警", value: 3 }]);
     const surface = wrapper.get("[data-testid='bar-surface']");
@@ -547,7 +705,7 @@ describe("CategoryBarChart", () => {
     await wrapper.get("button").trigger("click");
 
     expect(wrapper.find("[data-testid='bar-surface']").exists()).toBe(false);
-    const headers = wrapper.findAll("thead th").map((cell) => cell.text());
+    const headers = wrapper.findAll("[data-table-head] thead th").map((cell) => cell.text());
     expect(headers).toEqual(["项", "数值 (条)"]);
     const firstRow = wrapper.findAll("tbody tr")[0]!;
     expect(firstRow.findAll("th, td").map((cell) => cell.text())).toEqual(["告警", "3"]);
@@ -560,6 +718,62 @@ describe("buildStackedBarOption", () => {
     { name: "告警", color: "#c00000", data: [2, 1] },
     { name: "预警", color: "#c07000", data: [1, 3] },
   ];
+
+  it.each(["horizontal", "vertical"] as const)(
+    "bounds stacked %s category names without truncating numeric reads",
+    (orientation) => {
+      const label = "设备名称".repeat(12) + "<script>fail()</script>";
+      const option = buildStackedBarOption({
+        categories: [label],
+        series: [{ name: "告警", color: "#c00000", data: [123456] }],
+        palette,
+        orientation,
+      });
+      const axis = orientation === "horizontal" ? option.yAxis : option.xAxis;
+      const numeric = orientation === "horizontal" ? option.xAxis : option.yAxis;
+      expect(axis).toMatchObject({
+        data: [label],
+        axisLabel: {
+          width: 80,
+          height: 14,
+          lineHeight: 14,
+          lineOverflow: "truncate",
+          overflow: "truncate",
+          ellipsis: "…",
+        },
+        tooltip: { show: true },
+      });
+      expect(numeric).not.toHaveProperty("axisLabel.width");
+      expect(numeric).not.toHaveProperty("axisLabel.overflow");
+      expect(option.grid).toMatchObject({
+        containLabel: false,
+        left: orientation === "horizontal" ? 96 : 44,
+      });
+      expect(option.tooltip).toMatchObject({ confine: true });
+      expect(option.tooltip).not.toHaveProperty("formatter");
+    },
+  );
+
+  it.each([5, 10, 20, 32, 64])(
+    "keeps %s stacked ranking rows at one pitch and thickness",
+    (count) => {
+      const option = buildStackedBarOption({
+        categories: Array.from({ length: count }, (_, index) => `设备 ${index}`),
+        series,
+        palette,
+        scroll: true,
+      });
+      expect(option.grid).toMatchObject({
+        top: 28,
+        bottom: 28,
+        height: count * 34,
+        outerBoundsMode: "none",
+      });
+      expect((option.series as { barWidth: number }[]).map((entry) => entry.barWidth)).toEqual([
+        20, 20,
+      ]);
+    },
+  );
 
   it("stacks every series on one total, value on X and categories inverse on Y", () => {
     const option = buildStackedBarOption({ categories, series, palette });
@@ -620,6 +834,44 @@ describe("StackedBarChart", () => {
       },
     });
 
+  it("does not claim a table when its built-in toggle is disabled", () => {
+    const wrapper = mount(StackedBarChart, {
+      props: { categories: ["设备"], series, label: "分布", showTableToggle: false },
+    });
+    expect(wrapper.get("[data-testid='stacked-bar-surface']").attributes("aria-label")).toBe(
+      "分布（堆叠柱状图）",
+    );
+    expect(wrapper.find("button").exists()).toBe(false);
+    expect(wrapper.find("table").exists()).toBe(false);
+  });
+
+  it.each([5, 10, 20, 32, 64])(
+    "includes grid margins for %s rows in a fixed 240px vertical-only viewport",
+    (count) => {
+      const wrapper = mount(StackedBarChart, {
+        props: {
+          categories: Array.from({ length: count }, (_, index) => "设备名称".repeat(12) + index),
+          series,
+          label: "按设备分布",
+          scroll: true,
+          height: 240,
+        },
+      });
+      const surface = wrapper.get("[data-testid='stacked-bar-surface']");
+      expect(surface.attributes("style")).toContain(
+        `height: ${Math.max(240, 28 + count * 34 + 28)}px`,
+      );
+      const viewport = surface.element.parentElement!;
+      expect(viewport.style.height).toBe("240px");
+      expect(viewport.classList.contains("overflow-x-hidden")).toBe(true);
+      expect(viewport.classList.contains("overflow-y-auto")).toBe(true);
+      expect(wrapper.get("figcaption > div").classes()).toContain("min-w-0");
+      expect(wrapper.get("figcaption span").classes()).toContain("truncate");
+      expect(wrapper.get("button").classes()).toContain("shrink-0");
+      wrapper.unmount();
+    },
+  );
+
   it("names the figure for a screen reader and offers the table as an alternative", () => {
     const wrapper = mountStacked();
     const surface = wrapper.get("[data-testid='stacked-bar-surface']");
@@ -632,7 +884,7 @@ describe("StackedBarChart", () => {
     const wrapper = mountStacked();
     await wrapper.get("button").trigger("click");
     expect(wrapper.find("[data-testid='stacked-bar-surface']").exists()).toBe(false);
-    const headers = wrapper.findAll("thead th").map((cell) => cell.text());
+    const headers = wrapper.findAll("[data-table-head] thead th").map((cell) => cell.text());
     expect(headers).toEqual(["设备", "告警", "预警", "合计"]);
     const firstRow = wrapper.findAll("tbody tr")[0]!;
     // 车 A: 2 告警 + 1 预警 = 3 合计.
@@ -853,19 +1105,20 @@ describe("PieChart", () => {
   const mountPie = (data: CategoryDatum[], props: Record<string, unknown> = {}) =>
     mount(PieChart, { props: { data, label: "占比", ...props } });
 
-  it("names the figure and offers the table as an alternative", () => {
-    const wrapper = mountPie([{ label: "告警", value: 3 }]);
-    const surface = wrapper.get("[data-testid='pie-surface']");
-    expect(surface.attributes("role")).toBe("img");
-    expect(surface.attributes("aria-label")).toBe("占比（饼图，可切换为数据表）");
-    expect(wrapper.get("button").text()).toBe("数据表");
-  });
+  it.each([false, true])(
+    "names the %s rose plot without a data-table capability or toggle",
+    (rose) => {
+      const wrapper = mountPie([{ label: "告警", value: 3 }], { rose });
+      const surface = wrapper.get("[data-testid='pie-surface']");
+      expect(surface.attributes("role")).toBe("img");
+      expect(surface.attributes("aria-label")).toBe(`占比（${rose ? "玫瑰图" : "饼图"}）`);
+      expect(wrapper.find("button").exists()).toBe(false);
+      expect(wrapper.find("table").exists()).toBe(false);
+    },
+  );
 
-  it("hides its own caption and toggle when a parent owns them", () => {
-    const wrapper = mountPie([{ label: "告警", value: 3 }], {
-      labelHidden: true,
-      showTableToggle: false,
-    });
+  it("hides its own caption when a parent owns the heading", () => {
+    const wrapper = mountPie([{ label: "告警", value: 3 }], { labelHidden: true });
     expect(wrapper.find("figcaption").exists()).toBe(false);
     expect(wrapper.find("[data-testid='pie-surface']").exists()).toBe(true);
   });

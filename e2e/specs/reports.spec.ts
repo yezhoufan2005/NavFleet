@@ -61,7 +61,7 @@ test.describe("console reports", () => {
     await expect(page.getByText("暂无历史消息可聚合", { exact: false })).toBeVisible();
     await expect(page.getByTestId("chart-surface")).toHaveCount(2);
 
-    const trigger = page.getByRole("button", { name: "导出详情" });
+    const trigger = page.getByRole("button", { name: "导出", exact: true });
     const menu = page.getByRole("menu");
     const online = menu.getByRole("menuitem", { name: "导出在线率" });
     const battery = menu.getByRole("menuitem", { name: "导出电量" });

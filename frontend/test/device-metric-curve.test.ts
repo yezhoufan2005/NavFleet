@@ -15,13 +15,15 @@ import { useFleetStore } from "@/stores/fleet";
  */
 enableAutoUnmount(afterEach);
 
+const { setOption } = vi.hoisted(() => ({ setOption: vi.fn() }));
+
 vi.mock("@/components/charts/timeSeriesOption", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/components/charts/timeSeriesOption")>();
   return {
     ...actual,
     echarts: {
       init: () => ({
-        setOption: vi.fn(),
+        setOption,
         on: vi.fn(),
         resize: vi.fn(),
         dispose: vi.fn(),
@@ -33,7 +35,7 @@ vi.mock("@/components/charts/timeSeriesOption", async (importOriginal) => {
 const NOW = new Date("2026-11-03T12:00:00+08:00");
 
 /** A persisted sample carrying only the two vehicleInfo fields these charts read. */
-const sample = (ts: string, speed: number, soc: number): HistorySample =>
+const sample = (ts: string, speed: number | null, soc: number | null): HistorySample =>
   ({
     ts,
     meta: { deviceId: "agv-01" },
@@ -94,6 +96,7 @@ const clickButton = async (wrapper: ReturnType<typeof mountCurve>, text: string)
 };
 
 beforeEach(() => {
+  setOption.mockClear();
   pinia = createPinia();
   setActivePinia(pinia);
   store = useFleetStore();
@@ -114,6 +117,92 @@ afterEach(() => {
 });
 
 describe("DeviceMetricCurve 实时", () => {
+  it.each(["speed", "soc"] as const)(
+    "%s hides the value axis for empty/null/invalid windows, accepts zero, and hides it again when that point expires",
+    async (metric) => {
+      seed();
+      const unit = metric === "soc" ? "%" : "m/s";
+      const wrapper = mountCurve({ metric, unit });
+      await flushPromises();
+      const plot = () =>
+        setOption.mock.calls
+          .map(([option]) => option)
+          .reverse()
+          .find((option) => option.yAxis);
+      const assertWaiting = (waiting: boolean) => {
+        expect(chartOf(wrapper).props("showYAxis")).toBe(!waiting);
+        expect(chartOf(wrapper).props("showYGrid")).toBe(!waiting);
+        expect(chartOf(wrapper).props("showYAxisName")).toBe(false);
+        expect(plot().yAxis).toMatchObject({
+          name: "",
+          axisLabel: { show: !waiting },
+          splitLine: { show: !waiting },
+        });
+        expect(wrapper.text().includes("正在等待实时数据")).toBe(waiting);
+        expect(plot().xAxis.max - plot().xAxis.min).toBe(15 * 60_000);
+        expect(plot().animation).toBe(false);
+        expect(plot().tooltip.valueFormatter(0)).toBe(`0.00${unit}`);
+      };
+      assertWaiting(true);
+      for (const value of [null, NaN, Infinity]) {
+        metricTelemetryByDeviceId["agv-01"] = { receivedAt: Date.now(), speed: value, soc: value };
+        await flushPromises();
+        assertWaiting(true);
+      }
+      metricTelemetryByDeviceId["agv-01"] = { receivedAt: Date.now(), speed: 0, soc: 0 };
+      await flushPromises();
+      assertWaiting(false);
+      expect(chartOf(wrapper).props("series")[0]?.points.at(-1)).toEqual([NOW.getTime(), 0]);
+      expect(plot().yAxis.min).toBe(metric === "soc" ? 0 : undefined);
+      expect(plot().yAxis.max).toBe(metric === "soc" ? 100 : undefined);
+      await vi.advanceTimersByTimeAsync(5_000);
+      assertWaiting(false);
+      expect(chartOf(wrapper).props("series")[0]?.points.at(-1)?.[1]).toBeNull();
+      await clickButton(wrapper, "数据表");
+      expect(wrapper.get("[data-table-body] thead").text()).toContain(`(${unit})`);
+      expect(wrapper.get("[data-table-body] tbody").text()).toContain("0.00");
+      await clickButton(wrapper, "图表");
+      await vi.advanceTimersByTimeAsync(15 * 60_000);
+      assertWaiting(true);
+    },
+  );
+
+  it.each(["speed", "soc"] as const)(
+    "%s treats a finite history-seed zero as the first point",
+    async (metric) => {
+      vi.spyOn(fleetApi, "getHistory").mockResolvedValue({
+        deviceId: "agv-01",
+        items: [sample(NOW.toISOString(), 0, 0)],
+      });
+      seed();
+      const wrapper = mountCurve({ metric, unit: metric === "soc" ? "%" : "m/s" });
+      await flushPromises();
+      expect(chartOf(wrapper).props("showYAxis")).toBe(true);
+      expect(chartOf(wrapper).props("showYGrid")).toBe(true);
+      expect(chartOf(wrapper).props("showYAxisName")).toBe(false);
+      expect(wrapper.text()).not.toContain("正在等待实时数据");
+    },
+  );
+
+  it.each(["speed", "soc"] as const)(
+    "%s ignores invalid history-seed values while keeping null gaps",
+    async (metric) => {
+      vi.spyOn(fleetApi, "getHistory").mockResolvedValue({
+        deviceId: "agv-01",
+        items: [null, NaN, Infinity].map((value, index) =>
+          sample(new Date(NOW.getTime() - index * 1_000).toISOString(), value, value),
+        ),
+      });
+      seed();
+      const wrapper = mountCurve({ metric, unit: metric === "soc" ? "%" : "m/s" });
+      await flushPromises();
+      expect(chartOf(wrapper).props("showYAxis")).toBe(false);
+      expect(chartOf(wrapper).props("showYGrid")).toBe(false);
+      expect(chartOf(wrapper).props("series")[0]?.points).toEqual([[NOW.getTime() - 2_000, null]]);
+      expect(wrapper.text()).toContain("正在等待实时数据");
+    },
+  );
+
   it("opens on 实时 and seeds the window from the last 15 minutes of history", async () => {
     const getHistory = vi.spyOn(fleetApi, "getHistory").mockResolvedValue({
       deviceId: "agv-01",
@@ -365,6 +454,9 @@ describe("DeviceMetricCurve 历史", () => {
       2 * 86_400_000,
     );
     expect(chartOf(wrapper).props("series")).toHaveLength(3);
+    expect(chartOf(wrapper).props("showYAxisName")).toBe(false);
+    expect(chartOf(wrapper).props("unit")).toBe("m/s");
+    expect(chartOf(wrapper).props("dayAxis")).toBe(true);
   });
 
   it("shows a per-day data table, one column per day, rows by time-of-day", async () => {
@@ -378,7 +470,7 @@ describe("DeviceMetricCurve 历史", () => {
     await clickButton(wrapper, "历史速度");
     await clickButton(wrapper, "数据表");
 
-    const headers = wrapper.findAll("thead th").map((c) => c.text());
+    const headers = wrapper.findAll("[data-table-head] thead th").map((c) => c.text());
     expect(headers).toEqual(["时间", "11-01 (m/s)", "11-02 (m/s)", "11-03 (m/s)"]);
     const firstRow = wrapper
       .findAll("tbody tr")[0]!

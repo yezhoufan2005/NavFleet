@@ -194,10 +194,8 @@ const filtered = computed(() =>
  * better tool for comparing the three magnitudes. Per-viewer only; not worth a URL param.
  */
 const severityView = ref<"pie" | "bar">("pie");
-const showSeverityTable = ref(false);
 const switchSeverityChart = (): void => {
   severityView.value = severityView.value === "pie" ? "bar" : "pie";
-  showSeverityTable.value = false;
 };
 
 // `topN: Infinity` — the per-device chart shows *every* device with cleared messages, not a Top-8.
@@ -425,12 +423,11 @@ const pageRows = computed(() =>
          bar, and a 日期×小时 onset heatmap. gap-4 (L1) matches the summary grid above, so the three
          chart columns line up with the stat tiles rather than drifting on a wider gap. -->
         <div class="grid gap-4 lg:grid-cols-3">
-          <section class="rounded-md border border-border bg-surface-raised p-4">
-            <!-- 按严重度分布: pie by default (占比), toggle to the bar (magnitude comparison). The card
-             owns the 饼图/柱状图 toggle. Each chart keeps its data-table alternative. -->
-            <div class="mb-2 flex items-center justify-between gap-3">
-              <span class="text-sm font-medium text-ink">按严重度分布</span>
-              <div class="flex flex-wrap justify-end gap-1">
+          <section class="min-w-0 rounded-md border border-border bg-surface-raised p-4">
+            <!-- The distribution card switches between pie and bar only. -->
+            <div class="mb-2 flex min-w-0 items-center justify-between gap-3">
+              <span class="min-w-0 text-sm font-medium text-ink">按严重度分布</span>
+              <div class="flex shrink-0 justify-end gap-1">
                 <UiButton
                   variant="ghost"
                   size="sm"
@@ -438,15 +435,6 @@ const pageRows = computed(() =>
                   @click="switchSeverityChart"
                 >
                   {{ severityView === "pie" ? "柱状图" : "饼图" }}
-                </UiButton>
-                <UiButton
-                  variant="ghost"
-                  size="sm"
-                  :aria-label="`按严重度分布：${showSeverityTable ? '图表' : '数据表'}`"
-                  :aria-pressed="showSeverityTable"
-                  @click="showSeverityTable = !showSeverityTable"
-                >
-                  {{ showSeverityTable ? "图表" : "数据表" }}
                 </UiButton>
               </div>
             </div>
@@ -457,7 +445,6 @@ const pageRows = computed(() =>
               unit="条"
               :height="240"
               label-hidden
-              :table-view="showSeverityTable"
             />
             <CategoryBarChart
               v-else
@@ -466,10 +453,10 @@ const pageRows = computed(() =>
               unit="条"
               :height="240"
               label-hidden
-              :table-view="showSeverityTable"
+              :show-table-toggle="false"
             />
           </section>
-          <section class="rounded-md border border-border bg-surface-raised p-4">
+          <section class="min-w-0 rounded-md border border-border bg-surface-raised p-4">
             <StackedBarChart
               :categories="deviceStacked.categories"
               :series="deviceStacked.series"
@@ -483,7 +470,7 @@ const pageRows = computed(() =>
               </template>
             </StackedBarChart>
           </section>
-          <section class="rounded-md border border-border bg-surface-raised p-4">
+          <section class="min-w-0 rounded-md border border-border bg-surface-raised p-4">
             <DateHourHeatmap
               :dates="dateHeatmap.dates"
               :cells="dateHeatmap.cells"

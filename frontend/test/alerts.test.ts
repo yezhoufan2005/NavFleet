@@ -157,6 +157,18 @@ beforeEach(() => {
   // AlertsView seeds the ack overlay from this on mount; default it empty. Tests that care
   // about a pre-existing ack drive the store overlay directly instead.
   vi.spyOn(fleetApi, "getAlerts").mockResolvedValue({ items: [] });
+  vi.spyOn(fleetApi, "getAlertDispositions").mockImplementation(() =>
+    Promise.resolve({
+      items: Object.values(store.groupedAlerts)
+        .flat()
+        .map((alert) => ({
+          ...payload({ disposition: "unhandled", ignoredBy: null, ignoredAt: null, version: 0 }),
+          deviceId: alert.deviceId,
+          alertId: alert.id,
+          firstSeenAt: new Date(alert.firstSeenAt).toISOString(),
+        })),
+    }),
+  );
   // Disposition writes succeed by default; tests that need a failure/conflict re-mock.
   ackSpy = vi.spyOn(fleetApi, "ignoreAlert").mockResolvedValue(dispoPayload());
   vi.spyOn(fleetApi, "unignoreAlert").mockResolvedValue(unhandledPayload());
@@ -462,7 +474,7 @@ describe("handling (server-backed)", () => {
     await ignore.trigger("click");
     await flushPromises();
 
-    expect(ackSpy).toHaveBeenCalledWith(ref.deviceId, ref.id, undefined, 0);
+    expect(ackSpy).toHaveBeenCalledWith(ref.deviceId, ref.id, undefined, 0, expect.any(String));
     // The row now reads 已忽略 and offers 取消忽略.
     const after = wrapper.findAll("li")[0]!;
     expect(after.text()).toContain("已忽略");
@@ -479,7 +491,7 @@ describe("handling (server-backed)", () => {
     await claim.trigger("click");
     await flushPromises();
 
-    expect(claimSpy).toHaveBeenCalledWith(ref.deviceId, ref.id, 0);
+    expect(claimSpy).toHaveBeenCalledWith(ref.deviceId, ref.id, 0, expect.any(String));
     const row = wrapper.findAll("li")[0]!;
     expect(row.text()).toContain("处理中");
     expect(row.attributes("data-disposition")).toBe("investigating");
@@ -638,7 +650,7 @@ describe("handling (server-backed)", () => {
     seedMixed();
     const wrapper = await mountAlerts();
 
-    const bulk = wrapper.findAll("button").find((button) => button.text().includes("忽略当前筛选"));
+    const bulk = wrapper.findAll("button").find((button) => button.text().includes("忽略筛选"));
     await bulk?.trigger("click");
     await flushPromises();
 
@@ -665,14 +677,14 @@ describe("handling (server-backed)", () => {
     );
     const wrapper = await mountAlerts();
     store.applyDisposition(`${critical!.deviceId}:${critical!.id}`, {
-      claimedBy: "operator-a",
+      claimedBy: "op",
       claimedAt: "2026-01-01T00:00:00.000Z",
       ignoredBy: null,
       ignoredAt: null,
       version: 4,
     });
     store.applyDisposition(`${warning!.deviceId}:${warning!.id}`, {
-      claimedBy: "operator-b",
+      claimedBy: "op",
       claimedAt: "2026-01-01T00:00:00.000Z",
       ignoredBy: null,
       ignoredAt: null,
@@ -681,13 +693,31 @@ describe("handling (server-backed)", () => {
 
     await wrapper
       .findAll("button")
-      .find((button) => button.text().includes("忽略当前筛选"))!
+      .find((button) => button.text().includes("忽略筛选"))!
       .trigger("click");
     await flushPromises();
 
-    expect(ackSpy).toHaveBeenCalledWith(critical!.deviceId, critical!.id, undefined, 4);
-    expect(ackSpy).toHaveBeenCalledWith(warning!.deviceId, warning!.id, undefined, 9);
-    expect(ackSpy).toHaveBeenCalledWith(notice!.deviceId, notice!.id, undefined, 0);
+    expect(ackSpy).toHaveBeenCalledWith(
+      critical!.deviceId,
+      critical!.id,
+      undefined,
+      4,
+      expect.any(String),
+    );
+    expect(ackSpy).toHaveBeenCalledWith(
+      warning!.deviceId,
+      warning!.id,
+      undefined,
+      9,
+      expect.any(String),
+    );
+    expect(ackSpy).toHaveBeenCalledWith(
+      notice!.deviceId,
+      notice!.id,
+      undefined,
+      0,
+      expect.any(String),
+    );
   });
   it("collapses a whole-batch ignore failure into a single error toast", async () => {
     // A bulk ignore fans out with `Promise.all`; if the backend is down, every ref fails.
@@ -697,7 +727,7 @@ describe("handling (server-backed)", () => {
 
     await wrapper
       .findAll("button")
-      .find((button) => button.text().includes("忽略当前筛选"))
+      .find((button) => button.text().includes("忽略筛选"))
       ?.trigger("click");
     await flushPromises();
 
@@ -714,7 +744,7 @@ describe("handling (server-backed)", () => {
 
     const rowButtons = wrapper.findAll("li")[0]!.findAll("button");
     expect(rowButtons).toHaveLength(0);
-    expect(wrapper.findAll("button").some((b) => b.text().includes("忽略当前筛选"))).toBe(false);
+    expect(wrapper.findAll("button").some((b) => b.text().includes("忽略筛选"))).toBe(false);
   });
 });
 
@@ -836,7 +866,7 @@ describe("acting on more than one row", () => {
   it("ignores the whole filtered set, not just the visible page", async () => {
     seedMixed();
     const wrapper = await mountAlerts();
-    const bulk = wrapper.findAll("button").find((button) => button.text().includes("忽略当前筛选"));
+    const bulk = wrapper.findAll("button").find((button) => button.text().includes("忽略筛选"));
 
     expect(bulk?.text()).toContain("3");
   });
@@ -844,7 +874,7 @@ describe("acting on more than one row", () => {
   it("respects the filter it says it respects", async () => {
     seedMixed();
     const wrapper = await mountAlerts("?severity=critical");
-    const bulk = wrapper.findAll("button").find((button) => button.text().includes("忽略当前筛选"));
+    const bulk = wrapper.findAll("button").find((button) => button.text().includes("忽略筛选"));
 
     expect(bulk?.text()).toContain("1");
   });
@@ -854,7 +884,7 @@ describe("acting on more than one row", () => {
     const wrapper = await mountAlerts();
     await wrapper
       .findAll("button")
-      .find((button) => button.text().includes("忽略当前筛选"))!
+      .find((button) => button.text().includes("忽略筛选"))!
       .trigger("click");
     await flushPromises();
     __resetNotifications();
@@ -913,7 +943,7 @@ describe("selecting rows to ignore (忽略选中)", () => {
     await flushPromises();
 
     // Exactly the ticked occurrence was written, and the button is gone (selection cleared).
-    expect(ackSpy).toHaveBeenCalledWith(ref.deviceId, ref.id, undefined, 0);
+    expect(ackSpy).toHaveBeenCalledWith(ref.deviceId, ref.id, undefined, 0, expect.any(String));
     expect(wrapper.findAll("button").some((b) => b.text().includes("忽略选中"))).toBe(false);
   });
 
@@ -1004,5 +1034,409 @@ describe("the 消息史 tab", () => {
     const days = (Date.parse(to) - Date.parse(from)) / 86_400_000;
     expect(days).toBeGreaterThanOrEqual(9);
     expect(days).toBeLessThanOrEqual(11);
+  });
+});
+
+describe("shared ownership guards and trustworthy synchronization", () => {
+  const confirmed = (state: "unhandled" | "investigating" | "ignored", version = 4) =>
+    payload({
+      disposition: state,
+      version,
+      claimedBy: state === "unhandled" ? null : "owner",
+      claimedAt: state === "unhandled" ? null : "2026-01-01T00:00:00.000Z",
+      ignoredBy: state === "ignored" ? "ignorer" : null,
+      ignoredAt: state === "ignored" ? "2026-01-01T00:01:00.000Z" : null,
+    });
+  it.each([
+    ["owner", "operator", true, false],
+    ["other", "operator", true, false],
+    ["admin", "admin", true, false],
+    ["owner", "viewer", false, false],
+    ["owner", "viewer", true, false],
+    ["other", "viewer", true, false],
+    ["owner", "viewer", true, true],
+    ["ignorer", "operator", true, false],
+  ] as const)(
+    "guards every row action for %s / %s / capability %s / kiosk %s",
+    async (username, role, cap, kiosk) => {
+      seedMixed();
+      const auth = useAuth();
+      auth.state.user = { username, role, kiosk };
+      auth.state.capabilities = cap ? ["alerts:ack"] : [];
+      const wrapper = await mountAlerts();
+      const ref = criticalRef();
+      const row = () => wrapper.findAll("li")[0]!;
+      const allowed = cap && !kiosk;
+      expect(
+        row()
+          .findAll("button")
+          .map((button) => button.text()),
+      ).toEqual(allowed ? ["我来处理", "忽略"] : []);
+      store.applyDisposition(`${ref.deviceId}:${ref.id}`, confirmed("investigating"));
+      await flushPromises();
+      const claimant = allowed && (username === "owner" || role === "admin");
+      expect(
+        row()
+          .findAll("button")
+          .map((button) => button.text()),
+      ).toEqual(claimant ? ["释放认领", "忽略"] : []);
+      if (allowed)
+        expect(row().get('input[type="checkbox"]').attributes("disabled") !== undefined).toBe(
+          !claimant,
+        );
+      store.applyDisposition(`${ref.deviceId}:${ref.id}`, confirmed("ignored", 5));
+      await flushPromises();
+      const ignorer = allowed && (username === "ignorer" || role === "admin");
+      expect(
+        row()
+          .findAll("button")
+          .map((button) => button.text()),
+      ).toEqual(ignorer ? ["取消忽略"] : []);
+      if (allowed) expect(row().get('input[type="checkbox"]').attributes("disabled")).toBeDefined();
+      expect(row().text()).toContain("已忽略 · ignorer");
+    },
+  );
+
+  it("ignoring an investigation and canceling restores its original claimant and claim time", async () => {
+    seedMixed();
+    signIn("admin");
+    const wrapper = await mountAlerts();
+    const { deviceId, id } = criticalRef();
+    store.applyDisposition(`${deviceId}:${id}`, confirmed("investigating"));
+    vi.spyOn(fleetApi, "ignoreAlert").mockResolvedValue(
+      payload({ ...confirmed("ignored", 5), ignoredBy: "op" }),
+    );
+    const unignore = vi
+      .spyOn(fleetApi, "unignoreAlert")
+      .mockResolvedValue(confirmed("investigating", 6));
+    await flushPromises();
+    await wrapper.findAll("li")[0]!.get('button[aria-label^="忽略消息"]').trigger("click");
+    await flushPromises();
+    expect(wrapper.findAll("li")[0]!.text()).toContain("已忽略 · op");
+    await wrapper.findAll("li")[0]!.get('button[aria-label^="取消忽略"]').trigger("click");
+    await flushPromises();
+    expect(unignore).toHaveBeenCalledWith(deviceId, id, 5, expect.any(String));
+    expect(store.getConfirmedDisposition(deviceId, id)).toMatchObject({
+      claimedBy: "owner",
+      claimedAt: "2026-01-01T00:00:00.000Z",
+      ignoredBy: null,
+      version: 6,
+    });
+  });
+
+  it("blocks unknown disposition writes while loading or failed, then retries the complete seed", async () => {
+    seedMixed();
+    let fail!: (reason: Error) => void;
+    const seed = vi.spyOn(fleetApi, "getAlertDispositions").mockReturnValueOnce(
+      new Promise((_resolve, reject) => {
+        fail = reject;
+      }),
+    );
+    const fallback = () =>
+      Promise.resolve({
+        items: Object.values(store.groupedAlerts)
+          .flat()
+          .map((alert) => ({
+            ...payload({ disposition: "unhandled", ignoredBy: null, ignoredAt: null, version: 0 }),
+            deviceId: alert.deviceId,
+            alertId: alert.id,
+            firstSeenAt: new Date(alert.firstSeenAt).toISOString(),
+          })),
+      });
+    const wrapper = await mountAlerts();
+    const first = wrapper.findAll("li")[0]!;
+    expect(first.text()).not.toContain("待处理");
+    expect(first.get('button[aria-label^="我来处理"]').attributes("disabled")).toBeDefined();
+    expect(wrapper.find('[aria-label="批量处理消息"]').exists()).toBe(false);
+    fail(new Error("offline"));
+    await flushPromises();
+    expect(wrapper.get('[role="alert"]').text()).toContain("处置同步失败");
+    expect(store.dispositionsReady).toBe(false);
+    expect(first.get('input[type="checkbox"]').attributes("disabled")).toBeDefined();
+    seed.mockImplementation(fallback);
+    await wrapper.get('[role="alert"]').get("button").trigger("click");
+    await flushPromises();
+    expect(store.dispositionsReady).toBe(true);
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+    expect(
+      wrapper.findAll("li")[0]!.get('button[aria-label^="我来处理"]').attributes("disabled"),
+    ).toBeUndefined();
+    expect(claimSpy).not.toHaveBeenCalled();
+  });
+
+  it("names the ignorer, not the retained claimant, in conflict feedback", async () => {
+    seedMixed();
+    vi.spyOn(fleetApi, "claimAlert").mockRejectedValue(
+      new ApiError("conflict", 409, null, [], { current: confirmed("ignored") }),
+    );
+    const wrapper = await mountAlerts();
+    await wrapper.findAll("li")[0]!.get('button[aria-label^="我来处理"]').trigger("click");
+    await flushPromises();
+    expect(useNotifications().items.at(-1)?.message).toContain("ignorer 忽略");
+    expect(useNotifications().items.at(-1)?.message).not.toContain("owner");
+  });
+
+  it("cannot undo after losing capability, even when the version remains current", async () => {
+    seedMixed();
+    const unignore = vi.spyOn(fleetApi, "unignoreAlert");
+    const wrapper = await mountAlerts();
+    await wrapper.findAll("li")[0]!.get('button[aria-label^="忽略消息"]').trigger("click");
+    await flushPromises();
+    const undo = useNotifications().items.at(-1)!.action!;
+    useAuth().state.capabilities = [];
+    undo.handler();
+    await flushPromises();
+    expect(unignore).not.toHaveBeenCalled();
+    expect(useNotifications().items.at(-1)?.message).toContain("无法撤销");
+  });
+});
+
+describe("filtered cancellation and durable cross-page selection", () => {
+  const headerButtons = (wrapper: AlertsWrapper) =>
+    wrapper.get('[aria-label="批量处理消息"]').findAll("button");
+  const byText = (wrapper: AlertsWrapper, label: string) =>
+    wrapper.findAll("button").find((button) => button.text() === label)!;
+
+  it("keeps all three header actions visible and cancels only filtered editable ignored rows across pages", async () => {
+    const firstSeenAt = "2026-03-01T08:00:00.000Z";
+    store.ingestPayload(
+      {
+        devices: [
+          device({
+            alerts: Array.from({ length: 25 }, (_, index) => ({
+              id: `row-${String(index).padStart(2, "0")}`,
+              title: index < 16 || index === 24 ? `Keep ${index}` : `Outside ${index}`,
+              severity: "warning",
+              source: "rule-engine",
+              ts: firstSeenAt,
+              firstSeenAt,
+            })),
+          }),
+        ],
+      },
+      "api",
+    );
+    vi.spyOn(fleetApi, "getAlertDispositions").mockResolvedValue({
+      items: Array.from({ length: 25 }, (_, index) => ({
+        ...payload({
+          version: 1,
+          ignoredBy: index < 21 ? "op" : index < 24 ? "other" : null,
+          ignoredAt: index < 24 ? firstSeenAt : null,
+          disposition: index < 24 ? "ignored" : "unhandled",
+        }),
+        deviceId: "agv-01",
+        alertId: `row-${String(index).padStart(2, "0")}`,
+        firstSeenAt,
+      })),
+    });
+    const unignore = vi.spyOn(fleetApi, "unignoreAlert").mockImplementation((deviceId, alertId) =>
+      Promise.resolve(
+        payload({
+          deviceId,
+          alertId,
+          firstSeenAt,
+          version: 2,
+          disposition: "unhandled",
+          ignoredBy: null,
+          ignoredAt: null,
+        }),
+      ),
+    );
+    const wrapper = await mountAlerts("?q=Keep&page=2");
+    const editable = wrapper.findAll("li").find((row) => row.text().includes("Keep 24"))!;
+    await editable.get('input[type="checkbox"]').setValue(true);
+    await flushPromises();
+    expect(headerButtons(wrapper).map((button) => button.text())).toEqual([
+      "忽略筛选 1 条",
+      "取消忽略 16 条",
+      "忽略选中 1 条",
+    ]);
+    expect(headerButtons(wrapper)[0]!.classes()).toContain("bg-brand");
+    expect(wrapper.get('section[aria-label="筛选"]').text()).toContain("已选 1 条");
+    expect(wrapper.text()).not.toContain("含其他页");
+    await byText(wrapper, "取消忽略 16 条").trigger("click");
+    await flushPromises();
+    expect(unignore).toHaveBeenCalledTimes(16);
+    expect(unignore.mock.calls.every(([, id]) => Number(id.split("-")[1]) < 16)).toBe(true);
+    expect(wrapper.get('section[aria-label="筛选"]').text()).toContain("已选 1 条");
+    await byText(wrapper, "清理选中").trigger("click");
+    await flushPromises();
+    expect(wrapper.text()).not.toContain("已选 1 条");
+  });
+
+  it("retains eligible failed batch refs without pruning its own optimistic ignores or repeating pending writes", async () => {
+    seedMixed();
+    const wrapper = await mountAlerts();
+    for (const row of wrapper.findAll("li")) await row.get('input[type="checkbox"]').setValue(true);
+    let finish!: () => void;
+    const ignore = vi.spyOn(fleetApi, "ignoreAlert").mockImplementation(
+      (deviceId, alertId) =>
+        new Promise((resolve, reject) => {
+          if (deviceId === "agv-01") finish = () => resolve(payload({ deviceId, alertId }));
+          else if (deviceId === "agv-02") queueMicrotask(() => reject(new Error("unavailable")));
+          else queueMicrotask(() => resolve(payload({ deviceId, alertId })));
+        }),
+    );
+    await byText(wrapper, "忽略选中 3 条").trigger("click");
+    await flushPromises();
+    expect(wrapper.get('section[aria-label="筛选"]').text()).toContain("已选 2 条");
+    const pending = wrapper.findAll("li")[0]!.get('input[type="checkbox"]');
+    expect(pending.attributes("disabled")).toBeDefined();
+    await pending.trigger("change");
+    expect(wrapper.get('section[aria-label="筛选"]').text()).toContain("已选 2 条");
+    expect(byText(wrapper, "清理选中").attributes("disabled")).toBeDefined();
+    finish();
+    await flushPromises();
+    expect(ignore).toHaveBeenCalledTimes(3);
+    expect(wrapper.get('section[aria-label="筛选"]').text()).toContain("已选 1 条");
+    expect(byText(wrapper, "忽略选中 1 条")).toBeDefined();
+    ignore.mockResolvedValue(payload({ deviceId: "agv-02" }));
+    await byText(wrapper, "忽略选中 1 条").trigger("click");
+    await flushPromises();
+    expect(ignore).toHaveBeenCalledTimes(4);
+    expect(wrapper.text()).not.toContain("已选 1 条");
+  });
+
+  it.each(["ignored", "claimed", "cleared", "new occurrence", "capability"] as const)(
+    "prunes selected refs after confirmed %s changes",
+    async (change) => {
+      seedMixed();
+      const wrapper = await mountAlerts();
+      const { deviceId, id } = criticalRef();
+      await wrapper.findAll("li")[0]!.get('input[type="checkbox"]').setValue(true);
+      if (change === "ignored")
+        store.applyDisposition(`${deviceId}:${id}`, payload({ version: 2, ignoredBy: "other" }));
+      if (change === "claimed")
+        store.applyDisposition(
+          `${deviceId}:${id}`,
+          payload({
+            version: 2,
+            disposition: "investigating",
+            claimedBy: "other",
+            ignoredBy: null,
+            ignoredAt: null,
+          }),
+        );
+      if (change === "cleared")
+        store.ingestPayload({ ...store.state.devicesById[deviceId], alerts: [] }, "mqtt");
+      if (change === "new occurrence") {
+        store.ingestPayload(
+          {
+            ...store.state.devicesById[deviceId],
+            alerts: [
+              {
+                id,
+                title: "New occurrence",
+                severity: "critical",
+                source: "rule-engine",
+                ts: "2030-01-01T00:00:00.000Z",
+                firstSeenAt: "2030-01-01T00:00:00.000Z",
+              },
+            ],
+          },
+          "mqtt",
+        );
+      }
+      if (change === "capability") useAuth().state.capabilities = [];
+      await flushPromises();
+      expect(wrapper.text()).not.toContain("已选 1 条");
+      expect(ackSpy).not.toHaveBeenCalled();
+    },
+  );
+});
+
+describe("occurrence and paging races", () => {
+  it("selects across pages and filters, then clears the whole selection", async () => {
+    store.ingestPayload(
+      {
+        devices: Array.from({ length: 12 }, (_, index) =>
+          device({
+            deviceId: `agv-${String(index).padStart(2, "0")}`,
+            error_code: code(5102, "test"),
+          }),
+        ),
+      },
+      "api",
+    );
+    const wrapper = await mountAlerts();
+    await wrapper.findAll("li")[0]!.get('input[type="checkbox"]').setValue(true);
+    await wrapper
+      .findAll("button")
+      .find((button) => button.text() === "下一页")!
+      .trigger("click");
+    await flushPromises();
+    await wrapper.findAll("li")[0]!.get('input[type="checkbox"]').setValue(true);
+    await flushPromises();
+    expect(wrapper.get('section[aria-label="筛选"]').text()).toContain("已选 2 条");
+    await router.replace("/alerts?q=not-found");
+    await flushPromises();
+    expect(wrapper.findAll("li")).toHaveLength(0);
+    expect(wrapper.get('[aria-label="批量处理消息"]').text()).toContain("忽略选中 2 条");
+    await wrapper
+      .findAll("button")
+      .find((button) => button.text() === "清理选中")!
+      .trigger("click");
+    await flushPromises();
+    expect(wrapper.text()).not.toContain("已选 2 条");
+  });
+
+  it("ignores an old write completion after the signal re-fires under the same key", async () => {
+    seedMixed();
+    let finish!: (payload: AlertDispositionPayload) => void;
+    vi.spyOn(fleetApi, "ignoreAlert").mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    const wrapper = await mountAlerts();
+    const { deviceId, id } = criticalRef();
+    await wrapper.findAll("li")[0]!.get('button[aria-label^="忽略消息"]').trigger("click");
+    const deviceSnapshot = store.state.devicesById[deviceId]!;
+    const newOnset = "2030-01-01T00:00:00.000Z";
+    store.ingestPayload(
+      { ...deviceSnapshot, alerts: [{ ...deviceSnapshot.alerts[0], firstSeenAt: newOnset }] },
+      "mqtt",
+    );
+    await flushPromises();
+    finish(payload({ version: 1, firstSeenAt: "2026-01-01T00:00:00.000Z" }));
+    await flushPromises();
+    expect(store.getDisposition(deviceId, id)).toBe("unhandled");
+    expect(store.getConfirmedDisposition(deviceId, id)?.firstSeenAt).toBe(newOnset);
+    expect(store.getConfirmedDisposition(deviceId, id)?.version).toBe(0);
+    expect(useNotifications().items.some((item) => item.message === "已忽略 1 条消息")).toBe(false);
+  });
+
+  it("never infers a writable unhandled state from an empty seed for a nonempty fleet", async () => {
+    seedMixed();
+    vi.spyOn(fleetApi, "getAlertDispositions").mockResolvedValue({ items: [] });
+    const wrapper = await mountAlerts();
+    expect(store.dispositionsReady).toBe(false);
+    expect(wrapper.get('[role="alert"]').text()).toContain("尚未同步");
+    expect(wrapper.find('[aria-label="批量处理消息"]').exists()).toBe(false);
+    expect(
+      wrapper.findAll("li")[0]!.get('input[type="checkbox"]').attributes("disabled"),
+    ).toBeDefined();
+  });
+});
+
+describe("conflict feedback follows the latest confirmation", () => {
+  it("does not name an old ignorer when a newer live release already won", async () => {
+    seedMixed();
+    let fail!: (error: ApiError) => void;
+    vi.spyOn(fleetApi, "ignoreAlert").mockReturnValueOnce(
+      new Promise((_resolve, reject) => {
+        fail = reject;
+      }),
+    );
+    const wrapper = await mountAlerts();
+    const { deviceId, id } = criticalRef();
+    await wrapper.findAll("li")[0]!.get('button[aria-label^="忽略消息"]').trigger("click");
+    store.applyDisposition(`${deviceId}:${id}`, unhandledPayload());
+    fail(
+      new ApiError("conflict", 409, null, [], { current: payload({ ignoredBy: "old-ignorer" }) }),
+    );
+    await flushPromises();
+    expect(store.getDisposition(deviceId, id)).toBe("unhandled");
+    expect(useNotifications().items.at(-1)?.message).toBe("消息状态已变化，请确认后重试");
   });
 });

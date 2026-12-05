@@ -10,6 +10,7 @@
 
 import type {
   AlertDispositionPayload,
+  AlertDispositionsResponse,
   AlertStatsReport,
   AlertRulesConfig,
   AvailabilityReport,
@@ -500,6 +501,10 @@ export const fleetApi = {
     return requestJson<{ items: AlertRecord[] } & ListCap>(`/api/v1/alerts${buildQuery(params)}`);
   },
 
+  getAlertDispositions(): Promise<AlertDispositionsResponse> {
+    return requestJson<AlertDispositionsResponse>("/api/v1/alerts/dispositions");
+  },
+
   // ── Report aggregation (viewer+) ─────────────────────────────────
   // Server-side alert statistics over the whole retention window — not bounded by the 500-row
   // cap on getAlerts. `available:false` means the deployment has no Mongo/history to aggregate.
@@ -529,6 +534,7 @@ export const fleetApi = {
     deviceId: string,
     alertId: string,
     version?: number,
+    firstSeenAt?: string,
   ): Promise<AlertDispositionPayload> {
     return requestJson<AlertDispositionPayload>(
       "/api/v1/alerts/claim",
@@ -536,6 +542,7 @@ export const fleetApi = {
         deviceId,
         alertId,
         ...(version === undefined ? {} : { version }),
+        ...(firstSeenAt === undefined ? {} : { firstSeenAt }),
       }),
     );
   },
@@ -544,6 +551,7 @@ export const fleetApi = {
     deviceId: string,
     alertId: string,
     version?: number,
+    firstSeenAt?: string,
   ): Promise<AlertDispositionPayload> {
     return requestJson<AlertDispositionPayload>(
       "/api/v1/alerts/release",
@@ -551,6 +559,7 @@ export const fleetApi = {
         deviceId,
         alertId,
         ...(version === undefined ? {} : { version }),
+        ...(firstSeenAt === undefined ? {} : { firstSeenAt }),
       }),
     );
   },
@@ -560,6 +569,7 @@ export const fleetApi = {
     alertId: string,
     reason?: string,
     version?: number,
+    firstSeenAt?: string,
   ): Promise<AlertDispositionPayload> {
     return requestJson<AlertDispositionPayload>(
       "/api/v1/alerts/ignore",
@@ -568,6 +578,7 @@ export const fleetApi = {
         alertId,
         ...(reason ? { reason } : {}),
         ...(version === undefined ? {} : { version }),
+        ...(firstSeenAt === undefined ? {} : { firstSeenAt }),
       }),
     );
   },
@@ -576,6 +587,7 @@ export const fleetApi = {
     deviceId: string,
     alertId: string,
     version?: number,
+    firstSeenAt?: string,
   ): Promise<AlertDispositionPayload> {
     return requestJson<AlertDispositionPayload>(
       "/api/v1/alerts/unignore",
@@ -583,6 +595,7 @@ export const fleetApi = {
         deviceId,
         alertId,
         ...(version === undefined ? {} : { version }),
+        ...(firstSeenAt === undefined ? {} : { firstSeenAt }),
       }),
     );
   },

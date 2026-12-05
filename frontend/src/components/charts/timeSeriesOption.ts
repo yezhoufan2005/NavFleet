@@ -97,6 +97,12 @@ export interface TimeSeriesOptionInput {
    */
   yMin?: number;
   yMax?: number;
+  /** Hide value-axis labels and name while keeping the time axis and plot geometry. */
+  showYAxis?: boolean;
+  /** Control horizontal gridlines independently of the value-axis labels. */
+  showYGrid?: boolean;
+  /** Hide axis unit names without changing tooltip or data-table units. */
+  showYAxisName?: boolean;
   /**
    * Opt into a second, right-hand value axis for series marked `axis: "right"`. Off by
    * default (see `unit`): drawn only when this is set, and only 回放 sets it — speed on
@@ -154,6 +160,9 @@ export const buildTimeSeriesOption = ({
   yScale = false,
   yMin,
   yMax,
+  showYAxis = true,
+  showYGrid = true,
+  showYAxisName = true,
   colors,
   dayAxis = false,
   streaming = false,
@@ -281,7 +290,8 @@ export const buildTimeSeriesOption = ({
       ? [
           {
             type: "value",
-            name: unit,
+            show: showYAxis,
+            name: showYAxis && showYAxisName ? unit : "",
             scale: yScale,
             min: yMin,
             max: yMax,
@@ -292,12 +302,13 @@ export const buildTimeSeriesOption = ({
             },
             axisLine: { show: false },
             axisTick: { show: false },
-            axisLabel: { color: palette.inkMuted, fontSize: 11 },
-            splitLine: { lineStyle: { color: palette.grid, width: 1 } },
+            axisLabel: { show: showYAxis, color: palette.inkMuted, fontSize: 11 },
+            splitLine: { show: showYGrid, lineStyle: { color: palette.grid, width: 1 } },
           },
           {
             type: "value",
-            name: rightAxis?.unit,
+            show: showYAxis,
+            name: showYAxis && showYAxisName ? rightAxis?.unit : "",
             position: "right",
             min: rightAxis?.yMin,
             max: rightAxis?.yMax,
@@ -308,13 +319,14 @@ export const buildTimeSeriesOption = ({
             },
             axisLine: { show: false },
             axisTick: { show: false },
-            axisLabel: { color: palette.inkMuted, fontSize: 11 },
+            axisLabel: { show: showYAxis, color: palette.inkMuted, fontSize: 11 },
             splitLine: { show: false },
           },
         ]
       : {
           type: "value",
-          name: unit,
+          show: showYAxis,
+          name: showYAxis && showYAxisName ? unit : "",
           // Fold the axis to the data range when asked (在线率 hugs 100%); otherwise anchor at 0.
           scale: yScale,
           // Fixed bounds win when given (电量 0–100). Left undefined, ECharts keeps its own —
@@ -328,8 +340,8 @@ export const buildTimeSeriesOption = ({
           },
           axisLine: { show: false },
           axisTick: { show: false },
-          axisLabel: { color: palette.inkMuted, fontSize: 11 },
-          splitLine: { lineStyle: { color: palette.grid, width: 1 } },
+          axisLabel: { show: showYAxis, color: palette.inkMuted, fontSize: 11 },
+          splitLine: { show: showYGrid, lineStyle: { color: palette.grid, width: 1 } },
         },
     series: series.map((entry, index) => ({
       type: "line",

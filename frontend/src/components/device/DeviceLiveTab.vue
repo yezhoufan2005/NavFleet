@@ -224,15 +224,14 @@ const sceneRows = computed<Row[]>(() => {
 
 /**
  * Every panel, always — an absent one is placeholder, not dropped. Ordered for the
- * 3-column grid the request asks for: 状态 / 位姿 / 限速 on the first row, 场景 / 任务 /
- * GPS on the second.
+ * 3-column grid: 状态 / 场景 / 限速 on the first row, 任务 / 位姿 / GPS on the second.
  */
 const panels = computed(() => [
   { key: "vehicle", title: "状态", rows: vehicleRows.value },
-  { key: "pose", title: "位姿", rows: poseRows.value },
-  { key: "limit", title: "限速", rows: speedLimitRows.value },
   { key: "scene", title: "场景", rows: sceneRows.value },
-  { key: "task", title: "任务状态", rows: taskRows.value },
+  { key: "limit", title: "限速", rows: speedLimitRows.value },
+  { key: "task", title: "任务", rows: taskRows.value },
+  { key: "pose", title: "位姿", rows: poseRows.value },
   { key: "gps", title: "GPS", rows: gpsRows.value },
 ]);
 </script>
@@ -264,8 +263,8 @@ const panels = computed(() => [
       </div>
     </div>
 
-    <!-- The six panels in a fixed 3-column grid: 状态 / 位姿 / 限速, then 场景 / 任务 / GPS. -->
-    <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+    <!-- The six panels read left-to-right: 状态 / 场景 / 限速, then 任务 / 位姿 / GPS. -->
+    <div class="grid grid-cols-1 gap-4 md:grid-cols-3" data-testid="device-panels">
       <section
         v-for="panel in panels"
         :key="panel.key"

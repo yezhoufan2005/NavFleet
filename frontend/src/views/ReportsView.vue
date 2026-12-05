@@ -347,10 +347,8 @@ const durationPie = computed(() =>
 );
 /** 处置时长分布 opens on the rose pie (占比 at a glance); the bar is a toggle away (by severity). */
 const durationView = ref<"pie" | "bar">("pie");
-const showDurationTable = ref(false);
 const switchDurationChart = (): void => {
   durationView.value = durationView.value === "pie" ? "bar" : "pie";
-  showDurationTable.value = false;
 };
 const hasDurationData = computed(() => (alertStats.value?.duration.count ?? 0) > 0);
 const hasAlertData = computed(() => (alertTotal.value ?? 0) > 0);
@@ -419,12 +417,25 @@ const EXPORT_ITEM_CLASS =
         :disabled="!query || (availPending && alertPending)"
         @click="refreshReports"
       >
-        刷新报表
+        刷新
+        <svg
+          class="size-4"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M20 7v5h-5M4 17v-5h5" />
+          <path d="M6.1 6.1A8 8 0 0 1 19.5 10M4.5 14A8 8 0 0 0 17.9 17.9" />
+        </svg>
       </UiButton>
       <DropdownMenuRoot :modal="false">
         <DropdownMenuTrigger as-child>
           <UiButton variant="secondary" size="sm">
-            导出详情 <span aria-hidden="true">↗</span>
+            导出 <span aria-hidden="true">↗</span>
           </UiButton>
         </DropdownMenuTrigger>
         <DropdownMenuPortal>
@@ -712,7 +723,7 @@ const EXPORT_ITEM_CLASS =
           </RouterLink>
         </p>
         <div v-else-if="availability" class="grid gap-4 lg:grid-cols-2">
-          <div class="rounded-md border border-border bg-surface-raised p-4">
+          <div class="min-w-0 rounded-md border border-border bg-surface-raised p-4">
             <TimeSeriesChart
               v-if="hasAvailabilityData"
               :series="onlineSeries"
@@ -727,7 +738,7 @@ const EXPORT_ITEM_CLASS =
             />
             <p v-else class="m-0 py-8 text-center text-sm text-ink-muted">该时间段没有遥测样本</p>
           </div>
-          <div class="rounded-md border border-border bg-surface-raised p-4">
+          <div class="min-w-0 rounded-md border border-border bg-surface-raised p-4">
             <TimeSeriesChart
               v-if="hasBatteryData"
               :series="batterySeries"
@@ -770,28 +781,28 @@ const EXPORT_ITEM_CLASS =
             </template>
             <template #head>
               <tr class="text-left">
-                <th class="px-4 py-2 font-medium">设备</th>
-                <th class="px-4 py-2 text-right font-medium">
+                <th scope="col" class="px-4 py-2 font-medium">设备</th>
+                <th scope="col" class="px-4 py-2 text-right font-medium">
                   <span class="inline-flex items-center justify-end gap-1"
                     >在线率<UiHelpTip :text="FIELD_HELP.report.onlineRatio"
                   /></span>
                 </th>
-                <th class="px-4 py-2 text-right font-medium">
+                <th scope="col" class="px-4 py-2 text-right font-medium">
                   <span class="inline-flex items-center justify-end gap-1"
                     >电量均值<UiHelpTip :text="FIELD_HELP.report.socMean"
                   /></span>
                 </th>
-                <th class="px-4 py-2 text-right font-medium">
+                <th scope="col" class="px-4 py-2 text-right font-medium">
                   <span class="inline-flex items-center justify-end gap-1"
                     >最低电量<UiHelpTip :text="FIELD_HELP.report.socMin"
                   /></span>
                 </th>
-                <th class="px-4 py-2 text-right font-medium">
+                <th scope="col" class="px-4 py-2 text-right font-medium">
                   <span class="inline-flex items-center justify-end gap-1"
                     >最高电量<UiHelpTip :text="FIELD_HELP.report.socMax"
                   /></span>
                 </th>
-                <th class="px-4 py-2 text-right font-medium">
+                <th scope="col" class="px-4 py-2 text-right font-medium">
                   <span class="inline-flex items-center justify-end gap-1"
                     >样本数<UiHelpTip :text="FIELD_HELP.report.samples"
                   /></span>
@@ -865,7 +876,7 @@ const EXPORT_ITEM_CLASS =
           </RouterLink>
         </p>
         <div v-else-if="alertStats" class="grid gap-4 lg:grid-cols-3">
-          <div class="rounded-md border border-border bg-surface-raised p-4">
+          <div class="min-w-0 rounded-md border border-border bg-surface-raised p-4">
             <StackedBarChart
               v-if="hasAlertData"
               :categories="dispositionData.categories"
@@ -879,7 +890,7 @@ const EXPORT_ITEM_CLASS =
             />
             <p v-else class="m-0 py-8 text-center text-sm text-ink-muted">该时间段没有消息</p>
           </div>
-          <div class="rounded-md border border-border bg-surface-raised p-4">
+          <div class="min-w-0 rounded-md border border-border bg-surface-raised p-4">
             <CategoryBarChart
               v-if="hasAlertData"
               :data="typeData"
@@ -895,13 +906,12 @@ const EXPORT_ITEM_CLASS =
             </CategoryBarChart>
             <p v-else class="m-0 py-8 text-center text-sm text-ink-muted">该时间段没有消息</p>
           </div>
-          <div class="rounded-md border border-border bg-surface-raised p-4">
-            <!-- The card owns the 饼图/柱状图 toggle (as 消息史's 按严重度分布 does), so both charts
-               retain their data-table alternatives. -->
+          <div class="min-w-0 rounded-md border border-border bg-surface-raised p-4">
+            <!-- The distribution card switches between pie and bar only. -->
             <template v-if="hasDurationData">
-              <div class="mb-2 flex items-center justify-between gap-3">
-                <span class="text-sm font-medium text-ink">处置时长分布</span>
-                <div class="flex flex-wrap justify-end gap-1">
+              <div class="mb-2 flex min-w-0 items-center justify-between gap-3">
+                <span class="min-w-0 text-sm font-medium text-ink">处置时长分布</span>
+                <div class="flex shrink-0 justify-end gap-1">
                   <UiButton
                     variant="ghost"
                     size="sm"
@@ -909,15 +919,6 @@ const EXPORT_ITEM_CLASS =
                     @click="switchDurationChart"
                   >
                     {{ durationView === "pie" ? "柱状图" : "饼图" }}
-                  </UiButton>
-                  <UiButton
-                    variant="ghost"
-                    size="sm"
-                    :aria-label="`处置时长分布：${showDurationTable ? '图表' : '数据表'}`"
-                    :aria-pressed="showDurationTable"
-                    @click="showDurationTable = !showDurationTable"
-                  >
-                    {{ showDurationTable ? "图表" : "数据表" }}
                   </UiButton>
                 </div>
               </div>
@@ -929,7 +930,6 @@ const EXPORT_ITEM_CLASS =
                 :height="240"
                 rose
                 label-hidden
-                :table-view="showDurationTable"
               />
               <StackedBarChart
                 v-else
@@ -942,7 +942,7 @@ const EXPORT_ITEM_CLASS =
                 orientation="vertical"
                 :height="240"
                 label-hidden
-                :table-view="showDurationTable"
+                :show-table-toggle="false"
               />
             </template>
             <p v-else class="m-0 py-8 text-center text-sm text-ink-muted">

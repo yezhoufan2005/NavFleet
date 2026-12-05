@@ -4,6 +4,11 @@ import { useAuth } from "@/composables/useAuth";
 import { notify } from "@/composables/useNotifications";
 import {
   ALERT_DISPOSITION_LABELS,
+  canClaim as claimGuard,
+  canRelease as releaseGuard,
+  canIgnore as ignoreGuard,
+  canUnignore as unignoreGuard,
+  type DispositionState,
   type AlertDisposition,
   type AlertDispositionPayload,
 } from "@navfleet/shared";
@@ -29,6 +34,8 @@ export interface AlertRef {
 
 /** A disposition snapshot as the overlay stores it. */
 interface DispositionSnapshot {
+  firstSeenAt?: string;
+  ignoreReason?: string | null;
   claimedBy: string | null;
   claimedAt: string | null;
   ignoredBy: string | null;
@@ -48,23 +55,54 @@ export const useAlertDisposition = () => {
   const dispositionOf = (deviceId: string, id: string): AlertDisposition =>
     fleet.getDisposition(deviceId, id);
 
-  /** Who holds the message now (claimant, else ignorer), for display next to the row. */
+  /** Ignoring supersedes the claim visually, without deleting its audit fields. */
   const handledBy = (deviceId: string, id: string): string | null => {
     const entry = fleet.getDispositionEntry(deviceId, id);
-    return entry?.claimedBy ?? entry?.ignoredBy ?? null;
+    return entry?.ignoredBy ?? entry?.claimedBy ?? null;
   };
 
-  /** The claimant may release their own claim; an admin may force it. */
-  const canRelease = (deviceId: string, id: string): boolean => {
-    const entry = fleet.getDispositionEntry(deviceId, id);
-    if (!entry?.claimedBy) return false;
-    return auth.state.user?.role === "admin" || entry.claimedBy === auth.state.user?.username;
+  const canWrite = (): boolean =>
+    Boolean(auth.state.user?.username && !auth.state.user.kiosk && auth.can("alerts:ack"));
+  const authorizedState = (
+    deviceId: string,
+    id: string,
+    includePending = false,
+  ): DispositionState | null => {
+    if (
+      !canWrite() ||
+      (!includePending && (!fleet.dispositionsReady || fleet.isDispositionPending(deviceId, id)))
+    )
+      return null;
+    const active = fleet.state.devicesById[deviceId]?.alerts.some(
+      (alert) => alert.id === id && alert.active !== false,
+    );
+    const entry = fleet.getConfirmedDisposition(deviceId, id);
+    return active && entry ? { ...entry, active: true } : null;
   };
+  const allows = (
+    deviceId: string,
+    id: string,
+    guard: (state: DispositionState, actor: string, isAdmin: boolean) => string | null,
+    includePending = false,
+  ): boolean => {
+    const state = authorizedState(deviceId, id, includePending);
+    return Boolean(
+      state && guard(state, auth.state.user!.username, auth.state.user!.role === "admin") === null,
+    );
+  };
+  const canClaim = (deviceId: string, id: string) => allows(deviceId, id, claimGuard);
+  const canRelease = (deviceId: string, id: string) => allows(deviceId, id, releaseGuard);
+  const canIgnore = (deviceId: string, id: string) => allows(deviceId, id, ignoreGuard);
+  const canIgnoreConfirmed = (deviceId: string, id: string) =>
+    allows(deviceId, id, ignoreGuard, true);
+  const canUnignore = (deviceId: string, id: string) => allows(deviceId, id, unignoreGuard);
 
   const snapshotOf = (deviceId: string, id: string): DispositionSnapshot | null => {
     const entry = fleet.getConfirmedDisposition(deviceId, id);
     return entry
       ? {
+          firstSeenAt: entry.firstSeenAt,
+          ignoreReason: entry.ignoreReason,
           claimedBy: entry.claimedBy,
           claimedAt: entry.claimedAt,
           ignoredBy: entry.ignoredBy,
@@ -84,6 +122,8 @@ export const useAlertDisposition = () => {
 
   const applyPayload = (deviceId: string, id: string, payload: AlertDispositionPayload): void => {
     fleet.applyDisposition(key(deviceId, id), {
+      firstSeenAt: payload.firstSeenAt,
+      ignoreReason: payload.ignoreReason,
       claimedBy: payload.claimedBy,
       claimedAt: payload.claimedAt,
       ignoredBy: payload.ignoredBy,
@@ -94,11 +134,15 @@ export const useAlertDisposition = () => {
 
   /** Map a write failure to a toast; a 409 reconciles the overlay to the backend's holder. */
   const reportFailure = (deviceId: string, id: string, error: unknown, fallback: string): void => {
+    const current =
+      error instanceof ApiError
+        ? ((error.data as { current?: AlertDispositionPayload } | null)?.current ?? null)
+        : null;
+    if (current) applyPayload(deviceId, id, current);
     if (error instanceof ApiError && error.status === 409) {
-      const current = (error.data as { current?: AlertDispositionPayload } | null)?.current ?? null;
-      if (current) applyPayload(deviceId, id, current);
-      const who = current?.claimedBy ?? current?.ignoredBy;
-      const verb = current?.disposition === "ignored" ? "忽略" : "认领";
+      const latest = fleet.getConfirmedDisposition(deviceId, id) ?? current;
+      const who = latest?.ignoredBy ?? latest?.claimedBy;
+      const verb = latest?.ignoredBy ? "忽略" : "认领";
       notify(who ? `操作冲突：该消息已被 ${who} ${verb}` : "消息状态已变化，请确认后重试", {
         type: "warning",
         dedupeKey: "alert-disposition-conflict",
@@ -106,7 +150,8 @@ export const useAlertDisposition = () => {
       return;
     }
     const code = error instanceof Error ? error.message : "";
-    notify(code === "forbidden" ? "没有处理消息的权限" : fallback, {
+    const denied = error instanceof ApiError && error.status === 403;
+    notify(denied || code === "forbidden" ? "没有处理该消息的权限" : fallback, {
       type: "error",
       dedupeKey: "alert-disposition-failed",
     });
@@ -116,7 +161,10 @@ export const useAlertDisposition = () => {
     deviceId: string,
     id: string,
     optimistic: DispositionSnapshot,
-    write: (version: number | undefined) => Promise<AlertDispositionPayload>,
+    write: (
+      version: number | undefined,
+      firstSeenAt: string | undefined,
+    ) => Promise<AlertDispositionPayload>,
     fallback: string,
   ): Promise<AlertDispositionPayload | null> => {
     if (!deviceId || !id) return null;
@@ -124,7 +172,7 @@ export const useAlertDisposition = () => {
     const token = fleet.beginDisposition(eventKey, optimistic);
     if (token === null) return null;
     try {
-      const payload = await write(optimistic.version);
+      const payload = await write(optimistic.version, optimistic.firstSeenAt);
       if (!fleet.finishDisposition(eventKey, token)) return null;
       applyPayload(deviceId, id, payload);
       return payload;
@@ -135,6 +183,7 @@ export const useAlertDisposition = () => {
   };
 
   const claim = (deviceId: string, id: string) => {
+    if (!canClaim(deviceId, id)) return Promise.resolve(null);
     const prev = snapshotOf(deviceId, id);
     return run(
       deviceId,
@@ -145,18 +194,19 @@ export const useAlertDisposition = () => {
         claimedBy: auth.state.user?.username ?? "",
         claimedAt: new Date().toISOString(),
       },
-      (version) => fleetApi.claimAlert(deviceId, id, version),
+      (version, firstSeenAt) => fleetApi.claimAlert(deviceId, id, version, firstSeenAt),
       "认领失败，请稍后重试",
     );
   };
 
   const release = (deviceId: string, id: string) => {
+    if (!canRelease(deviceId, id)) return Promise.resolve(null);
     const prev = snapshotOf(deviceId, id);
     return run(
       deviceId,
       id,
       { ...empty(), ...prev, claimedBy: null, claimedAt: null },
-      (version) => fleetApi.releaseAlert(deviceId, id, version),
+      (version, firstSeenAt) => fleetApi.releaseAlert(deviceId, id, version, firstSeenAt),
       "释放失败，请稍后重试",
     );
   };
@@ -168,7 +218,7 @@ export const useAlertDisposition = () => {
   ): DispositionReceipt | null => {
     if (!payload) return null;
     const confirmed = fleet.getConfirmedDisposition(deviceId, id);
-    return { deviceId, id, confirmed: confirmed?.version === payload.version ? confirmed : null };
+    return confirmed?.version === payload.version ? { deviceId, id, confirmed } : null;
   };
 
   const ignore = async (
@@ -176,6 +226,7 @@ export const useAlertDisposition = () => {
     id: string,
     reason?: string,
   ): Promise<DispositionReceipt | null> => {
+    if (!canIgnore(deviceId, id)) return null;
     const prev = snapshotOf(deviceId, id);
     const payload = await run(
       deviceId,
@@ -186,19 +237,20 @@ export const useAlertDisposition = () => {
         ignoredBy: auth.state.user?.username ?? "",
         ignoredAt: new Date().toISOString(),
       },
-      (version) => fleetApi.ignoreAlert(deviceId, id, reason, version),
+      (version, firstSeenAt) => fleetApi.ignoreAlert(deviceId, id, reason, version, firstSeenAt),
       "忽略失败，请稍后重试",
     );
     return receiptOf(deviceId, id, payload);
   };
 
   const unignore = (deviceId: string, id: string) => {
+    if (!canUnignore(deviceId, id)) return Promise.resolve(null);
     const prev = snapshotOf(deviceId, id);
     return run(
       deviceId,
       id,
       { ...empty(), ...prev, ignoredBy: null, ignoredAt: null },
-      (version) => fleetApi.unignoreAlert(deviceId, id, version),
+      (version, firstSeenAt) => fleetApi.unignoreAlert(deviceId, id, version, firstSeenAt),
       "取消忽略失败，请稍后重试",
     );
   };
@@ -221,7 +273,9 @@ export const useAlertDisposition = () => {
   ): Promise<void> => {
     const current = receipts.filter(
       ({ deviceId, id, confirmed }) =>
-        confirmed && confirmed === fleet.getConfirmedDisposition(deviceId, id),
+        confirmed &&
+        confirmed === fleet.getConfirmedDisposition(deviceId, id) &&
+        (action === "unignore" ? canUnignore(deviceId, id) : canIgnore(deviceId, id)),
     );
     if (current.length !== receipts.length) {
       notify("部分消息状态已变化，无法撤销对应操作", { type: "warning" });
@@ -232,7 +286,12 @@ export const useAlertDisposition = () => {
   return {
     dispositionOf,
     handledBy,
+    canWrite,
+    canClaim,
     canRelease,
+    canIgnore,
+    canIgnoreConfirmed,
+    canUnignore,
     dispositionLabel: (d: AlertDisposition): string => ALERT_DISPOSITION_LABELS[d],
     claim,
     release,

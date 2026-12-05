@@ -16,6 +16,8 @@ import {
   canRelease,
   canIgnore,
   canUnignore,
+  alertDisposition,
+  type ActiveAlertDisposition,
   type DispositionState,
   type DispositionTransitionError,
 } from "@navfleet/shared";
@@ -1657,11 +1659,18 @@ export class Persistence {
     by: string,
     at: Date,
     expectedVersion?: number,
+    expectedFirstSeenAt?: string,
   ): Promise<DispositionOutcome> {
-    return this.transitionDisposition(eventKey, expectedVersion, canClaim, {
-      claimedBy: by,
-      claimedAt: at.toISOString(),
-    });
+    return this.transitionDisposition(
+      eventKey,
+      expectedVersion,
+      canClaim,
+      {
+        claimedBy: by,
+        claimedAt: at.toISOString(),
+      },
+      expectedFirstSeenAt,
+    );
   }
 
   /** Release a claim back to unhandled (本人或 admin). Guard: firing + investigating. */
@@ -1670,12 +1679,14 @@ export class Persistence {
     actor: string,
     isAdmin: boolean,
     expectedVersion?: number,
+    expectedFirstSeenAt?: string,
   ): Promise<DispositionOutcome> {
     return this.transitionDisposition(
       eventKey,
       expectedVersion,
       (state) => canRelease(state, actor, isAdmin),
       { claimedBy: null, claimedAt: null },
+      expectedFirstSeenAt,
     );
   }
 
@@ -1686,21 +1697,41 @@ export class Persistence {
     reason: string | null,
     at: Date,
     expectedVersion?: number,
+    isAdmin = false,
+    expectedFirstSeenAt?: string,
   ): Promise<DispositionOutcome> {
-    return this.transitionDisposition(eventKey, expectedVersion, canIgnore, {
-      ignoredBy: by,
-      ignoredAt: at.toISOString(),
-      ignoreReason: reason,
-    });
+    return this.transitionDisposition(
+      eventKey,
+      expectedVersion,
+      (state) => canIgnore(state, by, isAdmin),
+      {
+        ignoredBy: by,
+        ignoredAt: at.toISOString(),
+        ignoreReason: reason,
+      },
+      expectedFirstSeenAt,
+    );
   }
 
-  /** Cancel an ignore back to unhandled (取消忽略). Guard: firing + currently ignored. */
-  async unignoreAlert(eventKey: string, expectedVersion?: number): Promise<DispositionOutcome> {
-    return this.transitionDisposition(eventKey, expectedVersion, canUnignore, {
-      ignoredBy: null,
-      ignoredAt: null,
-      ignoreReason: null,
-    });
+  /** Cancel one's own ignore, retaining the claim and its original audit timestamps. */
+  async unignoreAlert(
+    eventKey: string,
+    actor: string,
+    isAdmin: boolean,
+    expectedVersion?: number,
+    expectedFirstSeenAt?: string,
+  ): Promise<DispositionOutcome> {
+    return this.transitionDisposition(
+      eventKey,
+      expectedVersion,
+      (state) => canUnignore(state, actor, isAdmin),
+      {
+        ignoredBy: null,
+        ignoredAt: null,
+        ignoreReason: null,
+      },
+      expectedFirstSeenAt,
+    );
   }
 
   /** The disposition primitives of a stored alert, as the shared transition guards want them. */
@@ -1729,6 +1760,7 @@ export class Persistence {
     patch: Partial<
       Pick<StoredAlert, "claimedBy" | "claimedAt" | "ignoredBy" | "ignoredAt" | "ignoreReason">
     >,
+    expectedFirstSeenAt?: string,
   ): Promise<DispositionOutcome> {
     const current = this.db
       ? ((await this.db
@@ -1742,7 +1774,11 @@ export class Persistence {
     if (guardError) {
       return { ok: false, error: guardError, current };
     }
-    if (expectedVersion !== undefined && expectedVersion !== current.version) {
+    if (
+      (expectedVersion !== undefined && expectedVersion !== current.version) ||
+      (expectedFirstSeenAt !== undefined &&
+        Date.parse(expectedFirstSeenAt) !== new Date(current.firstSeenAt).getTime())
+    ) {
       return { ok: false, error: "conflict", current };
     }
 
@@ -1756,7 +1792,7 @@ export class Persistence {
     const updated = (await this.db
       .collection("alerts")
       .findOneAndUpdate(
-        { eventKey, active: true, version: current.version },
+        { eventKey, active: true, version: current.version, firstSeenAt: current.firstSeenAt },
         { $set: patch, $inc: { version: 1 } },
         { returnDocument: "after" },
       )) as StoredAlert | null;
@@ -1768,6 +1804,53 @@ export class Persistence {
       return { ok: false, error: "conflict", current: fresh };
     }
     return { ok: true, alert: updated };
+  }
+
+  /** Read every active disposition, not a capped historical page. Mongo failures propagate:
+   *  a memory mirror cannot stand in for persisted claims that predate this process. */
+  async queryActiveDispositions(): Promise<ActiveAlertDisposition[]> {
+    type Projection = Omit<
+      ActiveAlertDisposition,
+      "disposition" | "firstSeenAt" | "claimedAt" | "ignoredAt"
+    > & {
+      firstSeenAt: Date | string;
+      claimedAt: Date | string | null;
+      ignoredAt: Date | string | null;
+    };
+    const rows = this.db
+      ? await this.db
+          .collection<Projection>("alerts")
+          .find(
+            { active: true },
+            {
+              projection: {
+                _id: 0,
+                deviceId: 1,
+                alertId: 1,
+                firstSeenAt: 1,
+                claimedBy: 1,
+                claimedAt: 1,
+                ignoredBy: 1,
+                ignoredAt: 1,
+                ignoreReason: 1,
+                version: 1,
+              },
+            },
+          )
+          .toArray()
+      : [...this.activeAlerts.values()].flat();
+    return rows.map((row) => ({
+      deviceId: row.deviceId,
+      alertId: row.alertId,
+      firstSeenAt: new Date(row.firstSeenAt).toISOString(),
+      claimedBy: row.claimedBy ?? null,
+      claimedAt: row.claimedAt ? new Date(row.claimedAt).toISOString() : null,
+      ignoredBy: row.ignoredBy ?? null,
+      ignoredAt: row.ignoredAt ? new Date(row.ignoredAt).toISOString() : null,
+      ignoreReason: row.ignoreReason ?? null,
+      version: row.version ?? 0,
+      disposition: alertDisposition({ claimedBy: row.claimedBy, ignoredBy: row.ignoredBy }),
+    }));
   }
 
   private findMemoryActiveAlert(eventKey: string): StoredAlert | undefined {

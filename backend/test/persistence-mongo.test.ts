@@ -903,7 +903,12 @@ describe("disposition: claim / release / ignore / unignore", () => {
     const [write] = calls.findOneAndUpdate;
     expect(write?.collection).toBe("alerts");
     // 乐观锁：active:true + 读到的 version 一起作为条件，避免读改写之间的竞态。
-    expect(write?.filter).toEqual({ eventKey: "agv-a:low-soc", active: true, version: 0 });
+    expect(write?.filter).toEqual({
+      eventKey: "agv-a:low-soc",
+      active: true,
+      version: 0,
+      firstSeenAt: storedRow().firstSeenAt,
+    });
     expect(write?.update).toEqual({
       $set: { claimedBy: "op-1", claimedAt: at.toISOString() },
       $inc: { version: 1 },
@@ -955,7 +960,9 @@ describe("disposition: claim / release / ignore / unignore", () => {
     ).toMatchObject({ ok: true });
     const [ignored] = (await persistence.queryAlerts({})) as Array<{ ignoredBy: string | null }>;
     expect(ignored?.ignoredBy).toBe("op-1");
-    expect(await persistence.unignoreAlert("agv-a:low-soc")).toMatchObject({ ok: true });
+    expect(await persistence.unignoreAlert("agv-a:low-soc", "op-1", false)).toMatchObject({
+      ok: true,
+    });
 
     // 未知 key：not_found（→ 路由 404）。
     expect(await persistence.claimAlert("agv-a:ghost", "op-1", new Date())).toMatchObject({
@@ -978,6 +985,79 @@ describe("disposition: claim / release / ignore / unignore", () => {
     }>;
     expect(item?.ignoredBy).toBe("op-1");
     expect(item?.version).toBe(1);
+  });
+});
+
+describe("complete active disposition projection", () => {
+  it("reads persisted claims with an inclusion projection and no historical row limit", async () => {
+    const at = "2026-03-01T08:00:00.000Z";
+    const rows = Array.from({ length: 10001 }, (_, index) => ({
+      deviceId: "agv-a",
+      alertId: `message-${index}`,
+      firstSeenAt: new Date(at),
+      claimedBy: index === 10000 ? "owner" : null,
+      claimedAt: index === 10000 ? new Date(at) : null,
+      ignoredBy: null,
+      ignoredAt: null,
+      ignoreReason: null,
+      version: index === 10000 ? 7 : 0,
+    }));
+    const { db, calls } = createFakeDb({ alerts: rows });
+    persistence.__setDbForTests(db);
+    const items = await persistence.queryActiveDispositions();
+    expect(items).toHaveLength(10001);
+    expect(items.at(-1)).toMatchObject({
+      claimedBy: "owner",
+      version: 7,
+      disposition: "investigating",
+      firstSeenAt: at,
+      claimedAt: at,
+    });
+    expect(calls.find[0]).toMatchObject({
+      filter: { active: true },
+      options: { projection: { _id: 0, version: 1, firstSeenAt: 1, claimedBy: 1 } },
+    });
+    expect(calls.find[0]?.limit).toBeUndefined();
+    expect(items[0]).toMatchObject({
+      claimedBy: null,
+      ignoredBy: null,
+      ignoreReason: null,
+      version: 0,
+    });
+  });
+
+  it("returns the whole memory fallback and preserves the original claim through ignore/unignore", async () => {
+    await persistence.upsertAlerts(
+      "agv-a",
+      Array.from({ length: 10001 }, (_, index) => alert(`message-${index}`)),
+    );
+    const at = new Date("2026-03-01T09:00:00.000Z");
+    const key = "agv-a:message-10000";
+    await persistence.claimAlert(key, "owner", at, 0);
+    expect(await persistence.ignoreAlert(key, "other", null, at, 1)).toMatchObject({
+      ok: false,
+      error: "not_claimant",
+    });
+    await persistence.ignoreAlert(key, "admin", null, at, 1, true);
+    expect(await persistence.unignoreAlert(key, "owner", false, 2)).toMatchObject({
+      ok: false,
+      error: "not_ignorer",
+    });
+    expect(await persistence.unignoreAlert(key, "admin", true, 2)).toMatchObject({
+      ok: true,
+      alert: { claimedBy: "owner", claimedAt: at.toISOString(), ignoredBy: null, version: 3 },
+    });
+    const items = await persistence.queryActiveDispositions();
+    expect(items).toHaveLength(10001);
+    expect(items.at(-1)).toMatchObject({
+      disposition: "investigating",
+      claimedBy: "owner",
+      version: 3,
+    });
+    expect(await persistence.releaseAlert(key, "owner", false, 2)).toMatchObject({
+      ok: false,
+      error: "conflict",
+    });
   });
 });
 

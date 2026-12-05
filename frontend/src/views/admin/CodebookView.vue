@@ -385,10 +385,10 @@ const formDirty = formSnapshot.dirty;
         >新建报码</UiButton
       >
       <UiButton variant="secondary" size="sm" :disabled="!entries.length" @click="exportCodebook">
-        导出 JSON
+        导出 ↗
       </UiButton>
       <UiButton size="sm" :disabled="importing || !canEdit" @click="pickFile">
-        {{ importing ? "导入中…" : "导入 JSON" }}
+        {{ importing ? "导入中…" : "导入 ↙" }}
       </UiButton>
       <input
         ref="fileInput"

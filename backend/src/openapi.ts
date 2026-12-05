@@ -187,6 +187,7 @@ export const openApiDocument = {
         properties: {
           username: { type: "string" },
           role: { type: "string", enum: ["admin", "operator", "viewer"] },
+          kiosk: { type: "boolean", description: "长期只读大屏账号；普通账号缺省不带此字段" },
         },
       },
       AdminUserView: {
@@ -263,6 +264,42 @@ export const openApiDocument = {
           ignoredAt: { type: ["string", "null"], format: "date-time" },
           ignoreReason: { type: ["string", "null"] },
           version: { type: "number" },
+        },
+      },
+      ActiveAlertDisposition: {
+        type: "object",
+        additionalProperties: false,
+        required: [
+          "deviceId",
+          "alertId",
+          "firstSeenAt",
+          "version",
+          "disposition",
+          "claimedBy",
+          "claimedAt",
+          "ignoredBy",
+          "ignoredAt",
+          "ignoreReason",
+        ],
+        properties: {
+          deviceId: { type: "string" },
+          alertId: { type: "string" },
+          firstSeenAt: { type: "string", format: "date-time" },
+          version: { type: "integer", minimum: 0 },
+          disposition: { type: "string", enum: ["unhandled", "investigating", "ignored"] },
+          claimedBy: { type: ["string", "null"] },
+          claimedAt: { type: ["string", "null"], format: "date-time" },
+          ignoredBy: { type: ["string", "null"] },
+          ignoredAt: { type: ["string", "null"], format: "date-time" },
+          ignoreReason: { type: ["string", "null"] },
+        },
+      },
+      DispositionError: {
+        type: "object",
+        required: ["error"],
+        properties: {
+          ...errorSchema.properties,
+          current: { $ref: "#/components/schemas/ActiveAlertDisposition" },
         },
       },
       HistorySample: {
@@ -550,6 +587,15 @@ const badRequest = {
 const forbidden = {
   description: "权限不足（响应体带 requiredCapability）",
   content: { "application/json": { schema: { $ref: "#/components/schemas/Error" } } },
+};
+const dispositionForbidden = {
+  description:
+    "缺少 alerts:ack 能力（forbidden），或不属于认领人/忽略人（not_claimant/not_ignorer）；kiosk 只读",
+  content: { "application/json": { schema: { $ref: "#/components/schemas/DispositionError" } } },
+};
+const dispositionConflict = {
+  description: "版本或状态冲突（409），返回当前处置态及版本",
+  content: { "application/json": { schema: { $ref: "#/components/schemas/DispositionError" } } },
 };
 const notFound = {
   description: "未找到",
@@ -1136,22 +1182,51 @@ const [rbacGroups, rbacGroup] = rbacOperations({
       },
     },
   },
+  "/api/v1/alerts/dispositions": {
+    get: {
+      tags: ["alerts"],
+      summary: "读取全部活跃消息的精简处置投影（所有登录账号可读）",
+      description:
+        "读取持久层活跃集合；无 MongoDB 时使用内存活跃集合。不受历史列表 500/10000 条限制，不接受分页或历史筛选参数。",
+      responses: {
+        "200": {
+          description: "完整活跃投影，包含未处置消息及发生时间、归属和版本",
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["items"],
+                properties: {
+                  items: {
+                    type: "array",
+                    items: { $ref: "#/components/schemas/ActiveAlertDisposition" },
+                  },
+                },
+              },
+            },
+          },
+        },
+        "401": unauthorized,
+        ...apiWideResponses,
+      },
+    },
+  },
   "/api/v1/alerts/claim": {
     post: {
       tags: ["alerts"],
-      summary: "认领一条活跃消息进入处理中（需 operator 或 admin）",
+      summary: "认领待处理的活跃消息（需 alerts:ack 能力；kiosk 只读）",
       requestBody: {
         required: true,
         content: { "application/json": { schema: fromValidator(alertClaimSchema) } },
       },
       responses: {
-        "200": { description: "已认领，返回最新处置态与版本号" },
+        "200": ok("已认领，返回最新处置态与版本号", "ActiveAlertDisposition"),
         "400": badRequest,
         "401": unauthorized,
-        "403": forbidden,
+        "403": dispositionForbidden,
         "404": notFound,
         // 乐观锁版本冲突，或已被他人认领 / 已忽略 / 已清除。
-        "409": { description: "处置态冲突，返回当前处置态" },
+        "409": dispositionConflict,
         ...apiWideResponses,
       },
     },
@@ -1159,18 +1234,18 @@ const [rbacGroups, rbacGroup] = rbacOperations({
   "/api/v1/alerts/release": {
     post: {
       tags: ["alerts"],
-      summary: "释放认领回到待处理（本人或 admin）",
+      summary: "释放认领回到待处理（需 alerts:ack，认领人或管理员）",
       requestBody: {
         required: true,
         content: { "application/json": { schema: fromValidator(alertReleaseSchema) } },
       },
       responses: {
-        "200": { description: "已释放，返回最新处置态与版本号" },
+        "200": ok("已释放，返回最新处置态与版本号", "ActiveAlertDisposition"),
         "400": badRequest,
         "401": unauthorized,
-        "403": forbidden,
+        "403": dispositionForbidden,
         "404": notFound,
-        "409": { description: "处置态冲突，返回当前处置态" },
+        "409": dispositionConflict,
         ...apiWideResponses,
       },
     },
@@ -1178,18 +1253,19 @@ const [rbacGroups, rbacGroup] = rbacOperations({
   "/api/v1/alerts/ignore": {
     post: {
       tags: ["alerts"],
-      summary: "忽略一条活跃消息（需 operator 或 admin）",
+      summary: "忽略活跃消息（需 alerts:ack，处理中仅认领人或管理员）",
+      description: "忽略保留原认领及认领时间。操作者与管理员身份仅取登录会话，不接受请求伪造。",
       requestBody: {
         required: true,
         content: { "application/json": { schema: fromValidator(alertIgnoreSchema) } },
       },
       responses: {
-        "200": { description: "已忽略，返回最新处置态与版本号" },
+        "200": ok("已忽略，返回最新处置态与版本号", "ActiveAlertDisposition"),
         "400": badRequest,
         "401": unauthorized,
-        "403": forbidden,
+        "403": dispositionForbidden,
         "404": notFound,
-        "409": { description: "处置态冲突，返回当前处置态" },
+        "409": dispositionConflict,
         ...apiWideResponses,
       },
     },
@@ -1197,18 +1273,19 @@ const [rbacGroups, rbacGroup] = rbacOperations({
   "/api/v1/alerts/unignore": {
     post: {
       tags: ["alerts"],
-      summary: "取消忽略回到待处理（需 operator 或 admin）",
+      summary: "取消忽略（需 alerts:ack，忽略人或管理员）",
+      description: "恢复原认领，无原认领则回待处理。仅允许活跃消息，不改写原认领历史。",
       requestBody: {
         required: true,
         content: { "application/json": { schema: fromValidator(alertUnignoreSchema) } },
       },
       responses: {
-        "200": { description: "已取消忽略，返回最新处置态与版本号" },
+        "200": ok("已取消忽略，返回最新处置态与版本号", "ActiveAlertDisposition"),
         "400": badRequest,
         "401": unauthorized,
-        "403": forbidden,
+        "403": dispositionForbidden,
         "404": notFound,
-        "409": { description: "处置态冲突，返回当前处置态" },
+        "409": dispositionConflict,
         ...apiWideResponses,
       },
     },

@@ -90,16 +90,24 @@ describe("transition guards", () => {
     );
   });
 
-  it("ignore: from firing unless already ignored; a claim does not block it", () => {
-    expect(canIgnore(state())).toBeNull();
-    expect(canIgnore(state({ claimedBy: "zhaoyun" }))).toBeNull();
-    expect(canIgnore(state({ ignoredBy: "qianwei" }))).toBe("already_ignored");
-    expect(canIgnore(state({ active: false }))).toBe("not_active");
+  it("ignore: from firing unless already ignored; only the claimant or admin may ignore an investigation", () => {
+    expect(canIgnore(state(), "zhaoyun")).toBeNull();
+    expect(canIgnore(state({ claimedBy: "zhaoyun" }), "other")).toBe("not_claimant");
+    expect(canIgnore(state({ claimedBy: "zhaoyun" }), "admin", true)).toBeNull();
+    expect(canIgnore(state({ claimedBy: "zhaoyun" }), "zhaoyun")).toBeNull();
+    expect(canIgnore(state({ ignoredBy: "qianwei" }), "zhaoyun")).toBe("already_ignored");
+    expect(canIgnore(state({ active: false }), "zhaoyun")).toBe("not_active");
   });
 
   it("unignore: only while firing + ignored", () => {
-    expect(canUnignore(state({ ignoredBy: "qianwei" }))).toBeNull();
-    expect(canUnignore(state())).toBe("not_ignored");
-    expect(canUnignore(state({ active: false, ignoredBy: "qianwei" }))).toBe("not_active");
+    expect(canUnignore(state({ ignoredBy: "qianwei" }), "qianwei")).toBeNull();
+    expect(canUnignore(state(), "qianwei")).toBe("not_ignored");
+    expect(canUnignore(state({ ignoredBy: "qianwei", claimedBy: "zhaoyun" }), "zhaoyun")).toBe(
+      "not_ignorer",
+    );
+    expect(canUnignore(state({ ignoredBy: "qianwei" }), "admin", true)).toBeNull();
+    expect(canUnignore(state({ active: false, ignoredBy: "qianwei" }), "qianwei")).toBe(
+      "not_active",
+    );
   });
 });

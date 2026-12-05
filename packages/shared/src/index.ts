@@ -299,6 +299,8 @@ export interface AlertClearedPayload {
  * so a console can patch the occurrence in place and refresh the version it holds.
  */
 export interface AlertDispositionPayload {
+  /** Occurrence identity; carried by current servers on REST writes and live events. */
+  firstSeenAt?: string;
   deviceId: string;
   alertId: string;
   version: number;
@@ -308,6 +310,15 @@ export interface AlertDispositionPayload {
   ignoredBy: string | null;
   ignoredAt: string | null;
   ignoreReason: string | null;
+}
+
+/** Complete, uncapped read projection of every active occurrence's disposition. */
+export interface ActiveAlertDisposition extends AlertDispositionPayload {
+  firstSeenAt: string;
+}
+
+export interface AlertDispositionsResponse {
+  items: ActiveAlertDisposition[];
 }
 
 export interface HistoryQuery {
@@ -332,6 +343,8 @@ export type UserRole = "admin" | "operator" | "viewer";
 export interface PublicUser {
   username: string;
   role: UserRole;
+  /** Unattended display credentials remain read-only regardless of group grants. */
+  kiosk?: boolean;
 }
 
 /**

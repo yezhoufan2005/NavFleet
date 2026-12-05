@@ -46,6 +46,9 @@ const {
   yScale = false,
   yMin,
   yMax,
+  showYAxis = true,
+  showYGrid = true,
+  showYAxisName = true,
   showTableToggle = true,
   tableView = undefined,
   labelHidden = false,
@@ -84,6 +87,10 @@ const {
   /** Fix the value-axis bounds; unset means anchored-at-0 with an auto max (see `timeSeriesOption`). */
   yMin?: number;
   yMax?: number;
+  /** Control value-axis labels, gridlines and unit names independently. */
+  showYAxis?: boolean;
+  showYGrid?: boolean;
+  showYAxisName?: boolean;
   /** Show the built-in 图表/数据表 toggle when the parent does not control the view. */
   showTableToggle?: boolean;
   /** Parent-controlled view. Pass false while showing the plot if the parent renders its own table. */
@@ -161,6 +168,9 @@ const option = computed(() =>
     yScale,
     yMin,
     yMax,
+    showYAxis,
+    showYGrid,
+    showYAxisName,
     colors,
     dayAxis,
     streaming,

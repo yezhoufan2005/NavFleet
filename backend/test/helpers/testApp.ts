@@ -172,27 +172,11 @@ export interface PersistenceStub {
   telemetryBufferStats: Mock<() => { pending: number; dropped: number; limit: number }>;
   mongoWriteStats: Mock<() => { writes: number; failures: number }>;
   setWriteObserver: Mock<(observe: (durationSeconds: number) => void) => void>;
-  claimAlert: Mock<
-    (eventKey: string, by: string, at: Date, version?: number) => Promise<DispositionOutcome>
-  >;
-  releaseAlert: Mock<
-    (
-      eventKey: string,
-      actor: string,
-      isAdmin: boolean,
-      version?: number,
-    ) => Promise<DispositionOutcome>
-  >;
-  ignoreAlert: Mock<
-    (
-      eventKey: string,
-      by: string,
-      reason: string | null,
-      at: Date,
-      version?: number,
-    ) => Promise<DispositionOutcome>
-  >;
-  unignoreAlert: Mock<(eventKey: string, version?: number) => Promise<DispositionOutcome>>;
+  claimAlert: Mock<Persistence["claimAlert"]>;
+  releaseAlert: Mock<Persistence["releaseAlert"]>;
+  ignoreAlert: Mock<Persistence["ignoreAlert"]>;
+  unignoreAlert: Mock<Persistence["unignoreAlert"]>;
+  queryActiveDispositions: Mock<Persistence["queryActiveDispositions"]>;
   loadRbacState: Mock<() => Promise<{ roles: RbacRole[]; groups: RbacGroup[] }>>;
   saveRbacState: Mock<(state: { roles: RbacRole[]; groups: RbacGroup[] }) => Promise<void>>;
 }
@@ -240,6 +224,7 @@ export const createPersistenceStub = (): PersistenceStub => ({
   unignoreAlert: vi.fn(() =>
     Promise.resolve<DispositionOutcome>({ ok: false, error: "not_found", current: null }),
   ),
+  queryActiveDispositions: vi.fn(() => Promise.resolve([])),
   loadRbacState: vi.fn(() => Promise.resolve({ roles: [], groups: [] })),
   saveRbacState: vi.fn(() => Promise.resolve()),
 });

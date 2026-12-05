@@ -305,7 +305,6 @@ describe("遥测面板", () => {
       },
     });
     const wrapper = await mountDetail();
-    const text = wrapper.text();
     const block = wrapper.get("section[aria-labelledby='task-heading']");
     expect(block.text()).toContain("搬运");
     expect(block.text()).toContain("agv-01-20261124-0003");
@@ -319,7 +318,9 @@ describe("遥测面板", () => {
     expect(bar.attributes("aria-valuenow")).toBe("2");
     expect(bar.findAll(".bg-brand")).toHaveLength(2);
     // It sits in the top row beside 报码解读, not in the panel grid below.
-    expect(text).toContain("任务状态");
+    expect(
+      wrapper.findAll("[data-testid='device-panels'] h3").map((heading) => heading.text()),
+    ).toEqual(["状态", "场景", "限速", "任务", "位姿", "GPS"]);
     // Read-only: the task card offers nothing to press.
     expect(
       block.findAll("button").filter((b) => !b.attributes("aria-label")?.includes("说明")),
