@@ -1,12 +1,8 @@
 # Console image — built from the monorepo root context, like the backend image. The
-# compose `web` service builds this file.
+# compose `frontend` service builds this file.
 FROM node:24-alpine AS build
 WORKDIR /app
 
-ARG VITE_AMAP_KEY=
-ARG VITE_AMAP_SECURITY_JS_CODE=
-ENV VITE_AMAP_KEY=$VITE_AMAP_KEY
-ENV VITE_AMAP_SECURITY_JS_CODE=$VITE_AMAP_SECURITY_JS_CODE
 # The registry `npm ci` downloads from (compose passes NPM_CONFIG_REGISTRY through, for a site
 # behind a mirror). npm reads it from the environment; the lockfile's registry.npmjs.org URLs are
 # rewritten to it.
@@ -26,6 +22,13 @@ RUN --mount=type=cache,target=/root/.npm \
     --fetch-retry-mintimeout=1000 \
     --fetch-retry-maxtimeout=60000 \
     --fetch-timeout=120000
+
+# Map configuration affects the frontend build, not workspace installation. Keep it below
+# the dependency layer so changing it preserves the shared backend/frontend install cache.
+ARG VITE_AMAP_KEY=
+ARG VITE_AMAP_SECURITY_JS_CODE=
+ENV VITE_AMAP_KEY=$VITE_AMAP_KEY
+ENV VITE_AMAP_SECURITY_JS_CODE=$VITE_AMAP_SECURITY_JS_CODE
 
 COPY packages/shared ./packages/shared
 COPY frontend ./frontend
