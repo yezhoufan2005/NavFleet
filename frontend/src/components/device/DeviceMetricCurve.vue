@@ -131,7 +131,7 @@ watch([() => deviceId, telemetry, canReceive], ([id, report, connected], previou
     if (previous[2]) appendLive([Date.now(), null]);
   } else if (report && report !== previous[1]) {
     // The receipt lives on the same clock as the chart's trailing edge and silence detection.
-    appendLive([report.receivedAt, report[metric]]);
+    appendLive([report.receivedAt, toNumeric(report[metric])]);
   }
 });
 
@@ -175,7 +175,7 @@ const lastValidPoint = computed(() => {
   const points = realtimePoints.value;
   for (let i = points.length - 1; i >= 0; i -= 1) {
     const point = points[i];
-    if (point && point[1] !== null) return point;
+    if (point && typeof point[1] === "number" && Number.isFinite(point[1])) return point;
   }
   return undefined;
 });
@@ -300,6 +300,9 @@ onMounted(() => {
         table-match-height
         :y-min="yMin"
         :y-max="yMax"
+        :show-y-axis="Boolean(lastValidPoint)"
+        :show-y-grid="Boolean(lastValidPoint)"
+        :show-y-axis-name="false"
         streaming
         :x-min="realtimeXMin"
         :x-max="realtimeXMax"
@@ -339,6 +342,7 @@ onMounted(() => {
           :table-view="false"
           :y-min="yMin"
           :y-max="yMax"
+          :show-y-axis-name="false"
           day-axis
           :colors="historyColors"
           :x-min="history.axisMin"

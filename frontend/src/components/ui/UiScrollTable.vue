@@ -1,57 +1,114 @@
 <script setup lang="ts">
-/** One table for both axes, with a sticky header and native column-header associations. */
-import { useTemplateRef } from "vue";
+/** Keep the visual header above the scrollbars, with column headings in the data table. */
+import { computed, onMounted, onUpdated, ref, useTemplateRef } from "vue";
 import { useScrollbarGutter } from "@/composables/useScrollbarGutter";
 
 const { label, height, maxHeight, minWidth, flush } = defineProps<{
-  /** Accessible name — the sr-only `<caption>` and the scroll region's `aria-label`. */
   label?: string;
-  /** Fixed card height in px (keeps 图表/数据表 toggle from resizing). Omit for content height. */
+  /** Fixed total height, shared with the chart view. */
   height?: number;
-  /** Cap when not fixed-height (e.g. "24rem") — the body grows to content then scrolls. */
+  /** Maximum height of the content rows, excluding the visual header. */
   maxHeight?: string;
-  /** Floor width (CSS) below which columns would crush; past it the table scrolls horizontally. */
   minWidth?: string;
-  /**
-   * Drop this shell's own rounded border so it sits flush inside a container that already draws
-   * one (e.g. a bordered `<details>`), avoiding a double border and leaving the gray header with
-   * square, flat top corners rather than rounded ones.
-   */
   flush?: boolean;
 }>();
 
-const region = useTemplateRef<HTMLElement>("region");
-const gutter = useScrollbarGutter(region);
+const head = useTemplateRef<HTMLElement>("head");
+const body = useTemplateRef<HTMLElement>("body");
+const gutter = useScrollbarGutter(body);
+const horizontalGutter = useScrollbarGutter(body, "horizontal");
+const columnLabels = ref<string[]>([]);
+const hasHeadControls = ref(false);
+
+// Render the header slot only once. Its plain labels supply native column headings in
+// the body table, without duplicating the help buttons or their generated IDs.
+const syncColumnLabels = (): void => {
+  const cells = head.value?.querySelectorAll<HTMLTableCellElement>("thead th");
+  if (!cells) return;
+  const labels = Array.from(cells, (cell) => {
+    const copy = cell.cloneNode(true) as HTMLElement;
+    copy
+      .querySelectorAll("svg, .sr-only, [aria-hidden='true'], [role='tooltip']")
+      .forEach((node) => node.remove());
+    return copy.textContent?.replace(/\s+/g, " ").trim() ?? "";
+  });
+  if (
+    labels.length !== columnLabels.value.length ||
+    labels.some((text, i) => text !== columnLabels.value[i])
+  ) {
+    columnLabels.value = labels;
+  }
+  hasHeadControls.value = Boolean(
+    head.value?.querySelector("button, a[href], input, select, textarea, [tabindex='0']"),
+  );
+};
+onMounted(syncColumnLabels);
+onUpdated(syncColumnLabels);
+
+const headTrackStyle = computed(() => ({
+  paddingRight: `${gutter.value}px`,
+  ...(minWidth ? { minWidth: `calc(${minWidth} + ${gutter.value}px)` } : {}),
+}));
+const syncHead = (): void => {
+  if (head.value && body.value) head.value.scrollLeft = body.value.scrollLeft;
+};
+const forwardWheel = (event: WheelEvent): void => {
+  if (body.value && event.deltaX) body.value.scrollLeft += event.deltaX;
+};
 </script>
 
 <template>
   <div
-    ref="region"
-    class="overflow-auto bg-surface-raised"
+    class="flex flex-col overflow-hidden bg-surface-raised"
     :class="flush ? '' : 'rounded-md border border-border'"
-    :style="{
-      height: height ? `${height}px` : undefined,
-      maxHeight: !height && maxHeight ? `calc(${maxHeight} + ${gutter}px)` : undefined,
-    }"
-    tabindex="0"
-    role="region"
-    :aria-label="label ? `${label} 数据表` : undefined"
+    :style="height ? { height: `${height}px` } : undefined"
   >
-    <table class="w-full table-fixed border-collapse text-left text-sm" :style="{ minWidth }">
-      <caption v-if="label" class="sr-only">
-        {{
-          label
-        }}
-      </caption>
-      <slot name="colgroup" />
-      <thead
-        class="sticky top-0 z-10 bg-surface-sunken text-2xs text-ink-muted uppercase shadow-[0_1px_var(--color-border)]"
-      >
-        <slot name="head" />
-      </thead>
-      <tbody>
-        <slot />
-      </tbody>
-    </table>
+    <div
+      ref="head"
+      class="shrink-0 overflow-hidden bg-surface-sunken"
+      :aria-hidden="!hasHeadControls || undefined"
+      data-table-head
+      @wheel="forwardWheel"
+    >
+      <div :style="headTrackStyle">
+        <table role="presentation" class="w-full table-fixed border-collapse text-left text-sm">
+          <slot name="colgroup" />
+          <thead class="text-2xs text-ink-muted uppercase">
+            <slot name="head" />
+          </thead>
+        </table>
+      </div>
+    </div>
+    <div
+      ref="body"
+      class="min-h-0 flex-1 overflow-auto border-t border-border"
+      :style="
+        maxHeight && !height
+          ? { maxHeight: `calc(${maxHeight} + ${horizontalGutter}px)` }
+          : undefined
+      "
+      tabindex="0"
+      role="region"
+      :aria-label="label ? `${label} 数据表` : undefined"
+      data-table-body
+      @scroll="syncHead"
+    >
+      <table class="w-full table-fixed border-collapse text-left text-sm" :style="{ minWidth }">
+        <caption v-if="label" class="sr-only">
+          {{
+            label
+          }}
+        </caption>
+        <slot name="colgroup" />
+        <thead class="sr-only">
+          <tr>
+            <th v-for="(text, index) in columnLabels" :key="index" scope="col">{{ text }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <slot />
+        </tbody>
+      </table>
+    </div>
   </div>
 </template>

@@ -37,7 +37,7 @@ beforeEach(() => {
   vi.spyOn(fleetApi, "getScene").mockRejectedValue(new Error("no scene"));
   // Bootstrap seeds the ack overlay from this; default it to empty so the
   // fire-and-forget seed resolves without a real network call.
-  vi.spyOn(fleetApi, "getAlerts").mockResolvedValue({ items: [] });
+  vi.spyOn(fleetApi, "getAlertDispositions").mockResolvedValue({ items: [] });
   store = useFleetStore();
 });
 
@@ -508,24 +508,30 @@ describe("bootstrap", () => {
   });
 
   it("seeds the disposition overlay from the active alerts", async () => {
-    vi.spyOn(fleetApi, "getAlerts").mockResolvedValue({
+    vi.spyOn(fleetApi, "getAlertDispositions").mockResolvedValue({
       items: [
         {
-          eventKey: "agv-01:err-1",
           deviceId: "agv-01",
           alertId: "err-1",
-          severity: "critical",
-          active: true,
+          firstSeenAt: "2026-01-01T00:00:00.000Z",
+          disposition: "ignored",
+          version: 0,
+          claimedBy: null,
+          claimedAt: null,
+          ignoreReason: null,
           ignoredBy: "operator-a",
           ignoredAt: "2026-01-01T00:00:00.000Z",
         },
         // An active but unhandled alert contributes nothing to the overlay.
         {
-          eventKey: "agv-01:warn-1",
           deviceId: "agv-01",
           alertId: "warn-1",
-          severity: "warning",
-          active: true,
+          firstSeenAt: "2026-01-01T00:00:00.000Z",
+          disposition: "unhandled",
+          version: 0,
+          claimedBy: null,
+          claimedAt: null,
+          ignoreReason: null,
           ignoredBy: null,
           ignoredAt: null,
         },
@@ -549,13 +555,19 @@ describe("bootstrap", () => {
     alertId,
     severity: "critical" as const,
     active: true,
+    firstSeenAt: "2026-01-01T00:00:00.000Z",
+    disposition: "ignored" as const,
+    version: 0,
+    claimedBy: null,
+    claimedAt: null,
+    ignoreReason: null,
     ignoredBy,
     ignoredAt: "2026-01-01T00:00:00.000Z",
   });
 
   it("does not let a seed overwrite a confirmation that arrived while it was in flight", async () => {
     let answer!: (value: { items: ReturnType<typeof disposedRow>[] }) => void;
-    vi.spyOn(fleetApi, "getAlerts").mockReturnValue(
+    vi.spyOn(fleetApi, "getAlertDispositions").mockReturnValue(
       new Promise((resolve) => {
         answer = resolve;
       }),
@@ -576,22 +588,21 @@ describe("bootstrap", () => {
     expect(store.getDispositionEntry("agv-01", "err-1")?.ignoredBy).toBe("operator-a");
   });
 
-  it("merges rather than replaces when the server capped the list", async () => {
-    store.applyDisposition("agv-01:beyond-cap", {
+  it("replaces the full projection without inheriting the historical list cap", async () => {
+    store.applyDisposition("agv-01:gone", {
       claimedBy: null,
       claimedAt: null,
-      ignoredBy: "operator-b",
-      ignoredAt: "2026-01-01T00:01:00.000Z",
+      ignoredBy: "other",
+      ignoredAt: null,
       version: 1,
     });
-    vi.spyOn(fleetApi, "getAlerts").mockResolvedValue({
-      items: [disposedRow("err-1", "operator-a")],
-      truncated: true,
+    vi.spyOn(fleetApi, "getAlertDispositions").mockResolvedValue({
+      items: Array.from({ length: 10501 }, (_, index) => disposedRow(`err-${index}`, "operator-a")),
     });
     await store.seedDispositions();
-
-    expect(isIgnored("agv-01", "beyond-cap")).toBe(true);
-    expect(isIgnored("agv-01", "err-1")).toBe(true);
+    expect(isIgnored("agv-01", "gone")).toBe(false);
+    expect(isIgnored("agv-01", "err-10500")).toBe(true);
+    expect(store.dispositionsReady).toBe(true);
   });
 });
 
@@ -671,7 +682,7 @@ describe("what arrives over the socket", () => {
 
   it("re-reads dispositions once the link is back", async () => {
     const socket = await live();
-    const getAlerts = vi.spyOn(fleetApi, "getAlerts").mockResolvedValue({ items: [] });
+    const getAlerts = vi.spyOn(fleetApi, "getAlertDispositions").mockResolvedValue({ items: [] });
     vi.useFakeTimers();
     try {
       socket.drop();
@@ -681,7 +692,7 @@ describe("what arrives over the socket", () => {
       vi.useRealTimers();
     }
     // Dispositions made by others while it was down never arrived as events.
-    expect(getAlerts).toHaveBeenCalledWith({ status: "active" });
+    expect(getAlerts).toHaveBeenCalledWith();
   });
 
   it("says nothing about a link that was never up", async () => {

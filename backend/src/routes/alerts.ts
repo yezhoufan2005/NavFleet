@@ -32,6 +32,7 @@ const dispositionView = (deviceId: string, alertId: string, alert: StoredAlert) 
   deviceId,
   alertId,
   version: alert.version,
+  firstSeenAt: alert.firstSeenAt,
   disposition: alertDisposition(alert),
   claimedBy: alert.claimedBy,
   claimedAt: alert.claimedAt,
@@ -45,7 +46,7 @@ const dispositionView = (deviceId: string, alertId: string, alert: StoredAlert) 
  *  state conflict → 409. */
 const statusForError = (error: Exclude<DispositionOutcome, { ok: true }>["error"]): number => {
   if (error === "not_found") return 404;
-  if (error === "not_claimant") return 403;
+  if (error === "not_claimant" || error === "not_ignorer") return 403;
   return 409;
 };
 
@@ -55,6 +56,9 @@ export const buildAlertsRouter = (
   audit: AuditService,
 ): express.Router => {
   const router = express.Router();
+  router.get("/alerts/dispositions", async (_request, response) => {
+    response.json({ items: await persistence.queryActiveDispositions() });
+  });
   for (const path of ["claim", "release", "ignore", "unignore"]) {
     router.use(`/alerts/${path}`, requireCapability("alerts:ack"));
   }
@@ -92,12 +96,13 @@ export const buildAlertsRouter = (
   router.post("/alerts/claim", async (request, response) => {
     const parsed = alertClaimSchema.safeParse(request.body);
     if (!parsed.success) return respondValidationError(response, parsed.error);
-    const { deviceId, alertId, version } = parsed.data;
+    const { deviceId, alertId, version, firstSeenAt } = parsed.data;
     const outcome = await persistence.claimAlert(
       `${deviceId}:${alertId}`,
       request.user!.username,
       new Date(),
       version,
+      firstSeenAt,
     );
     settle(request, response, deviceId, alertId, "alert_claim", outcome);
   });
@@ -105,12 +110,13 @@ export const buildAlertsRouter = (
   router.post("/alerts/release", async (request, response) => {
     const parsed = alertReleaseSchema.safeParse(request.body);
     if (!parsed.success) return respondValidationError(response, parsed.error);
-    const { deviceId, alertId, version } = parsed.data;
+    const { deviceId, alertId, version, firstSeenAt } = parsed.data;
     const outcome = await persistence.releaseAlert(
       `${deviceId}:${alertId}`,
       request.user!.username,
       request.user!.role === "admin",
       version,
+      firstSeenAt,
     );
     settle(request, response, deviceId, alertId, "alert_release", outcome);
   });
@@ -118,13 +124,15 @@ export const buildAlertsRouter = (
   router.post("/alerts/ignore", async (request, response) => {
     const parsed = alertIgnoreSchema.safeParse(request.body);
     if (!parsed.success) return respondValidationError(response, parsed.error);
-    const { deviceId, alertId, reason, version } = parsed.data;
+    const { deviceId, alertId, reason, version, firstSeenAt } = parsed.data;
     const outcome = await persistence.ignoreAlert(
       `${deviceId}:${alertId}`,
       request.user!.username,
       reason ?? null,
       new Date(),
       version,
+      request.user!.role === "admin",
+      firstSeenAt,
     );
     settle(request, response, deviceId, alertId, "alert_ignore", outcome);
   });
@@ -132,8 +140,14 @@ export const buildAlertsRouter = (
   router.post("/alerts/unignore", async (request, response) => {
     const parsed = alertUnignoreSchema.safeParse(request.body);
     if (!parsed.success) return respondValidationError(response, parsed.error);
-    const { deviceId, alertId, version } = parsed.data;
-    const outcome = await persistence.unignoreAlert(`${deviceId}:${alertId}`, version);
+    const { deviceId, alertId, version, firstSeenAt } = parsed.data;
+    const outcome = await persistence.unignoreAlert(
+      `${deviceId}:${alertId}`,
+      request.user!.username,
+      request.user!.role === "admin",
+      version,
+      firstSeenAt,
+    );
     settle(request, response, deviceId, alertId, "alert_unignore", outcome);
   });
 

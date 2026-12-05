@@ -281,7 +281,7 @@ describe("CodebookView — row editing (codebook:write)", () => {
     const button = (label: string) =>
       wrapper.findAll("button").find((b) => b.text().includes(label));
     expect(button("新建报码")?.attributes("disabled")).toBeDefined();
-    expect(button("导入 JSON")?.attributes("disabled")).toBeDefined();
+    expect(button("导入 ↙")?.attributes("disabled")).toBeDefined();
     expect(wrapper.find('[role="alert"]').text()).toContain("报码字典加载失败");
   });
 

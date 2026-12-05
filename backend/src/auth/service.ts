@@ -10,6 +10,7 @@ const logger = moduleLogger("auth");
 export const toPublicUser = (user: UserRecord): PublicUser => ({
   username: user.username,
   role: user.role,
+  ...(user.kiosk ? { kiosk: true } : {}),
 });
 
 /**

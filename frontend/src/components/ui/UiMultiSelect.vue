@@ -14,6 +14,8 @@
  */
 import { computed } from "vue";
 import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from "reka-ui";
+import { textClasses } from "@/lib/uiClasses";
+import { vOverflowTitle } from "@/directives/overflowTitle";
 
 export interface UiMultiSelectOption {
   value: string;
@@ -105,7 +107,7 @@ const toggle = (value: string): void => {
         side="bottom"
         :side-offset="4"
         align="start"
-        class="z-50 max-h-69 min-w-(--reka-popover-trigger-width) overflow-y-auto rounded-md border border-border bg-surface-raised p-1 shadow-overlay"
+        class="z-50 max-h-69 w-(--reka-popover-trigger-width) overflow-y-auto rounded-md border border-border bg-surface-raised p-1 shadow-overlay"
       >
         <button
           v-for="option in options"
@@ -117,7 +119,9 @@ const toggle = (value: string): void => {
           :class="{ 'text-ink': selected.has(option.value) }"
           @click="toggle(option.value)"
         >
-          <span class="truncate">{{ option.label }}</span>
+          <span v-overflow-title class="flex-1 text-left" :class="textClasses.field">{{
+            option.label
+          }}</span>
           <svg
             v-if="selected.has(option.value)"
             class="size-3.5 shrink-0 text-brand-ink"

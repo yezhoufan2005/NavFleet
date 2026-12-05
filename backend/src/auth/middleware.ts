@@ -111,7 +111,11 @@ export const createAuthenticate =
         }
         // Role comes from the token, which we signed at login from the user's role — the
         // lookup above only gates revocation (account gone / disabled / version bumped).
-        request.user = { username: claims.sub, role: claims.role };
+        request.user = {
+          username: claims.sub,
+          role: claims.role,
+          ...(user.kiosk ? { kiosk: true } : {}),
+        };
         request.sessionId = claims.sid;
         // Effective capabilities for this request (1.6.1): base role preset ∪ the user's groups'
         // roles. Role + username come from the token (a role change bumps tokenVersion → re-login,

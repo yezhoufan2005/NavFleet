@@ -874,6 +874,8 @@ const cloudLabel = computed(() => (resolvedScene.value.pointCloudUrl ? "点云" 
       >
         <i class="trail" />轨迹
       </button>
+    </div>
+    <div class="absolute right-2 bottom-2 flex gap-2 text-2xs text-ink-muted" data-position-legend>
       <span class="legend rounded-xs bg-surface-raised px-2 py-1"
         ><i class="fusion" />融合定位</span
       >
@@ -1233,8 +1235,10 @@ const cloudLabel = computed(() => (resolvedScene.value.pointCloudUrl ? "点云" 
   height: 16px;
 }
 
+/* The map canvas has no frame highlight; its individual controls retain keyboard focus. */
+.ros-stage:focus,
 .ros-stage:focus-visible {
-  outline-offset: -2px;
+  outline: none;
 }
 
 /*

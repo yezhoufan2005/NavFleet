@@ -25,6 +25,7 @@ const READ_ROUTES: Array<{ method: "get"; path: string }> = [
   { method: "get", path: `/api/scenes/${SCENE_ID}/overlay` },
   { method: "get", path: `/api/devices/${DEVICE_ID}/history` },
   { method: "get", path: "/api/alerts" },
+  { method: "get", path: "/api/alerts/dispositions" },
   { method: "get", path: "/api/codebook" },
   { method: "get", path: "/api/auth/me" },
   { method: "get", path: "/api/auth/sessions" },

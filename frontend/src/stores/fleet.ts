@@ -188,12 +188,14 @@ export const useFleetStore = defineStore("fleet", () => {
    *
    * The handling state (claim / ignore) lives on the `alerts` collection, not browser storage, so
    * it survives a different device / operator / cleared cache and is audited. This map is the
-   * console's live view — seeded from `GET /alerts?status=active` and kept current by
-   * `alert.disposition` WS events — so every open console agrees on who is handling what. Kept
-   * sparse: a released message retains its version until the occurrence ends. Optimistic writes
+   * console's live view — seeded from `GET /alerts/dispositions` and kept current by
+   * `alert.disposition` WS events — so every open console agrees on who is handling what. Every
+   * active occurrence, including unhandled ones, retains its confirmed version until it ends. Optimistic writes
    * are kept separately so their failure cannot roll back a newer server confirmation.
    */
   interface DispositionEntry {
+    firstSeenAt?: string;
+    ignoreReason?: string | null;
     claimedBy: string | null;
     claimedAt: string | null;
     ignoredBy: string | null;
@@ -204,13 +206,33 @@ export const useFleetStore = defineStore("fleet", () => {
   const pendingDispositions = reactive(
     new Map<string, { token: number; entry: DispositionEntry }>(),
   );
-  const dispositionsReady = ref(false);
+  const dispositionSyncStatus = ref<"loading" | "ready" | "error">("loading");
+  const dispositionsReady = computed(
+    () =>
+      dispositionSyncStatus.value === "ready" &&
+      Object.values(state.devicesById).every((device) =>
+        device.alerts.every(
+          (alert) =>
+            alert.active === false || getConfirmedDisposition(device.deviceId, alert.id) !== null,
+        ),
+      ),
+  );
   const ackEventKey = (deviceId: string, alertId: string): string => `${deviceId}:${alertId}`;
   let writeToken = 0;
   let dispositionSeedChanges: Set<string> | null = null;
+  const currentAlertOnsets = new Map<string, string>();
 
-  const getConfirmedDisposition = (deviceId: string, alertId: string): DispositionEntry | null =>
-    dispositionState.get(ackEventKey(deviceId, alertId)) ?? null;
+  const getConfirmedDisposition = (deviceId: string, alertId: string): DispositionEntry | null => {
+    const entry = dispositionState.get(ackEventKey(deviceId, alertId));
+    const alert = state.devicesById[deviceId]?.alerts.find((item) => item.id === alertId);
+    if (
+      entry?.firstSeenAt &&
+      alert?.firstSeenAt &&
+      Date.parse(entry.firstSeenAt) !== Date.parse(alert.firstSeenAt)
+    )
+      return null;
+    return entry ?? null;
+  };
   const getDispositionEntry = (deviceId: string, alertId: string): DispositionEntry | null => {
     const confirmed = getConfirmedDisposition(deviceId, alertId);
     const pending = pendingDispositions.get(ackEventKey(deviceId, alertId));
@@ -225,9 +247,22 @@ export const useFleetStore = defineStore("fleet", () => {
 
   const applyDisposition = (eventKey: string, entry: DispositionEntry): void => {
     const current = dispositionState.get(eventKey);
-    if (current && entry.version <= current.version) return;
+    if (
+      current &&
+      (!entry.firstSeenAt ||
+        !current.firstSeenAt ||
+        Date.parse(entry.firstSeenAt) === Date.parse(current.firstSeenAt)) &&
+      entry.version <= current.version
+    )
+      return;
+    // The payload's identity, when present, must agree with the live occurrence.
+    const onset = currentAlertOnsets.get(eventKey);
+    if (entry.firstSeenAt && onset && Date.parse(onset) !== Date.parse(entry.firstSeenAt)) return;
     dispositionSeedChanges?.add(eventKey);
-    dispositionState.set(eventKey, entry);
+    dispositionState.set(eventKey, {
+      ...entry,
+      firstSeenAt: entry.firstSeenAt ?? current?.firstSeenAt ?? onset,
+    });
   };
   const clearDisposition = (eventKey: string): void => {
     dispositionSeedChanges?.add(eventKey);
@@ -251,35 +286,37 @@ export const useFleetStore = defineStore("fleet", () => {
     if (dispositionSeedChanges) return;
     const changes = new Set<string>();
     dispositionSeedChanges = changes;
+    dispositionSyncStatus.value = "loading";
     try {
-      const { items, truncated } = await fleetApi.getAlerts({ status: "active" });
+      const { items } = await fleetApi.getAlertDispositions();
       if (dispositionSeedChanges !== changes) return;
+      if (!Array.isArray(items)) throw new Error("Invalid disposition projection");
       const next = new Map<string, DispositionEntry>();
       for (const item of items) {
-        const eventKey =
-          item.eventKey ??
-          (item.deviceId && item.alertId ? ackEventKey(item.deviceId, item.alertId) : null);
-        if (eventKey && (item.claimedBy || item.ignoredBy || item.version)) {
-          next.set(eventKey, {
-            claimedBy: item.claimedBy ?? null,
-            claimedAt: item.claimedAt ?? null,
-            ignoredBy: item.ignoredBy ?? null,
-            ignoredAt: item.ignoredAt ?? null,
-            version: item.version ?? 0,
-          });
+        // A partial projection is not a confirmed unhandled occurrence.
+        if (
+          !item.deviceId ||
+          !item.alertId ||
+          !Number.isFinite(Date.parse(item.firstSeenAt)) ||
+          !Number.isInteger(item.version) ||
+          item.version < 0 ||
+          [item.claimedBy, item.claimedAt, item.ignoredBy, item.ignoredAt, item.ignoreReason].some(
+            (value) => value !== null && typeof value !== "string",
+          )
+        ) {
+          throw new Error("Invalid disposition projection");
         }
+        next.set(ackEventKey(item.deviceId, item.alertId), item);
       }
-      if (!truncated) {
-        for (const key of dispositionState.keys()) {
-          if (!next.has(key) && !changes.has(key)) dispositionState.delete(key);
-        }
+      for (const key of dispositionState.keys()) {
+        if (!next.has(key) && !changes.has(key)) dispositionState.delete(key);
       }
       for (const [key, entry] of next) {
         if (!changes.has(key)) applyDisposition(key, entry);
       }
-      dispositionsReady.value = !truncated;
+      dispositionSyncStatus.value = "ready";
     } catch {
-      // A seed failure leaves the existing live overlay in place.
+      if (dispositionSeedChanges === changes) dispositionSyncStatus.value = "error";
     } finally {
       if (dispositionSeedChanges === changes) dispositionSeedChanges = null;
     }
@@ -553,8 +590,11 @@ export const useFleetStore = defineStore("fleet", () => {
    */
   const recordAlertOnsets = (devicesById: Record<string, DeviceSnapshot>): void => {
     const present = new Set<string>();
+    currentAlertOnsets.clear();
     for (const device of Object.values(devicesById)) {
       for (const alert of device.alerts) {
+        if (alert.firstSeenAt)
+          currentAlertOnsets.set(ackEventKey(device.deviceId, alert.id), alert.firstSeenAt);
         present.add(alert.id);
         // The backend's onset wins: it saw the occurrence begin, this tab may have opened later.
         if (alert.firstSeenAt) {
@@ -776,9 +816,13 @@ export const useFleetStore = defineStore("fleet", () => {
         ignoredBy?: unknown;
         ignoredAt?: unknown;
         version?: unknown;
+        firstSeenAt?: unknown;
+        ignoreReason?: unknown;
       };
       if (typeof d.alertId !== "string") return;
       applyDisposition(ackEventKey(deviceId, d.alertId), {
+        firstSeenAt: typeof d.firstSeenAt === "string" ? d.firstSeenAt : undefined,
+        ignoreReason: typeof d.ignoreReason === "string" ? d.ignoreReason : null,
         claimedBy: typeof d.claimedBy === "string" ? d.claimedBy : null,
         claimedAt: typeof d.claimedAt === "string" ? d.claimedAt : null,
         ignoredBy: typeof d.ignoredBy === "string" ? d.ignoredBy : null,
@@ -814,6 +858,15 @@ export const useFleetStore = defineStore("fleet", () => {
     if (type === "alert.created") {
       const { alert } = payload as Partial<AlertCreatedPayload>;
       if (!alert || typeof alert.id !== "string") return;
+      applyDisposition(ackEventKey(deviceId, alert.id), {
+        firstSeenAt: alert.firstSeenAt,
+        claimedBy: null,
+        claimedAt: null,
+        ignoredBy: null,
+        ignoredAt: null,
+        ignoreReason: null,
+        version: 0,
+      });
       if (alert.id === offlineAlertId(deviceId)) return;
       // 提示级不弹。报码里的提示位在正常运行中就会亮，一台车一条就足以让提示流变成
       // 背景噪声 —— 而背景噪声会让人连告警一起忽略。它们仍然进消息页与徽标。
@@ -889,9 +942,13 @@ export const useFleetStore = defineStore("fleet", () => {
       if (nextAlerts === device.alerts) continue;
       for (const alert of device.alerts) {
         const next = nextAlerts?.find((current) => current.id === alert.id);
+        const previousOnset =
+          alert.firstSeenAt ?? getConfirmedDisposition(device.deviceId, alert.id)?.firstSeenAt;
         if (
           !next ||
-          (alert.firstSeenAt && next.firstSeenAt && next.firstSeenAt !== alert.firstSeenAt)
+          (previousOnset &&
+            next.firstSeenAt &&
+            Date.parse(next.firstSeenAt) !== Date.parse(previousOnset))
         ) {
           clearDisposition(ackEventKey(device.deviceId, alert.id));
         }
@@ -915,6 +972,13 @@ export const useFleetStore = defineStore("fleet", () => {
     // turned one undefined scene into a request per frame.
     primeSceneDefinitions(normalized.devices);
     ensureSelectedDevice();
+    if (
+      dispositionSyncStatus.value === "ready" &&
+      normalized.devices.some((device) =>
+        device.alerts.some((alert) => !getConfirmedDisposition(device.deviceId, alert.id)),
+      )
+    )
+      void seedDispositions();
   };
 
   const trailsByDeviceId = computed(() => state.trailsByDeviceId);
@@ -1126,8 +1190,7 @@ export const useFleetStore = defineStore("fleet", () => {
     }
 
     connectRealtime();
-    if (summary.value.alertTotal) void seedDispositions();
-    else dispositionsReady.value = true;
+    void seedDispositions();
     return true;
   };
 
@@ -1187,9 +1250,10 @@ export const useFleetStore = defineStore("fleet", () => {
   const stopRealtime = (): void => {
     sessionEpoch += 1;
     dispositionSeedChanges = null;
-    dispositionsReady.value = false;
+    dispositionSyncStatus.value = "loading";
     pendingDispositions.clear();
     dispositionState.clear();
+    currentAlertOnsets.clear();
     state.metricTelemetryByDeviceId = Object.create(
       null,
     ) as FleetState["metricTelemetryByDeviceId"];
@@ -1258,6 +1322,7 @@ export const useFleetStore = defineStore("fleet", () => {
     isDispositionPending: (deviceId: string, alertId: string) =>
       pendingDispositions.has(ackEventKey(deviceId, alertId)),
     dispositionsReady,
+    dispositionSyncStatus,
     applyDisposition,
     beginDisposition,
     finishDisposition,

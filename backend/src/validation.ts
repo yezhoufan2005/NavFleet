@@ -400,6 +400,7 @@ export const notifyLogQuerySchema = z
 const alertRefSchema = {
   deviceId: z.string().min(1).max(200),
   alertId: z.string().min(1).max(200),
+  firstSeenAt: z.iso.datetime().optional(),
 };
 const alertVersion = z.number().int().min(0).optional();
 

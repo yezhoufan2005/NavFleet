@@ -17,10 +17,31 @@ import {
 } from "@navfleet/shared";
 import ReportsView from "@/views/ReportsView.vue";
 import UiMultiSelect from "@/components/ui/UiMultiSelect.vue";
+import TopNSelect from "@/components/charts/TopNSelect.vue";
+import CategoryBarChart from "@/components/charts/CategoryBarChart.vue";
 import { __resetAuth, useAuth } from "@/composables/useAuth";
 import { useFleetStore } from "@/stores/fleet";
 
 enableAutoUnmount(afterEach);
+
+vi.mock("@/components/charts/categoryBarOption", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/components/charts/categoryBarOption")>();
+  return {
+    ...actual,
+    echarts: {
+      init: () => ({ setOption: vi.fn(), on: vi.fn(), resize: vi.fn(), dispose: vi.fn() }),
+    },
+  };
+});
+vi.mock("@/components/charts/pieOption", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/components/charts/pieOption")>();
+  return {
+    ...actual,
+    echarts: {
+      init: () => ({ setOption: vi.fn(), on: vi.fn(), resize: vi.fn(), dispose: vi.fn() }),
+    },
+  };
+});
 
 // Charts need a canvas jsdom lacks; stub them and assert the view feeds them the right data.
 const lineStub = {
@@ -33,9 +54,9 @@ const barStub = {
 };
 
 const pieStub = {
-  props: { data: Array, label: String, rose: Boolean, tableView: Boolean },
+  props: { data: Array, label: String, rose: Boolean },
   template:
-    '<div class="pie-stub" :data-label="label" :data-rose="String(rose)" :data-count="data.length" :data-table="String(tableView)"><div v-if="tableView" class="data-table-stub">数据表</div></div>',
+    '<div class="pie-stub" :data-label="label" :data-rose="String(rose)" :data-count="data.length" />',
 };
 const stackStub = {
   props: { categories: Array, series: Array, label: String, tableView: Boolean },
@@ -119,7 +140,7 @@ const alertStatsReport = (patch: Partial<AlertStatsReport> = {}): AlertStatsRepo
 
 let router: Router;
 
-const mountView = async (query = "") => {
+const mountView = async (query = "", realCharts = false) => {
   setActivePinia(createPinia());
   // Seed one device so nameOf/deviceOptions resolve a real name rather than the bare id.
   useFleetStore().ingestPayload(
@@ -145,9 +166,13 @@ const mountView = async (query = "") => {
       plugins: [router],
       stubs: {
         TimeSeriesChart: lineStub,
-        CategoryBarChart: barStub,
-        StackedBarChart: stackStub,
-        PieChart: pieStub,
+        ...(realCharts
+          ? {}
+          : {
+              CategoryBarChart: barStub,
+              StackedBarChart: stackStub,
+              PieChart: pieStub,
+            }),
       },
     },
   });
@@ -254,7 +279,7 @@ describe("报表 状态与内容", () => {
     expect(messageTotal(wrapper)).toBe("--");
 
     alerts.mockRejectedValueOnce(new Error("HTTP 503"));
-    await button(wrapper, "刷新报表").trigger("click");
+    await button(wrapper, "刷新").trigger("click");
     await flushPromises();
     expect(messages.get('[role="alert"]').text()).toContain("消息报表加载失败");
     expect(messageTotal(wrapper)).toBe("--");
@@ -293,7 +318,7 @@ describe("报表 状态与内容", () => {
     alerts.mockReturnValueOnce(pending.promise);
     availability.mockRejectedValueOnce(new Error("HTTP 503"));
     vi.setSystemTime(new Date("2026-09-03T12:00:00"));
-    await button(wrapper, "刷新报表").trigger("click");
+    await button(wrapper, "刷新").trigger("click");
     await flushPromises();
     expect(availability.mock.calls[1]).toEqual(availability.mock.calls[0]);
     expect(alerts.mock.calls[1]).toEqual(alerts.mock.calls[0]);
@@ -337,7 +362,7 @@ describe("报表 状态与内容", () => {
       .mockReturnValueOnce(oldAvailability.promise)
       .mockReturnValueOnce(nextAvailability.promise);
     alerts.mockReturnValueOnce(oldAlerts.promise).mockRejectedValueOnce(new Error("HTTP 503"));
-    await button(wrapper, "刷新报表").trigger("click");
+    await button(wrapper, "刷新").trigger("click");
     await router.replace({ query });
     await flushPromises();
 
@@ -437,24 +462,85 @@ describe("报表 状态与内容", () => {
     expect(trend.attributes("data-series")).toBe("已认领:2;已忽略:1;自动恢复:1;未处置:0");
   });
 
-  it("opens 处置时长分布 on the rose pie and toggles to the bar", async () => {
+  it("opens 处置时长分布 on the rose pie and toggles only between pie and bar", async () => {
     const wrapper = await mountView();
     const pie = wrapper.get('.pie-stub[data-label="处置时长分布"]');
     expect(pie.attributes("data-rose")).toBe("true");
     expect(pie.attributes("data-count")).toBe("4");
-    const tableButton = wrapper.findAll("button").find((button) => button.text() === "数据表");
-    expect(tableButton).toBeTruthy();
-    await tableButton!.trigger("click");
-    expect(wrapper.findAll('.pie-stub[data-label="处置时长分布"] .data-table-stub')).toHaveLength(
-      1,
-    );
-
-    await wrapper
-      .findAll("button")
-      .find((button) => button.text() === "柱状图")!
-      .trigger("click");
+    expect(wrapper.findAll("button").some((button) => button.text() === "数据表")).toBe(false);
+    await button(wrapper, "柱状图").trigger("click");
     expect(wrapper.find('.pie-stub[data-label="处置时长分布"]').exists()).toBe(false);
     expect(wrapper.find('.stack-stub[data-label="处置时长分布"]').exists()).toBe(true);
+    await button(wrapper, "饼图").trigger("click");
+    expect(wrapper.find('.pie-stub[data-label="处置时长分布"]').exists()).toBe(true);
+  });
+
+  it("neither duration branch exposes or announces a table, while standalone bars retain theirs", async () => {
+    const wrapper = await mountView("", true);
+    const pie = wrapper.get('[data-testid="pie-surface"]');
+    const card = pie.element.closest(".p-4")!;
+    const region = new DOMWrapper(card);
+    expect(pie.attributes("aria-label")).toBe("处置时长分布（玫瑰图）");
+    expect(region.findAll("button").map((button) => button.text())).toEqual(["柱状图"]);
+    expect(region.find("table").exists()).toBe(false);
+    await region.get("button").trigger("click");
+    expect(region.get('[data-testid="stacked-bar-surface"]').attributes("aria-label")).toBe(
+      "处置时长分布（堆叠柱状图）",
+    );
+    expect(region.findAll("button").map((button) => button.text())).toEqual(["饼图"]);
+    expect(region.find("table").exists()).toBe(false);
+    expect(wrapper.get('[data-testid="bar-surface"]').attributes("aria-label")).toContain(
+      "可切换为数据表",
+    );
+    await button(wrapper, "数据表").trigger("click");
+    expect(wrapper.get('[aria-labelledby="alerts-heading"] [data-table-body] caption').text()).toBe(
+      "处置趋势",
+    );
+  });
+
+  it("uses compact refresh/export labels, a right decorative SVG and the existing keyboard export menu", async () => {
+    const wrapper = await mountView();
+    const refresh = button(wrapper, "刷新");
+    expect(refresh.get("svg").attributes("aria-hidden")).toBe("true");
+    expect(refresh.element.lastElementChild?.tagName.toLowerCase()).toBe("svg");
+    expect(wrapper.get('button[aria-haspopup="menu"]').text()).toBe("导出 ↗");
+    expect(
+      exportItem(await openExports(wrapper), "导出在线率").attributes("aria-disabled"),
+    ).toBeUndefined();
+  });
+
+  it("keeps long message-type Top 5/10/20/all changes within the same ranking viewport", async () => {
+    mockAlerts().mockResolvedValue(
+      alertStatsReport({
+        topTypes: Array.from({ length: 32 }, (_, index) => ({
+          title: "消息类型".repeat(12) + index,
+          code: null,
+          detail: "",
+          severity: "warning",
+          count: 32 - index,
+        })),
+      }),
+    );
+    const wrapper = await mountView("", true);
+    const ranking = wrapper.findComponent(CategoryBarChart);
+    const selector = ranking.findComponent(TopNSelect);
+    for (const n of [5, 10, 20, Infinity]) {
+      selector.vm.$emit("update:modelValue", n);
+      await flushPromises();
+      const count = Math.min(n, 32);
+      expect(ranking.props("data")).toHaveLength(count);
+      const surface = ranking.get('[data-testid="bar-surface"]');
+      expect(surface.attributes("style")).toContain(
+        `height: ${Math.max(240, 12 + count * 32 + 28)}px`,
+      );
+      expect(surface.element.parentElement?.style.height).toBe("240px");
+      expect(ranking.get("figcaption > div").classes()).toContain("min-w-0");
+      const actions = ranking.get("figcaption > div > div");
+      expect(actions.classes()).toContain("shrink-0");
+      expect(actions.get('[role="combobox"]').text()).toBe(
+        Number.isFinite(n) ? `Top ${n}` : "全部",
+      );
+    }
   });
 
   it("lists the message types it was given", async () => {

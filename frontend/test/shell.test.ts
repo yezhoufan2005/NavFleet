@@ -66,6 +66,26 @@ const routedFetch = (session: Response, fleet: Response = jsonResponse(FLEET)) =
     const url = requestUrl(input);
     if (url.includes("/scenes")) return Promise.resolve(jsonResponse({ items: [] }));
     if (url.includes("/fleet/snapshot")) return Promise.resolve(fleet);
+    if (url.includes("/api/v1/alerts/dispositions")) {
+      const fleetStore = useFleetStore();
+      return Promise.resolve(
+        jsonResponse({
+          items: Object.values(fleetStore.groupedAlerts)
+            .flat()
+            .map((alert) => ({
+              deviceId: alert.deviceId,
+              alertId: alert.id,
+              firstSeenAt: new Date(alert.firstSeenAt).toISOString(),
+              claimedBy: null,
+              claimedAt: null,
+              ignoredBy: null,
+              ignoredAt: null,
+              ignoreReason: null,
+              version: 0,
+            })),
+        }),
+      );
+    }
     if (url.includes("/api/v1/alerts")) return Promise.resolve(jsonResponse({ items: [] }));
     return Promise.resolve(session);
   });
@@ -495,6 +515,12 @@ describe("session menu", () => {
     const options = menuItems("menuitemradio");
     const labels = options.map((option) => option.textContent?.replace(/[\s✓]/g, ""));
     expect(labels.slice(0, 3)).toEqual(["跟随系统", "浅色", "深色"]);
+    expect(
+      options.slice(0, 3).every((option) => option.querySelector("svg[aria-hidden='true']")),
+    ).toBe(true);
+    expect(document.body.textContent).toContain("主题 · 浅色");
+    expect(document.body.textContent).toContain("告警音量");
+    expect(document.body.textContent).not.toContain("本机主题");
 
     options.find((option) => option.textContent?.includes("深色"))?.click();
     await flushPromises();
@@ -593,7 +619,7 @@ describe("the realtime indicator", () => {
       ?.click();
     await flushPromises();
 
-    expect(openedSockets.at(-1)?.closed).toBe(true);
+    await vi.waitFor(() => expect(openedSockets.at(-1)?.closed).toBe(true));
   });
 });
 

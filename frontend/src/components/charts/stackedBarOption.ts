@@ -1,6 +1,6 @@
 import type { EChartsOption } from "echarts";
 import type { ChartPalette } from "@/composables/useChartTheme";
-import { echarts } from "./categoryBarOption";
+import { buildCategoryAxis, CATEGORY_BAR_HORIZONTAL_LAYOUT, echarts } from "./categoryBarOption";
 
 /**
  * A horizontal **stacked** bar chart — the Top-N device message chart stacks each device's bar by
@@ -33,7 +33,15 @@ export interface StackedBarOptionInput {
    * histogram over ordered buckets.
    */
   orientation?: "horizontal" | "vertical";
+  /** Fixed row geometry for a horizontal, internally scrolling ranking. */
+  scroll?: boolean;
 }
+
+export const STACKED_BAR_HORIZONTAL_LAYOUT = {
+  ...CATEGORY_BAR_HORIZONTAL_LAYOUT,
+  top: 28,
+  rowHeight: 34,
+};
 
 export const buildStackedBarOption = ({
   categories,
@@ -42,6 +50,7 @@ export const buildStackedBarOption = ({
   unit,
   animate = true,
   orientation = "horizontal",
+  scroll = false,
 }: StackedBarOptionInput): EChartsOption => {
   const valueAxis = {
     type: "value" as const,
@@ -58,21 +67,24 @@ export const buildStackedBarOption = ({
     splitLine: { lineStyle: { color: palette.grid, width: 1 } },
     minInterval: 1,
   };
-  const categoryAxis = {
-    type: "category" as const,
-    data: [...categories],
-    axisLine: { lineStyle: { color: palette.axis } },
-    axisTick: { show: false },
-    axisLabel: { color: palette.inkMuted, fontSize: 11, hideOverlap: true },
-    splitLine: { show: false },
-  };
+  const categoryAxis = buildCategoryAxis(categories, palette);
   const vertical = orientation === "vertical";
+  const fixedRows = !vertical && scroll;
+  const layout = STACKED_BAR_HORIZONTAL_LAYOUT;
   return {
     animation: animate,
     backgroundColor: "transparent",
     grid: vertical
-      ? { top: 36, right: 12, bottom: 8, left: 8, containLabel: true }
-      : { top: 28, right: 16, bottom: 12, left: 96, containLabel: false },
+      ? { top: 36, right: 12, bottom: 28, left: 44, containLabel: false }
+      : {
+          top: layout.top,
+          right: 36,
+          outerBoundsMode: fixedRows ? "none" : "auto",
+          bottom: layout.bottom,
+          left: 96,
+          ...(fixedRows ? { height: categories.length * layout.rowHeight } : {}),
+          containLabel: false,
+        },
     legend: {
       top: 0,
       right: 0,
@@ -83,6 +95,8 @@ export const buildStackedBarOption = ({
     },
     tooltip: {
       trigger: "axis",
+      confine: true,
+      extraCssText: "max-width: min(20rem, 100%); white-space: normal; overflow-wrap: anywhere;",
       axisPointer: { type: "shadow" },
       backgroundColor: palette.surface,
       borderColor: palette.tooltipBorder,
@@ -110,6 +124,7 @@ export const buildStackedBarOption = ({
         borderColor: palette.surface,
         borderWidth: 2,
       },
+      ...(fixedRows ? { barWidth: layout.barWidth } : {}),
       barMaxWidth: 28,
       emphasis: { focus: "series" },
     })),

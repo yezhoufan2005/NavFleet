@@ -88,10 +88,14 @@ const onQuietChange = (value: unknown): void => {
   if (match) sound.setQuietHours(match.value);
 };
 
-const THEME_OPTIONS: readonly { value: ThemePreference; label: string }[] = [
-  { value: "system", label: "跟随系统" },
-  { value: "light", label: "浅色" },
-  { value: "dark", label: "深色" },
+const THEME_OPTIONS: readonly { value: ThemePreference; label: string; icon: string }[] = [
+  { value: "system", label: "跟随系统", icon: "M3 4h18v13H3zM8 21h8M12 17v4" },
+  {
+    value: "light",
+    label: "浅色",
+    icon: "M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4M16 12a4 4 0 1 0-8 0a4 4 0 0 0 8 0",
+  },
+  { value: "dark", label: "深色", icon: "M20.9 13a9 9 0 0 1-9.9-9.9A9 9 0 1 0 20.9 13Z" },
 ];
 
 /**
@@ -153,8 +157,7 @@ const onThemeChange = (value: unknown): void => {
           page connects the two.
         -->
         <DropdownMenuLabel class="px-2 py-1 text-2xs text-ink-subtle">
-          本机主题 ·
-          <span class="text-ink-muted">当前生效：{{ resolved === "dark" ? "深色" : "浅色" }}</span>
+          主题 · {{ resolved === "dark" ? "深色" : "浅色" }}
         </DropdownMenuLabel>
         <DropdownMenuRadioGroup :model-value="preference" @update:model-value="onThemeChange">
           <DropdownMenuRadioItem
@@ -163,7 +166,22 @@ const onThemeChange = (value: unknown): void => {
             :value="option.value"
             class="flex cursor-default items-center justify-between rounded-sm px-2 py-1.5 text-sm text-ink-muted select-none data-[highlighted]:bg-surface-sunken data-[highlighted]:text-ink data-[state=checked]:text-ink"
           >
-            {{ option.label }}
+            <span class="flex items-center gap-2">
+              <svg
+                class="size-4 shrink-0"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.7"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <path :d="option.icon" />
+              </svg>
+              {{ option.label }}
+            </span>
             <span v-if="preference === option.value" class="text-brand-ink" aria-hidden="true"
               >✓</span
             >
@@ -172,9 +190,7 @@ const onThemeChange = (value: unknown): void => {
 
         <DropdownMenuSeparator class="my-1 h-px bg-border" />
 
-        <DropdownMenuLabel class="px-2 py-1 text-2xs text-ink-subtle">
-          本机告警声音
-        </DropdownMenuLabel>
+        <DropdownMenuLabel class="px-2 py-1 text-2xs text-ink-subtle"> 告警音量 </DropdownMenuLabel>
         <!-- `@select.prevent` so toggling does not close the menu: someone adjusting
              sound usually adjusts more than one of these. -->
         <DropdownMenuCheckboxItem

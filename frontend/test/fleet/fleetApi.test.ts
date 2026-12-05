@@ -177,6 +177,29 @@ describe("fleetApi", () => {
     expect(calls.at(-1)?.url).toBe("/api/v1/audit?actor=root&action=login");
   });
 
+  it("reads the uncapped disposition projection without historical list parameters", async () => {
+    const items = [
+      {
+        deviceId: "agv-01",
+        alertId: "err-1",
+        firstSeenAt: "2026-03-01T00:00:00.000Z",
+        version: 7,
+        disposition: "investigating",
+        claimedBy: "owner",
+        claimedAt: "2026-03-01T00:00:00.000Z",
+        ignoredBy: null,
+        ignoredAt: null,
+        ignoreReason: null,
+      },
+    ];
+    stubFetch(200, { items });
+    expect(await fleetApi.getAlertDispositions()).toEqual({ items });
+    expect(calls.at(-1)?.url).toBe("/api/v1/alerts/dispositions");
+    expect(calls.at(-1)?.init.credentials).toBe("include");
+    stubFetch(503, { error: "unavailable" });
+    await expect(fleetApi.getAlertDispositions()).rejects.toMatchObject({ status: 503 });
+  });
+
   it("claims / ignores / releases / unignores, keeping the eventKey out of the path", async () => {
     stubFetch(200, {
       deviceId: "agv-01",
@@ -217,6 +240,25 @@ describe("fleetApi", () => {
 
     await fleetApi.unignoreAlert("agv-01", "err-1");
     expect(calls.at(-1)!.url).toBe("/api/v1/alerts/unignore");
+  });
+
+  it("binds disposition writes to the confirmed occurrence as well as its version", async () => {
+    const firstSeenAt = "2026-03-01T00:00:00.000Z";
+    stubFetch(200, { version: 1 });
+    await fleetApi.claimAlert("agv-01", "err-1", 0, firstSeenAt);
+    expect(JSON.parse(calls.at(-1)!.init.body as string)).toEqual({
+      deviceId: "agv-01",
+      alertId: "err-1",
+      version: 0,
+      firstSeenAt,
+    });
+    await fleetApi.ignoreAlert("agv-01", "err-1", undefined, 1, firstSeenAt);
+    expect(JSON.parse(calls.at(-1)!.init.body as string)).toEqual({
+      deviceId: "agv-01",
+      alertId: "err-1",
+      version: 1,
+      firstSeenAt,
+    });
   });
 
   it("surfaces a 409 conflict as an ApiError whose data carries the current holder", async () => {

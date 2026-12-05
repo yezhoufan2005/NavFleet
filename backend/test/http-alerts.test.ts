@@ -1,4 +1,6 @@
 import { describe, it, expect } from "vitest";
+import { Persistence } from "../src/persistence";
+import type { DeviceAlert, UserRole } from "../src/types";
 import request from "supertest";
 import { createTestApp, sessionCookie, storedAlert } from "./helpers/testApp";
 
@@ -39,6 +41,7 @@ describe("POST /api/alerts/claim", () => {
       "op-1",
       expect.any(Date),
       0,
+      undefined,
     );
     expect(context.auditService.record).toHaveBeenCalledWith(
       expect.objectContaining({ actor: "op-1", action: "alert_claim", target: "agv-01:err-1" }),
@@ -113,7 +116,13 @@ describe("POST /api/alerts/release", () => {
 
     expect(response.status).toBe(200);
     expect(response.body).toMatchObject({ disposition: "unhandled", version: 2 });
-    expect(context.persistence.releaseAlert).toHaveBeenCalledWith("agv-01:err-1", "op-1", false, 1);
+    expect(context.persistence.releaseAlert).toHaveBeenCalledWith(
+      "agv-01:err-1",
+      "op-1",
+      false,
+      1,
+      undefined,
+    );
     expect(context.auditService.record).toHaveBeenCalledWith(
       expect.objectContaining({ action: "alert_release", target: "agv-01:err-1" }),
     );
@@ -158,6 +167,8 @@ describe("POST /api/alerts/ignore", () => {
       "噪声",
       expect.any(Date),
       undefined,
+      false,
+      undefined,
     );
     expect(context.auditService.record).toHaveBeenCalledWith(
       expect.objectContaining({ action: "alert_ignore", target: "agv-01:err-1" }),
@@ -173,6 +184,8 @@ describe("POST /api/alerts/ignore", () => {
       "op-1",
       null,
       expect.any(Date),
+      undefined,
+      false,
       undefined,
     );
   });
@@ -193,7 +206,13 @@ describe("POST /api/alerts/unignore", () => {
 
     expect(response.status).toBe(200);
     expect(response.body).toMatchObject({ disposition: "unhandled" });
-    expect(context.persistence.unignoreAlert).toHaveBeenCalledWith("agv-01:err-1", undefined);
+    expect(context.persistence.unignoreAlert).toHaveBeenCalledWith(
+      "agv-01:err-1",
+      "op-1",
+      false,
+      undefined,
+      undefined,
+    );
     expect(context.auditService.record).toHaveBeenCalledWith(
       expect.objectContaining({ action: "alert_unignore", target: "agv-01:err-1" }),
     );
@@ -211,5 +230,198 @@ describe("POST /api/alerts/unignore", () => {
       .set("Cookie", OPERATOR)
       .send(REF);
     expect(response.status).toBe(404);
+  });
+});
+
+describe("disposition authorization against the real persistence state machine", () => {
+  const actors: {
+    name: string;
+    username: string;
+    role: UserRole;
+    grouped?: boolean;
+    kiosk?: boolean;
+  }[] = [
+    { name: "claimant", username: "owner", role: "operator" },
+    { name: "other operator", username: "other", role: "operator" },
+    { name: "administrator", username: "admin", role: "admin" },
+    { name: "plain viewer", username: "owner", role: "viewer" },
+    { name: "group-granted claimant", username: "owner", role: "viewer", grouped: true },
+    { name: "group-granted other viewer", username: "other", role: "viewer", grouped: true },
+    { name: "group-granted kiosk", username: "owner", role: "viewer", grouped: true, kiosk: true },
+    { name: "ignorer", username: "ignorer", role: "operator" },
+  ];
+  const at = new Date("2026-03-01T08:00:00.000Z");
+  const liveAlert: DeviceAlert = {
+    id: REF.alertId,
+    title: "test",
+    detail: "",
+    source: "rule-engine",
+    severity: "warning",
+    ts: at.toISOString(),
+  };
+  for (const state of ["unhandled", "investigating", "ignored"] as const) {
+    for (const actor of actors) {
+      for (const action of ["claim", "release", "ignore", "unignore"] as const) {
+        it(`${actor.name}: ${state} / ${action}`, async () => {
+          const memory = new Persistence();
+          await memory.upsertAlerts(REF.deviceId, [liveAlert]);
+          if (state !== "unhandled") await memory.claimAlert("agv-01:err-1", "owner", at, 0);
+          if (state === "ignored")
+            await memory.ignoreAlert("agv-01:err-1", "ignorer", null, at, 1, true);
+          const ctx = createTestApp();
+          ctx.persistence.claimAlert.mockImplementation((...args) => memory.claimAlert(...args));
+          ctx.persistence.releaseAlert.mockImplementation((...args) =>
+            memory.releaseAlert(...args),
+          );
+          ctx.persistence.ignoreAlert.mockImplementation((...args) => memory.ignoreAlert(...args));
+          ctx.persistence.unignoreAlert.mockImplementation((...args) =>
+            memory.unignoreAlert(...args),
+          );
+          ctx.persistence.queryActiveDispositions.mockImplementation(() =>
+            memory.queryActiveDispositions(),
+          );
+          const lookup = ctx.authService.findByUsername.getMockImplementation()!;
+          ctx.authService.findByUsername.mockImplementation(async (name) => {
+            const user = await lookup(name);
+            return user ? { ...user, kiosk: actor.kiosk } : null;
+          });
+          if (actor.grouped) {
+            ctx.persistence.loadRbacState.mockResolvedValue({
+              roles: [
+                {
+                  id: "ack",
+                  name: "Handling",
+                  capabilities: ["alerts:ack"],
+                  createdAt: at.toISOString(),
+                  updatedAt: at.toISOString(),
+                },
+              ],
+              groups: [
+                {
+                  id: "shift",
+                  name: "Shift",
+                  description: "",
+                  roleIds: ["ack"],
+                  memberUsernames: [actor.username],
+                  createdAt: at.toISOString(),
+                  updatedAt: at.toISOString(),
+                },
+              ],
+            });
+            await ctx.rbacService.init();
+          }
+          const cap = !actor.kiosk && (actor.grouped || actor.role !== "viewer");
+          const owner = actor.role === "admin" || actor.username === "owner";
+          const ignorer = actor.role === "admin" || actor.username === "ignorer";
+          const expected = !cap
+            ? 403
+            : action === "claim"
+              ? state === "unhandled"
+                ? 200
+                : 409
+              : action === "release"
+                ? state !== "investigating"
+                  ? 409
+                  : owner
+                    ? 200
+                    : 403
+                : action === "ignore"
+                  ? state === "ignored"
+                    ? 409
+                    : state === "investigating" && !owner
+                      ? 403
+                      : 200
+                  : state !== "ignored"
+                    ? 409
+                    : ignorer
+                      ? 200
+                      : 403;
+          const version = state === "ignored" ? 2 : state === "investigating" ? 1 : 0;
+          const response = await request(ctx.app)
+            .post(`/api/alerts/${action}`)
+            .set("Cookie", sessionCookie(actor.role, actor.username))
+            .send({ ...REF, version, actor: "owner", by: "owner", isAdmin: true });
+          const body = response.body as { claimedBy?: string; ignoredBy?: string; error?: string };
+          expect(response.status).toBe(expected);
+          if (expected === 200) {
+            expect(ctx.auditService.record).toHaveBeenCalledWith(
+              expect.objectContaining({ actor: actor.username }),
+            );
+            if (action === "claim") expect(body.claimedBy).toBe(actor.username);
+            if (action === "ignore") expect(body.ignoredBy).toBe(actor.username);
+            if (action === "unignore")
+              expect(response.body).toMatchObject({
+                disposition: "investigating",
+                claimedBy: "owner",
+                claimedAt: at.toISOString(),
+              });
+          } else {
+            expect(ctx.auditService.record).not.toHaveBeenCalled();
+            expect(ctx.store.broadcastAlertDisposition).not.toHaveBeenCalled();
+            if (cap && expected === 403)
+              expect(body.error).toBe(action === "unignore" ? "not_ignorer" : "not_claimant");
+          }
+          const read = await request(ctx.app)
+            .get("/api/v1/alerts/dispositions")
+            .set("Cookie", sessionCookie(actor.role, actor.username));
+          expect(read.status).toBe(200);
+          expect((read.body as { items: unknown[] }).items).toHaveLength(1);
+        });
+      }
+    }
+  }
+
+  it("does not treat a failed projection read as an empty active set", async () => {
+    const ctx = createTestApp();
+    ctx.persistence.queryActiveDispositions.mockRejectedValue(new Error("read unavailable"));
+    const response = await request(ctx.app).get("/api/alerts/dispositions").set("Cookie", OPERATOR);
+    expect(response.status).toBe(500);
+    expect(response.body).not.toHaveProperty("items");
+  });
+});
+
+describe("occurrence-bound optimistic writes", () => {
+  it("409s an old occurrence even if the new occurrence restarted at version zero", async () => {
+    const memory = new Persistence();
+    const firstSeenAt = "2026-03-02T08:00:00.000Z";
+    await memory.upsertAlerts(REF.deviceId, [
+      {
+        id: REF.alertId,
+        title: "test",
+        detail: "",
+        severity: "warning",
+        source: "rule-engine",
+        ts: firstSeenAt,
+        firstSeenAt,
+      },
+    ]);
+    const ctx = createTestApp();
+    ctx.persistence.claimAlert.mockImplementation((...args) => memory.claimAlert(...args));
+    const stale = await request(ctx.app)
+      .post("/api/alerts/claim")
+      .set("Cookie", OPERATOR)
+      .send({ ...REF, version: 0, firstSeenAt: "2026-03-01T08:00:00.000Z" });
+    expect(stale.status).toBe(409);
+    expect(stale.body).toMatchObject({
+      error: "conflict",
+      current: { firstSeenAt, version: 0, claimedBy: null },
+    });
+    expect(ctx.auditService.record).not.toHaveBeenCalled();
+    const fresh = await request(ctx.app)
+      .post("/api/alerts/claim")
+      .set("Cookie", OPERATOR)
+      .send({ ...REF, version: 0, firstSeenAt });
+    expect(fresh.status).toBe(200);
+    expect(fresh.body).toMatchObject({ firstSeenAt, version: 1, claimedBy: "op-1" });
+  });
+
+  it("rejects invalid occurrence timestamps before persistence", async () => {
+    const ctx = createTestApp();
+    const response = await request(ctx.app)
+      .post("/api/alerts/claim")
+      .set("Cookie", OPERATOR)
+      .send({ ...REF, version: 0, firstSeenAt: "not-a-date" });
+    expect(response.status).toBe(400);
+    expect(ctx.persistence.claimAlert).not.toHaveBeenCalled();
   });
 });

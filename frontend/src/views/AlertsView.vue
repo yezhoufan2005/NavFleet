@@ -32,7 +32,6 @@ import AlertHistoryPanel from "@/components/alerts/AlertHistoryPanel.vue";
 import { useFleetStore } from "@/stores/fleet";
 import { useAlertDisposition } from "@/composables/useAlertDisposition";
 import { useListPagination } from "@/composables/useListPagination";
-import { useAuth } from "@/composables/useAuth";
 import { useDebouncedText } from "@/composables/useDebouncedText";
 import { useNotifications } from "@/composables/useNotifications";
 import { formatDateTime } from "@/lib/fleet";
@@ -71,7 +70,6 @@ const route = useRoute();
 const router = useRouter();
 const fleet = useFleetStore();
 const disp = useAlertDisposition();
-const auth = useAuth();
 const { notify } = useNotifications();
 
 /**
@@ -79,7 +77,7 @@ const { notify } = useNotifications();
  * roles can grant it. Viewers still read the list and see who handled a message; they do not see
  * mutation controls, and the backend enforces the same capability.
  */
-const canAck = computed(() => auth.can("alerts:ack"));
+const canAck = computed(() => disp.canWrite());
 
 /**
  * Filters read from the URL and written back to it.
@@ -345,7 +343,7 @@ const pageRows = pageItems;
  */
 const ignorableFiltered = computed(() =>
   filtered.value
-    .filter((alert) => disp.dispositionOf(alert.deviceId, alert.id) !== "ignored")
+    .filter((alert) => disp.canIgnore(alert.deviceId, alert.id))
     .map((alert) => ({ deviceId: alert.deviceId, id: alert.id })),
 );
 
@@ -372,40 +370,62 @@ const ignoreFiltered = async (): Promise<void> => {
  * explicit counterpart to 忽略当前筛选, which acts on the whole filtered set; the operator picks
  * exactly which occurrences to change, including rows across pages.
  */
-const selected = ref(new Map<string, { deviceId: string; id: string }>());
+const selected = ref(new Map<string, { deviceId: string; id: string; firstSeenAt: number }>());
 const selectionKey = (alert: { deviceId: string; id: string }): string =>
   `${alert.deviceId}:${alert.id}`;
 const isSelected = (alert: { deviceId: string; id: string }): boolean =>
   selected.value.has(selectionKey(alert));
-const toggleSelected = (alert: { deviceId: string; id: string }): void => {
+const toggleSelected = (alert: { deviceId: string; id: string; firstSeenAt: number }): void => {
+  if (fleet.isDispositionPending(alert.deviceId, alert.id)) return;
   const next = new Map(selected.value);
   const key = selectionKey(alert);
   if (next.has(key)) next.delete(key);
-  else next.set(key, { deviceId: alert.deviceId, id: alert.id });
+  else if (disp.canIgnore(alert.deviceId, alert.id))
+    next.set(key, {
+      deviceId: alert.deviceId,
+      id: alert.id,
+      firstSeenAt: alert.firstSeenAt,
+    });
   selected.value = next;
 };
 const selectedCount = computed(() => selected.value.size);
+const ignorableSelected = computed(() =>
+  [...selected.value.values()].filter((entry) => disp.canIgnore(entry.deviceId, entry.id)),
+);
+const selectionPending = computed(() =>
+  [...selected.value.values()].some((entry) =>
+    fleet.isDispositionPending(entry.deviceId, entry.id),
+  ),
+);
 
-watch(allAlerts, (alerts) => {
-  if (!selected.value.size) return;
-  const present = new Set(alerts.map(selectionKey));
-  const next = new Map(selected.value);
-  let dropped = false;
-  for (const key of next.keys())
-    if (!present.has(key)) {
-      next.delete(key);
-      dropped = true;
-    }
-  if (dropped) selected.value = next;
-});
+watch(
+  () => {
+    const present = new Map(allAlerts.value.map((alert) => [selectionKey(alert), alert]));
+    return [...selected.value]
+      .filter(([key, entry]) => {
+        const current = present.get(key);
+        if (!current || current.firstSeenAt !== entry.firstSeenAt || !canAck.value) return true;
+        // Optimistic state is not a remote confirmation. Retain eligible failures for retry.
+        return Boolean(
+          fleet.getConfirmedDisposition(entry.deviceId, entry.id) &&
+          !disp.canIgnoreConfirmed(entry.deviceId, entry.id),
+        );
+      })
+      .map(([key]) => key);
+  },
+  (keys) => {
+    if (!keys.length) return;
+    const next = new Map(selected.value);
+    for (const key of keys) next.delete(key);
+    selected.value = next;
+  },
+);
 
 /**
  * Ignore the ticked rows and keep failed rows selected for retry.
  */
 const ignoreSelected = async (): Promise<void> => {
-  const refs = [...selected.value.values()].filter(
-    (entry) => disp.dispositionOf(entry.deviceId, entry.id) !== "ignored",
-  );
+  const refs = ignorableSelected.value;
   const changed = await disp.ignoreMany(refs);
   const remaining = new Map(selected.value);
   for (const ref of changed) remaining.delete(selectionKey(ref));
@@ -432,7 +452,7 @@ const claimOne = (alert: { deviceId: string; id: string }): void => {
 const releaseOne = (alert: { deviceId: string; id: string }): void => {
   void disp.release(alert.deviceId, alert.id);
 };
-/** Cancel an ignore back to unhandled. */
+/** Cancel an ignore, restoring its retained investigation when present. */
 const unignoreOne = (alert: { deviceId: string; id: string }): void => {
   void disp.unignore(alert.deviceId, alert.id);
 };
@@ -453,29 +473,16 @@ const ignoreOne = async (alert: { deviceId: string; id: string }): Promise<void>
   });
 };
 
-/**
- * How many of the alerts currently in the fleet are ignored.
- *
- * Deliberately **not** a stored count that would include ids for alerts that have since
- * cleared: this counts the ignored alerts currently in the fleet, so it cannot drift
- * upward past what the page can show.
- */
-const ignoredPresent = computed(
-  () =>
-    allAlerts.value.filter((alert) => disp.dispositionOf(alert.deviceId, alert.id) === "ignored")
-      .length,
+/** Editable ignores in the full current filter, excluding cleared occurrences. */
+const unignorableFiltered = computed(() =>
+  filtered.value
+    .filter((alert) => disp.canUnignore(alert.deviceId, alert.id))
+    .map((alert) => ({ deviceId: alert.deviceId, id: alert.id })),
 );
 
-/**
- * Cancels the ignore of every alert currently in the fleet. Symmetric with the bulk ignore: it
- * only touches alerts the page can see, so the undo can put back exactly those.
- */
+/** Cancels only editable ignores in the current filter, including other pages. */
 const clearIgnored = async (): Promise<void> => {
-  const cleared = await disp.unignoreMany(
-    allAlerts.value
-      .filter((alert) => disp.dispositionOf(alert.deviceId, alert.id) === "ignored")
-      .map((alert) => ({ deviceId: alert.deviceId, id: alert.id })),
-  );
+  const cleared = await disp.unignoreMany(unignorableFiltered.value);
   if (!cleared.length) return;
   notify(`已取消忽略 ${cleared.length} 条消息`, {
     type: "info",
@@ -508,6 +515,39 @@ onMounted(() => {
 
 <template>
   <PageHeader title="消息">
+    <template #actions>
+      <div
+        v-if="isLive && canAck && fleet.dataState === 'ready' && fleet.dispositionsReady"
+        class="flex flex-wrap items-center gap-2"
+        role="group"
+        aria-label="批量处理消息"
+      >
+        <UiButton
+          v-if="ignorableFiltered.length"
+          variant="primary"
+          size="sm"
+          @click="ignoreFiltered"
+        >
+          忽略筛选 {{ ignorableFiltered.length }} 条
+        </UiButton>
+        <UiButton
+          v-if="unignorableFiltered.length"
+          variant="secondary"
+          size="sm"
+          @click="clearIgnored"
+        >
+          取消忽略 {{ unignorableFiltered.length }} 条
+        </UiButton>
+        <UiButton
+          v-if="ignorableSelected.length"
+          variant="secondary"
+          size="sm"
+          @click="ignoreSelected"
+        >
+          忽略选中 {{ ignorableSelected.length }} 条
+        </UiButton>
+      </div>
+    </template>
     <AppSectionTabs />
 
     <UiFilterBar>
@@ -583,6 +623,17 @@ onMounted(() => {
           @update:model-value="(value) => setFilter({ handling: value || null })"
         />
       </UiFilterField>
+      <div v-if="isLive && selectedCount" class="ml-auto flex items-center gap-2">
+        <span class="text-sm text-ink-muted">已选 {{ selectedCount }} 条</span>
+        <UiButton
+          variant="ghost"
+          size="sm"
+          :disabled="selectionPending"
+          @click="selected = new Map()"
+        >
+          清理选中
+        </UiButton>
+      </div>
     </UiFilterBar>
 
     <AlertHistoryPanel v-if="!isLive" @reset-dates="setFilter({ from: null, to: null })" />
@@ -593,47 +644,26 @@ onMounted(() => {
       <div class="flex flex-col gap-2">
         <div
           v-if="
-            canAck &&
             fleet.dataState === 'ready' &&
-            (selectedCount || ignorableFiltered.length || ignoredPresent)
+            (fleet.dispositionSyncStatus === 'error' ||
+              (fleet.dispositionSyncStatus === 'ready' && !fleet.dispositionsReady))
           "
-          class="flex flex-wrap items-center gap-2"
-          role="group"
-          aria-label="批量处理消息"
+          class="flex flex-wrap items-center gap-2 text-sm text-ink-muted"
+          role="alert"
         >
-          <span v-if="selectedCount" class="mr-1 text-sm text-ink-muted"
-            >已选 {{ selectedCount }} 条（含其他页）</span
-          >
-          <!-- 忽略选中 — the ticked rows (see the per-row checkboxes). Explicit counterpart to
-               忽略当前筛选: the operator chose exactly these, possibly across pages. -->
-          <UiButton v-if="selectedCount" variant="primary" size="sm" @click="ignoreSelected">
-            忽略选中 {{ selectedCount }} 条
-          </UiButton>
-          <UiButton v-if="selectedCount" variant="ghost" size="sm" @click="selected = new Map()">
-            清除选择
-          </UiButton>
-
-          <!-- 忽略当前筛选 acts on the whole filtered set, not just the page, with feedback and an
-               undo so the wider scope is safe. -->
-          <UiButton
-            v-if="!selectedCount && ignorableFiltered.length"
-            variant="secondary"
-            size="sm"
-            @click="ignoreFiltered"
-          >
-            忽略当前筛选 {{ ignorableFiltered.length }} 条
-          </UiButton>
-
-          <!-- Put every ignored message back to 待处理, for when a filter was too broad. -->
-          <UiButton
-            v-if="!selectedCount && ignoredPresent"
-            variant="secondary"
-            size="sm"
-            @click="clearIgnored"
-          >
-            取消忽略 {{ ignoredPresent }} 条
-          </UiButton>
+          {{
+            fleet.dispositionSyncStatus === "error"
+              ? "处置同步失败，暂不能处理消息"
+              : "部分消息处置尚未同步，暂不能处理消息"
+          }}
+          <UiButton variant="secondary" size="sm" @click="fleet.seedDispositions()">重试</UiButton>
         </div>
+        <UiLoading
+          v-else-if="fleet.dataState === 'ready' && fleet.dispositionSyncStatus === 'loading'"
+          kind="lines"
+          :rows="1"
+          label="正在同步消息处置"
+        />
         <!-- A live region: filtering down to nothing has to be announced, not leave a
            blank panel behind. -->
         <FleetUnavailable v-if="fleet.dataState === 'unavailable'" />
@@ -669,6 +699,10 @@ onMounted(() => {
               type="checkbox"
               class="mt-0.5 size-4 shrink-0"
               :checked="isSelected(alert)"
+              :disabled="
+                fleet.isDispositionPending(alert.deviceId, alert.id) ||
+                !disp.canIgnore(alert.deviceId, alert.id)
+              "
               :aria-label="`选择消息：${alert.title}`"
               @change="toggleSelected(alert)"
             />
@@ -704,10 +738,20 @@ onMounted(() => {
                   class="rounded-xs border px-1.5 py-0.5"
                   :class="DISPOSITION_CHIP[disp.dispositionOf(alert.deviceId, alert.id)]"
                 >
-                  {{ disp.dispositionLabel(disp.dispositionOf(alert.deviceId, alert.id))
-                  }}<template v-if="disp.handledBy(alert.deviceId, alert.id)">
-                    · {{ disp.handledBy(alert.deviceId, alert.id) }}</template
+                  <template
+                    v-if="
+                      fleet.dispositionsReady &&
+                      fleet.getConfirmedDisposition(alert.deviceId, alert.id)
+                    "
                   >
+                    {{ disp.dispositionLabel(disp.dispositionOf(alert.deviceId, alert.id))
+                    }}<template v-if="disp.handledBy(alert.deviceId, alert.id)">
+                      · {{ disp.handledBy(alert.deviceId, alert.id) }}</template
+                    >
+                  </template>
+                  <template v-else>{{
+                    fleet.dispositionSyncStatus === "error" ? "处置同步失败" : "处置同步中…"
+                  }}</template>
                 </span>
               </span>
             </div>
@@ -724,7 +768,7 @@ onMounted(() => {
                 <UiButton
                   size="sm"
                   variant="primary"
-                  :disabled="fleet.isDispositionPending(alert.deviceId, alert.id)"
+                  :disabled="!disp.canClaim(alert.deviceId, alert.id)"
                   :aria-label="`我来处理：${alert.title}`"
                   @click="claimOne(alert)"
                 >
@@ -733,7 +777,29 @@ onMounted(() => {
                 <UiButton
                   size="sm"
                   variant="secondary"
-                  :disabled="fleet.isDispositionPending(alert.deviceId, alert.id)"
+                  :disabled="!disp.canIgnore(alert.deviceId, alert.id)"
+                  :aria-label="`忽略消息：${alert.title}`"
+                  @click="ignoreOne(alert)"
+                >
+                  忽略
+                </UiButton>
+              </template>
+              <template
+                v-else-if="disp.dispositionOf(alert.deviceId, alert.id) === 'investigating'"
+              >
+                <UiButton
+                  v-if="disp.canRelease(alert.deviceId, alert.id)"
+                  size="sm"
+                  variant="secondary"
+                  :aria-label="`释放认领：${alert.title}`"
+                  @click="releaseOne(alert)"
+                >
+                  释放认领
+                </UiButton>
+                <UiButton
+                  v-if="disp.canIgnore(alert.deviceId, alert.id)"
+                  size="sm"
+                  variant="secondary"
                   :aria-label="`忽略消息：${alert.title}`"
                   @click="ignoreOne(alert)"
                 >
@@ -741,23 +807,9 @@ onMounted(() => {
                 </UiButton>
               </template>
               <UiButton
-                v-else-if="
-                  disp.dispositionOf(alert.deviceId, alert.id) === 'investigating' &&
-                  disp.canRelease(alert.deviceId, alert.id)
-                "
+                v-else-if="disp.canUnignore(alert.deviceId, alert.id)"
                 size="sm"
                 variant="secondary"
-                :disabled="fleet.isDispositionPending(alert.deviceId, alert.id)"
-                :aria-label="`释放认领：${alert.title}`"
-                @click="releaseOne(alert)"
-              >
-                释放认领
-              </UiButton>
-              <UiButton
-                v-else-if="disp.dispositionOf(alert.deviceId, alert.id) === 'ignored'"
-                size="sm"
-                variant="secondary"
-                :disabled="fleet.isDispositionPending(alert.deviceId, alert.id)"
                 :aria-label="`取消忽略：${alert.title}`"
                 @click="unignoreOne(alert)"
               >

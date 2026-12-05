@@ -42,7 +42,33 @@ export interface CategoryBarOptionInput {
   /** Single bar colour when a datum carries none. Defaults to the first series slot. */
   color?: string;
   animate?: boolean;
+  /** Fixed row geometry for a horizontal, internally scrolling ranking. */
+  scroll?: boolean;
 }
+
+export const CATEGORY_BAR_HORIZONTAL_LAYOUT = { top: 12, bottom: 28, rowHeight: 32, barWidth: 20 };
+
+/** Names share a bounded, single-line box; numeric axes keep their unrestricted labels. */
+export const buildCategoryAxis = (labels: readonly string[], palette: ChartPalette) => ({
+  type: "category" as const,
+  data: [...labels],
+  axisLine: { lineStyle: { color: palette.axis } },
+  axisTick: { show: false },
+  axisLabel: {
+    color: palette.inkMuted,
+    fontSize: 11,
+    hideOverlap: true,
+    width: 80,
+    height: 14,
+    lineHeight: 14,
+    lineOverflow: "truncate" as const,
+    overflow: "truncate" as const,
+    ellipsis: "…",
+  },
+  // ECharts retains the raw label and HTML-encodes its built-in component tooltip.
+  tooltip: { show: true },
+  splitLine: { show: false },
+});
 
 /**
  * Builds the ECharts option for a categorical bar chart.
@@ -58,19 +84,15 @@ export const buildCategoryBarOption = ({
   orientation = "vertical",
   color,
   animate = true,
+  scroll = false,
 }: CategoryBarOptionInput): EChartsOption => {
   const horizontal = orientation === "horizontal";
+  const fixedRows = horizontal && scroll;
   const single = color ?? palette.series[0] ?? "#2a78d6";
-  const labels = data.map((datum) => datum.label);
-
-  const categoryAxis = {
-    type: "category" as const,
-    data: labels,
-    axisLine: { lineStyle: { color: palette.axis } },
-    axisTick: { show: false },
-    axisLabel: { color: palette.inkMuted, fontSize: 11, hideOverlap: true },
-    splitLine: { show: false },
-  };
+  const categoryAxis = buildCategoryAxis(
+    data.map((datum) => datum.label),
+    palette,
+  );
   const valueAxis = {
     type: "value" as const,
     name: unit,
@@ -91,15 +113,20 @@ export const buildCategoryBarOption = ({
     animation: animate,
     backgroundColor: "transparent",
     grid: {
-      top: 12,
-      right: 16,
-      // Horizontal bars need room on the left for the category labels; vertical need it below.
-      bottom: horizontal ? 12 : 28,
+      top: CATEGORY_BAR_HORIZONTAL_LAYOUT.top,
+      right: horizontal ? 36 : 16,
+      // Fixed rankings reserve their own axis-label space instead of letting ECharts
+      // shrink each row by a different amount at every Top-N.
+      outerBoundsMode: fixedRows ? "none" : "auto",
+      bottom: horizontal ? CATEGORY_BAR_HORIZONTAL_LAYOUT.bottom : 28,
       left: horizontal ? 96 : 44,
+      ...(fixedRows ? { height: data.length * CATEGORY_BAR_HORIZONTAL_LAYOUT.rowHeight } : {}),
       containLabel: false,
     },
     tooltip: {
       trigger: "axis",
+      confine: true,
+      extraCssText: "max-width: min(20rem, 100%); white-space: normal; overflow-wrap: anywhere;",
       axisPointer: { type: "shadow" },
       backgroundColor: palette.surface,
       borderColor: palette.tooltipBorder,
@@ -118,6 +145,7 @@ export const buildCategoryBarOption = ({
           value: datum.value,
           itemStyle: { color: datum.color ?? single, borderRadius: 4 },
         })),
+        ...(fixedRows ? { barWidth: CATEGORY_BAR_HORIZONTAL_LAYOUT.barWidth } : {}),
         barMaxWidth: 28,
         emphasis: { focus: "self" },
       },
