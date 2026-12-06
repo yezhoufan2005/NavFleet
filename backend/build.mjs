@@ -9,8 +9,8 @@
 // inlines `@navfleet/shared` from source, so the runtime has no external workspace
 // require at all; the image needs only the built file plus real npm deps.
 //
-// Third-party dependencies stay EXTERNAL (installed via `npm ci --omit=dev` in the
-// image, required at runtime as before). Only the `@navfleet/*` workspace packages
+// Third-party dependencies stay EXTERNAL (copied from the image's separately pruned
+// production dependency stage; no runtime installation). Only the `@navfleet/*` workspace packages
 // are bundled — read the split straight off package.json so a new dependency cannot
 // silently get inlined. Type-checking is not this script's job: `npm run typecheck`
 // (tsc --noEmit) still runs in CI and locally.
@@ -33,7 +33,7 @@ await build({
   bundle: true,
   platform: "node",
   format: "cjs",
-  // Matches the runtime image (node:24-alpine) and the engines floor.
+  // Target the supported Node 22 line; the runtime image itself uses Node 24.
   target: "node22",
   outfile: "dist/index.js",
   external,

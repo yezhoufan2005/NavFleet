@@ -24,8 +24,10 @@ import {
  * concurrency conflict — another operator moved first — so the overlay is reconciled to the
  * backend's `current` holder and the operator is told who now has it, rather than a bare retry.
  *
- * Every action is the `alerts:ack` capability (operator+); the view hides the buttons from
- * viewers, and the backend enforces it regardless.
+ * Every action requires effective `alerts:ack` and a non-kiosk session, regardless of base
+ * role. Shared guards also enforce signal state and ownership: the claimant or an admin
+ * may release or ignore an investigation; the ignorer or an admin may cancel an ignore.
+ * The backend independently enforces these checks.
  */
 export interface AlertRef {
   deviceId: string;
@@ -267,6 +269,7 @@ export const useAlertDisposition = () => {
     return results.filter((result): result is DispositionReceipt => result !== null);
   };
 
+  /** Undo only receipts whose confirmed snapshot is unchanged and inverse action still allowed. */
   const undoDisposition = async (
     receipts: readonly DispositionReceipt[],
     action: "ignore" | "unignore",

@@ -19,8 +19,8 @@ import {
 } from "@navfleet/shared";
 import { buildTopicScheme, TopicScheme } from "./topics";
 
-// The offline-alert helpers moved to `@navfleet/shared` so the rule engine
-// has one home both this backend and the two frontends reach. Re-exported here because the
+// Offline-alert helpers have one shared implementation used by backend and console.
+// Re-exported here because the
 // store's offline sweep and the normalize tests import them from `./normalize`.
 export { buildOfflineAlert, offlineAlertId };
 // `asText` / `hasGps` stay importable from here for the routes and the store that already do.

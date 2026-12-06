@@ -100,10 +100,9 @@ export interface ReportCodeEntry {
 }
 
 /**
- * The built-in table. Ordered by number so a reader can scan it like a manual. The three
- * codes v1.0.0 already used (1101 / 2203 / 5102) keep their exact meanings; everything else
- * is modelled on the same conventions. Frozen: it is data, not scratch space. A deployment
- * overrides or extends it through `codebook.json` (`mergeCodebook`), never by editing this.
+ * The frozen built-in table is code-ordered for manual-like scanning. Stable codes retain
+ * their meanings; deployments override or extend them through `codebook.json` and
+ * `mergeCodebook`, never by mutating this reference data.
  */
 export const DEFAULT_REPORT_CODES: readonly ReportCodeEntry[] = Object.freeze([
   // ── 1xxx 提示 ────────────────────────────────────────────────────────────────
@@ -496,7 +495,7 @@ export const parseCodebook = (raw: unknown): ReportCodeEntry[] => {
 /**
  * Layer a deployment's entries over the built-in base: an override with the same `code`
  * replaces the built-in one, a new `code` is added. Returned sorted by code so the merged
- * table the backend 下发s reads like a manual, whichever order the file listed things in.
+ * table served to the console has a stable reading order independent of config-file order.
  */
 export const mergeCodebook = (
   base: readonly ReportCodeEntry[],

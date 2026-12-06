@@ -4,8 +4,7 @@
 #   docker compose --env-file deploy/.env \
 #     -f deploy/docker-compose.yml -f deploy/docker-compose.monitoring.yml up -d
 #
-# An overlay rather than a compose `profiles:` entry, even though the roadmap
-# said profile: compose interpolates the *whole* file before profiles are
+# An overlay rather than a profiles entry: Compose interpolates the whole file before profiles are
 # applied, so a required `GRAFANA_ADMIN_PASSWORD` on a profiled service breaks
 # `up` for everyone who never asked for monitoring. Same opt-in, and the failure
 # only lands on the deployment that opted in.
@@ -51,10 +50,7 @@ services:
           memory: 512M
     restart: unless-stopped
 
-  # Where the rules in prometheus/alerts.yml go. Before this service existed
-  # they went nowhere: Prometheus had no `alerting:` block, so every rule
-  # evaluated, fired, and was seen by no one while the docs described them as
-  # notifications. The shipped receiver is deliberately empty — see
+  # Receives the rules in prometheus/alerts.yml. The shipped notifier is empty; see
   # alertmanager/alertmanager.yml for what that means and how to attach email or
   # a webhook.
   alertmanager:
@@ -238,7 +234,7 @@ volumes:
   alertmanager-data:
 
 networks:
-  # Prometheus + Grafana + backend, and nothing else. Not `internal: true`:
-  # docker silently drops a published port on an internal network and Grafana
-  # needs one. Nothing on this segment can address mongo or mosquitto anyway.
+  # Backend, Prometheus, Alertmanager, Grafana and all three exporters. Exporters
+  # also join their target segment; Prometheus itself does not join data or bus.
+  # Keep this network non-internal for its host-facing monitoring ports.
   monitoring:

@@ -7,7 +7,8 @@
  * colours at `setOption` time so a theme switch rebuilds the option (`useChartTheme` watches),
  * and a data table ships alongside because identity/magnitude must be readable without colour.
  *
- * Used by the 消息史 page for severity distribution, per-device Top-N and per-day frequency.
+ * Used for history's severity distribution and reports' message-type ranking. History's
+ * device ranking uses `StackedBarChart`; its date/hour distribution uses `DateHourHeatmap`.
  */
 import { computed, ref, useTemplateRef } from "vue";
 import type { CSSProperties } from "vue";

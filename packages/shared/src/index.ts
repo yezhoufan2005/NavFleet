@@ -2,7 +2,7 @@
  * NavFleet shared domain contracts.
  *
  * This is the SINGLE SOURCE OF TRUTH for the data model shared between the
- * backend (MQTT ingestion, REST, WebSocket) and the frontends (Vue store,
+ * backend (MQTT ingestion, REST, WebSocket) and the frontend (Vue store,
  * services, components). It is consumed as TypeScript source, not a built package.
  *
  * The types in this file are erased at compile time. The modules re-exported below also
@@ -331,14 +331,10 @@ export interface HistoryQuery {
 export type UserRole = "admin" | "operator" | "viewer";
 
 /**
- * The user shape the API hands to a client: `/api/auth/login`, `/refresh` and `/me` all
- * answer with `{ user: PublicUser }`, and the console stores exactly this.
- *
- * Its **stored** counterpart is deliberately not here. `UserRecord` — the `users`
- * document, `passwordHash` and all — used to sit between these two declarations with no
- * reader outside the backend. A password hash's type has no business in the package both
- * frontends import from even when nothing is emitted, because being here is what invites a
- * frontend to reach for it; it now lives in `backend/src/types.ts`.
+ * Session endpoints return `PublicUser` alongside effective capabilities. The console keeps
+ * this minimal identity separate from its capability list.
+ * `UserRecord`, including password hashes, belongs in `backend/src/types.ts`: server-only
+ * storage fields must not invite frontend consumers through the shared package.
  */
 export interface PublicUser {
   username: string;
@@ -379,7 +375,7 @@ export interface AccountProfile extends PublicUser {
 /**
  * One row of 个人中心's 账户活动 (`GET /api/auth/activity`): a sign-in, a password or profile change,
  * a session ended — done by the user, or to them by an administrator (`actor` then names who).
- * `ip` / `userAgent` are present on sign-in rows recorded since they began carrying them.
+ * `ip` / `userAgent` are optional sign-in context; records without them remain valid.
  */
 export interface AccountActivity {
   ts: string;
@@ -393,12 +389,11 @@ export interface AccountActivity {
 /** `[lng, lat]` coordinate pair, as consumed by the AMap SDK (frontend). */
 export type LngLat = [number, number];
 
-// The alert rule engine — types, defaults, and the pure evaluator both the backend and
-// the two frontends share.
+// Shared rule types, defaults and pure evaluation for backend and frontend.
 export * from "./alertRules";
 
 // Vehicle-metric formatting whose precision must be identical everywhere a reading shows
-// (soc): one formatter the rule engine and the frontends both reach, so a reading never
+// (soc): one formatter the rule engine and the frontend both reach, so a reading never
 // renders as two different numbers on two surfaces.
 export * from "./metrics";
 

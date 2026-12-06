@@ -4,7 +4,7 @@
  *
  * | session state   | renders                                            |
  * | --------------- | -------------------------------------------------- |
- * | `unknown`       | a loading line while `/api/auth/me` is in flight    |
+ * | `unknown`       | a loading line while the refresh probe is pending   |
  * | `anonymous`     | the login form, *instead of* the shell              |
  * | `authenticated` | the shell, or the bare view for `/wall`             |
  *
@@ -17,10 +17,9 @@
  * and a backend that cannot be reached both need to say so, and both happen while
  * the shell does not exist.
  *
- * The fleet data layer starts here rather than inside a view, because the top bar
- * reports the realtime link on *every* page — including `/wall`, which renders
- * without the shell. Tying the socket to one page's lifecycle would mean the
- * indicator lies wherever that page is not mounted.
+ * The fleet data layer starts here rather than inside a view. Shell pages share the top
+ * bar's realtime indicator; `/wall` has its own freshness indicator without a shell.
+ * Neither display's link should depend on another page being mounted.
  */
 import { computed, onMounted, watch, watchEffect } from "vue";
 import { RouterView, useRoute, useRouter } from "vue-router";
@@ -120,10 +119,8 @@ watch(
 );
 
 /**
- * The document title, in one place. the previous console declared `meta.title` on every route
- * and then never read it, so every page in the browser's history reads the same.
- * Doing it here rather than in a router hook keeps the login screen honest: while
- * nobody is signed in, the tab should not claim to be showing 总览.
+ * The document title follows route metadata in one place. Deriving it here also keeps
+ * the login screen honest: an anonymous session must not claim to be showing a fleet page.
  */
 watchEffect(() => {
   const section = route.meta.title;

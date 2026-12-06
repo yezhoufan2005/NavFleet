@@ -5,7 +5,7 @@ import { capabilitiesForRole, type Capability } from "@navfleet/shared";
 import { verifyToken } from "./tokens";
 
 /**
- * Resolves a user's effective capabilities (1.6.1 RBAC). Takes only the fields the resolution
+ * Resolves a user's effective capabilities from the base preset and groups. Takes only the fields the resolution
  * needs — the username (group membership), the base role (preset), and the kiosk flag (kiosk
  * accounts are never augmented by groups) — so both the JWT-derived identity and a full
  * `UserRecord` satisfy it.
@@ -22,9 +22,9 @@ declare module "express-serve-static-core" {
     /** The `sid` of the token that authenticated this request, when it carried one. */
     sessionId?: string;
     /**
-     * Effective capabilities of the authenticated user (1.6.1 RBAC). Resolved once here in the
-     * auth gate — for now from the role preset; groups/custom-roles will fold in later — so
-     * `requireCapability` and `GET /me` read one already-computed set rather than each deriving it.
+     * Effective capabilities resolved once at the auth gate: base preset plus group grants
+     * through the app's resolver. Kiosk accounts receive no group augmentation.
+     * Capability checks and account responses use the same computed set.
      */
     capabilities?: readonly Capability[];
   }
@@ -60,7 +60,7 @@ const extractAccessToken = (request: Request): string => {
  *
  * Unlike a bare JWT check, this verifies the token **against the stored user** on every
  * request: it 401s when the account is gone, disabled, or the token's `ver` no longer matches
- * `tokenVersion`. That is what makes logout / password change / disable take effect
+ * `tokenVersion`. Account version changes take effect
  * immediately rather than at token expiry. The cost is one indexed user read per authenticated
  * request — acceptable here because live data flows over one WebSocket, not REST polling.
  *
@@ -78,7 +78,7 @@ export const createAuthenticate =
     resolveCapabilities?: CapabilityResolver,
   ) =>
   (request: Request, response: Response, next: NextFunction): void => {
-    // Effective-capability resolver. Defaults to the role preset alone (1.6.1 base); the app wires
+    // Defaults to the role preset; the app wires
     // in a group-aware resolver (custom roles + user groups) so grants take effect on the next
     // request without a re-login, mirroring the enabled/tokenVersion check already done here.
     const resolve: CapabilityResolver =
@@ -117,7 +117,7 @@ export const createAuthenticate =
           ...(user.kiosk ? { kiosk: true } : {}),
         };
         request.sessionId = claims.sid;
-        // Effective capabilities for this request (1.6.1): base role preset ∪ the user's groups'
+        // Effective capabilities: base role preset plus the user's groups'
         // roles. Role + username come from the token (a role change bumps tokenVersion → re-login,
         // so the token is authoritative here); kiosk comes from the reloaded record.
         request.capabilities = resolve({

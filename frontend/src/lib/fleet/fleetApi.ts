@@ -182,8 +182,8 @@ export interface AdminUser {
   lockedUntil: string | null;
   /** Long-lived read-only wall-display account; absent/false for a normal account. */
   kiosk?: boolean;
-  /** The protected bootstrap admin: shown in the list but its actions are disabled (managed only
-   * out of band). Absent/false for every normal account. */
+  /** Other users cannot mutate the protected bootstrap admin; its own row is the exception,
+   * subject to the remaining action guards. Absent/false for ordinary accounts. */
   protected?: boolean;
   /** Whether the caller may act on this user (the hierarchy rule); absent from older backends. */
   manageable?: boolean;
@@ -456,7 +456,7 @@ export const fleetApi = {
     return requestJson<{ items: SceneDefinition[] }>("/api/v1/scenes");
   },
 
-  // ── Scene-map management (admin) ──────────────────────────────────
+  // ── Scene-map management (`scenes:write`) ──────────────────────────
   // Full-array write of scenes.json (create / edit / remove entries); the backend re-validates
   // and reloads, and returns the configured scenes.
   putScenes(scenes: SceneMapDefinition[]): Promise<{ items: SceneDefinition[] }> {
@@ -479,7 +479,7 @@ export const fleetApi = {
     return requestJson<{ items: ReportCodeEntry[] }>("/api/v1/codebook");
   },
 
-  // Replace the deployment codebook (admin). Returns the merged table the backend now serves.
+  // Replace the deployment codebook with `codebook:write`; adopt the merged result.
   importCodebook(items: ReportCodeEntry[]): Promise<{ items: ReportCodeEntry[] }> {
     return requestJson<{ items: ReportCodeEntry[] }>(
       "/api/v1/codebook",
@@ -506,8 +506,8 @@ export const fleetApi = {
   },
 
   // ── Report aggregation (viewer+) ─────────────────────────────────
-  // Server-side alert statistics over the whole retention window — not bounded by the 500-row
-  // cap on getAlerts. `available:false` means the deployment has no Mongo/history to aggregate.
+  // Server aggregation spans the matching window, independent of getAlerts' default 500-row
+  // page and hard ceiling. `available:false` means no historical storage is available.
   getAlertStatsReport(params: ReportRangeParams = {}): Promise<AlertStatsReport> {
     return requestJson<AlertStatsReport>(
       `/api/v1/reports/alerts${buildQuery(params)}`,
@@ -516,7 +516,7 @@ export const fleetApi = {
     );
   },
 
-  // Availability + battery time-series, downsampled server-side by hour/day.
+  // Availability and charge bucketed server-side by hour, day or month.
   getAvailabilityReport(params: AvailabilityQueryParams = {}): Promise<AvailabilityReport> {
     return requestJson<AvailabilityReport>(
       `/api/v1/reports/availability${buildQuery(params)}`,
@@ -525,11 +525,12 @@ export const fleetApi = {
     );
   },
 
-  // ── Message disposition (operator+) ──────────────────────────────
+  // ── Message disposition (`alerts:ack`, non-kiosk) ─────────────────
   // eventKey (deviceId:alertId) is assembled server-side from the body, so deviceId
   // — which can hold arbitrary vendor characters — never enters a path segment. Each returns the
   // new disposition (with its optimistic-lock `version`); a 409 throws an ApiError whose `data`
-  // carries `current` (who now holds it). `version`, when given, is the If-Match the server checks.
+  // carries `current` (who now holds it). Optional `version` is a body-field optimistic-lock token;
+  // optional `firstSeenAt` identifies the occurrence so a repeated signal is not mistaken for it.
   claimAlert(
     deviceId: string,
     alertId: string,
@@ -600,7 +601,7 @@ export const fleetApi = {
     );
   },
 
-  // ── User management (admin) ────────────────────────────────────
+  // ── User management (`users:manage` plus hierarchy guards) ────────
   getUsers(): Promise<{ users: AdminUser[] }> {
     return requestJson<{ users: AdminUser[] }>("/api/v1/users");
   },
@@ -652,12 +653,13 @@ export const fleetApi = {
     );
   },
 
-  // ── RBAC custom roles + user groups (admin, ) ──────────────────────────
+  // ── Configuration health (authenticated read) ───────────────────
   /** Health of the configuration in effect: which config file (if any) is held back and why. */
   getConfigStatus(): Promise<ConfigStatus> {
     return requestJson<ConfigStatus>("/api/v1/config/status");
   },
 
+  // ── RBAC custom roles and groups (`users:manage`) ─────────────────
   getRbacRoles(): Promise<{ roles: RbacRole[] }> {
     return requestJson<{ roles: RbacRole[] }>("/api/v1/rbac/roles");
   },
@@ -719,12 +721,12 @@ export const fleetApi = {
     });
   },
 
-  // ── Audit log (admin) ──────────────────────────────────────────
+  // ── Audit log (`audit:read`) ────────────────────────────────────
   getAuditLog(params: AuditQueryParams = {}): Promise<{ entries: AuditRecord[] } & ListCap> {
     return requestJson<{ entries: AuditRecord[] } & ListCap>(`/api/v1/audit${buildQuery(params)}`);
   },
 
-  // ── Outbound notifications (admin) ───────────────────────────────
+  // ── Outbound notifications (`notify:read` / `notify:write`) ───────
   // Recent send records (newest first, server-capped), and the effective channels with
   // secrets redacted (`configured` says whether each channel's endpoint env is set; the URL
   // is never returned). The editable write side (getNotifyConfigRaw / putNotifyConfig,
@@ -751,7 +753,7 @@ export const fleetApi = {
     return requestJson<{ config: NotifyConfig }>("/api/v1/notify/config", jsonBody("PUT", config));
   },
 
-  // ── Alert rules (admin, ) ──────────────────────────────────────────────
+  // ── Message rules (`rules:write`) ───────────────────────────────
   // The effective rules (built-in defaults ⊕ rules.json) for the editor, and a validate-first
   // whole-file write. Retuning thresholds is deployment-domain config, not vehicle control; a
   // refused write surfaces as `error.message` = `invalid_rules` for the view to map.
@@ -766,7 +768,7 @@ export const fleetApi = {
     );
   },
 
-  // ── Scheduled reports (admin, ) ────────────────────────────────────────
+  // ── Scheduled reports (`reports:write`) ─────────────────────────
   // The scheduled-report config (reports.json) for the editor, and a validate-first whole-file
   // write. SMTP secrets stay in env (the schedule records only the `smtpEnv` variable name); a
   // refused write surfaces as `error.message` = `invalid_reports` for the view to map.
@@ -781,7 +783,7 @@ export const fleetApi = {
     );
   },
 
-  // ── 设备接入向导 config (admin) ─────────────────────────────────────
+  // ── Device / formation config (`vehicles:write` / `formations:write`) ──
   // Read + write vehicles.json / formations.json. Writing config is operator-domain (not
   // vehicle control); the backend validates, writes atomically, and hot-reloads. A refused
   // write surfaces as `error.message` = a stable code (invalid_vehicles / invalid_formations /

@@ -14,17 +14,14 @@ import {
 import { respondValidationError } from "./helpers";
 
 /**
- * Message disposition API — the human-handling axis of a message (claim / release / ignore /
- * unignore), orthogonal to its machine signal lifecycle. Handling a message happens off-line in a
- * read-only system; these routes only record the operator's action. All four are the first
- * `operator`+ capability (not admin-only, not read-for-everyone), so they gate on
- * `requireCapability("alerts:ack")` on top of the session check already applied in `app.ts`.
+ * Message disposition records human handling, independently of the machine signal lifecycle;
+ * it never dispatches device commands. Authentication plus alerts:ack gates every write,
+ * and kiosk accounts receive no handling grant.
  *
- * The eventKey is assembled here from `deviceId:alertId` in the body, not a path segment, because a
- * deviceId can carry arbitrary vendor characters. Only active occurrences take a disposition, so an
- * unknown or already-cleared one answers 404. `version` in the body is an optimistic lock: a stale
- * value (or a value another operator moved past) answers 409 with the current holder, so two people
- * claiming at once cannot both win. On success the store broadcasts so every open console sees it.
+ * Build eventKey from body deviceId/alertId rather than putting vendor ids in a path.
+ * Missing active occurrences return 404. A stale optional version returns 409 with current
+ * handling state; optional firstSeenAt also prevents a reused key targeting a later occurrence.
+ * Send both guards when known. Successful writes are broadcast to connected consoles.
  */
 
 /** The disposition of an alert as returned to clients and broadcast to every console. */

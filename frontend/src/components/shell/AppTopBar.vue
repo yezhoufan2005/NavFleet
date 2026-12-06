@@ -310,9 +310,8 @@ const NAV_TOGGLE_LABELS: Record<SidebarMode, string> = {
  * `transform: scale` here would nudge the label beside it once per cycle. Only while the
  * tone is `ok`: a pulsing 后端离线 dot would say the opposite of what it means.
  *
- * `color-mix` rather than the previous console's `rgba(var(--brand-rgb), …)` — this palette has no
- * channel-triplet tokens, deliberately, so an alpha ramp has to go through `color-mix`.
- * No reduced-motion block: `styles/base.css:67-78` holds a global `!important` kill switch.
+ * Semantic colours are single values rather than RGB channel triplets, so alpha mixing
+ * uses `color-mix`. Reduced motion is handled by the global rule in `styles/base.css`.
  */
 .realtime-dot {
   animation: realtime-pulse 2s ease-out infinite;

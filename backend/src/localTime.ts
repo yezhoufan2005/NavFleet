@@ -4,7 +4,9 @@
  * in local time (report send times, notify quiet hours) is read through this instead.
  */
 
-/** 一个时刻在某时区里的本地日历部件：日期串、"HH:MM"、星期（0=周日）。 */
+/**
+ * Local calendar parts in an explicit time zone: date, HH:MM and weekday (0 = Sunday).
+ */
 export const localParts = (
   ms: number,
   timezone: string,

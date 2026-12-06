@@ -1,19 +1,10 @@
 #!/usr/bin/env node
 /**
- * Generates the 二号冷库 backdrop: an occupancy grid in ROS `map_server` conventions — 8-bit
- * greyscale, 254 free, 0 occupied, 205 unknown, one pixel per 0.05 m — the kind of PNG a SLAM run
- * exports. The demo ships it as the one raster scene that is not an SVG floor plan.
- *
- *   node scripts/demo-assets/cold-store-map.mjs
- *
- * Writes config-runtime/scene-maps/cold-store/cold-store.png. Deterministic (no Math.random): the
- * scan speckle along the walls comes from a hash of the pixel, so re-running yields the same file.
- *
- * Layout, in map metres from the lower-left corner (the scene's `origin` puts that corner at
- * (-10, -6) in the map frame): outer walls round a 60 × 40 m room with a 4 m door in the west wall
- * (to 一号仓储区), four rows of freezer racks from x 12 to 48, a cold-air unit on the north wall,
- * and the charging bay by the door. The vehicle loop (backend/sim/routes.ts) runs in the aisle
- * round the racks.
+ * Generate the cold-store ROS map_server occupancy raster: grayscale free/occupied/unknown
+ * values at 0.05 m/pixel. Deterministic pixel hashing makes repeated output identical.
+ * The 60 x 40 m room has a western warehouse door, freezer racks, northern cold-air unit and
+ * a charger; backend/sim/routes.ts runs around the racks. The scene places its corner at (-10,-6).
+ * Run node scripts/demo-assets/cold-store-map.mjs to write the cold-store PNG under scene-maps.
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -58,7 +49,7 @@ fill(0.5, 0.5, 59.5, 0.8, OCCUPIED);
 fill(0.5, 39.2, 59.5, 39.5, OCCUPIED);
 fill(0.5, 0.5, 0.8, 39.5, OCCUPIED);
 fill(59.2, 0.5, 59.5, 39.5, OCCUPIED);
-// The door to 一号仓储区 (west wall, y 18–22) and the corridor beyond it the laser saw through.
+// Western warehouse door (y 18-22) and the corridor visible beyond it.
 fill(0.4, 18, 0.9, 22, FREE);
 fill(0, 18.4, 0.4, 21.6, FREE);
 // Freezer racks: four rows, 36 m long and 2.4 m deep, in twelve 3 m bays — the laser sees the

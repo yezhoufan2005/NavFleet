@@ -1,7 +1,7 @@
 # 术语表
 
 NavFleet 的领域名词，以及它们在代码里的对应。界面、文档、注释都按这里的名字写；用词规则见
-[conventions.md §2](conventions.md#2-界面用词)。
+[conventions.md §2](../development/conventions.md#2-界面用词)。
 
 ## 消息
 
@@ -12,7 +12,7 @@ NavFleet 的领域名词，以及它们在代码里的对应。界面、文档�
 | 级别               | 上面三档之一                                                       | `severity`                                                                         |
 | 活跃消息           | 尚未消除的消息                                                     |                                                                                    |
 | 消除               | 触发条件不再成立，消息结束                                         | `alert.cleared` 事件                                                               |
-| 消息史             | 已产生过的全部消息，含已消除的                                     | 消息分区的「消息史」标签                                                           |
+| 消息史             | 界面中已消除消息的发生记录；仍活跃项在「消息」查看                 | 消息分区的「消息史」标签                                                           |
 | 消息规则           | 平台侧派生消息的阈值、开关与作用范围（如低电量、离线）             | `config-runtime/rules.json`                                                        |
 | 报码               | 设备自己上报的状态码，按码号解读成文字与级别                       | `packages/shared/src/reportCodes.ts`、`config-runtime/codebook.json`               |
 | 报码字典           | 内置码表与部署码表合并后的解读表                                   | 部署分区的「报码字典」                                                             |
@@ -28,7 +28,7 @@ NavFleet 的领域名词，以及它们在代码里的对应。界面、文档�
 | 释放                                 | 放弃认领，状态回到待处理                                       | `POST /api/alerts/release`                                                             |
 | 忽略 / 取消忽略                      | 标记为不需要处理，或撤销这个标记                               | `POST /api/alerts/ignore`、`/unignore`                                                 |
 | 处理后消除 / 自动恢复 / 已忽略后消除 | 消息消除时按处置状态推导出的结案方式                           | `ALERT_CLOSE_DISPOSITION_LABELS`                                                       |
-| 处理消息                             | 允许认领、释放、忽略的能力                                     | 能力 `alerts:ack`                                                                      |
+| 处理消息                             | 允许认领、释放、忽略与取消忽略的能力                           | 能力 `alerts:ack`                                                                      |
 | 冲突                                 | 两人同时处置同一条消息时，后到的一方收到版本冲突，需刷新后重试 | HTTP 409、`version` 字段                                                               |
 
 ## 设备与部署
@@ -41,7 +41,7 @@ NavFleet 的领域名词，以及它们在代码里的对应。界面、文档�
 | 设备任务 / 平台任务 | 设备自己上报的任务，与平台侧编排的任务                                       | `deviceTask.ts`                                  |
 | 编队                | 一组设备，带满编人数与所属场景                                               | `config-runtime/formations.json`                 |
 | 场景                | 一块作业区域及其地图                                                         | `config-runtime/scenes.json`                     |
-| 底图 / 路网 / 点云  | 场景地图的三种图层：栅格或矢量图片、Lanelet2 / OSM 路网、PCD 点云            | `scene-maps/`                                    |
+| 底图 / 路网 / 点云  | 场景地图的三种图层：栅格或矢量图片、Lanelet2 / OSM 路网、PCD 点云            | `config-runtime/scene-maps/`                     |
 | 运行期配置          | `config-runtime/` 下的 JSON，热重载；经管理界面写入，不需要重启              | `configRegistry.ts`                              |
 
 ## 数据与外发
@@ -50,8 +50,8 @@ NavFleet 的领域名词，以及它们在代码里的对应。界面、文档�
 | --------------- | ---------------------------------------------------------------------------- | --------------------------------------------------- |
 | 快照            | 全车队当前状态的完整一份                                                     | `fleet.snapshot` 事件、`GET /api/fleet/snapshot`    |
 | 增量            | 某台设备状态变化后的推送                                                     | `fleet.delta` 事件                                  |
-| 遥测            | 设备按秒上报的位置、速度、电量等                                             | `telemetry_ts` 时序集合                             |
-| 小时汇总        | 按小时预聚合的遥测，报表从这里读                                             | `telemetry_hourly`                                  |
+| 遥测            | 设备按一定频率上报的位置、速度、电量等                                       | `telemetry_ts` 时序集合                             |
+| 小时汇总        | 按设备、小时预聚合的遥测；报表采信已完成且参数匹配的小时，其余读原始切片     | `telemetry_hourly`、`telemetry_hourly_runs`         |
 | 外发            | 把消息推送到企业微信、钉钉、邮件、Webhook 等外部渠道                         | `config-runtime/notify.json`、`backend/src/notify/` |
 | 汇总发送 / 升级 | 外发的两种策略：一段时间内的消息合成一条发；无人处置的消息到时间后发给下一级 | `notify.json` 的 `digestSeconds` / `escalation`     |
 | 定时报表        | 按计划生成并邮件发送的报表                                                   | `config-runtime/reports.json`                       |
@@ -61,7 +61,7 @@ NavFleet 的领域名词，以及它们在代码里的对应。界面、文档�
 
 | 术语       | 含义                                                                 | 代码                                            |
 | ---------- | -------------------------------------------------------------------- | ----------------------------------------------- |
-| 角色       | 内置三种（admin / operator / viewer），另可自定义                    | `UserRole`、`rbac.json`                         |
+| 角色       | 内置三种（admin / operator / viewer），另可自定义                    | `UserRole`、MongoDB `rbac` 集合                 |
 | 能力       | 权限的最小单位，路由按能力判断                                       | `CAPABILITIES`（`packages/shared/src/rbac.ts`） |
 | 用户组     | 一组用户共享一组自定义角色                                           | `RbacGroup`（`packages/shared/src/rbac.ts`）    |
 | 大屏       | 值班墙的只读展示模式，独立入口 `/wall`，用大屏账号登录、会话长期有效 | kiosk 账号                                      |

@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
-# NavFleet 整栈启动与验收入口（Bash 3.2+ / Python 3）。
-# 默认缓存构建，复用未变更的依赖；先等完整历史回填与实时心跳，再启动平台并完整验收。
-# --start-only 只启动并等待就绪；--no-build 复用镜像；--recreate 显式重建（保留卷）。
-# 进行中的回填优先保护，不能靠重启、缩短历史或清卷提速。失败或中断保留服务和诊断日志。
+# Stack startup and verification (Bash 3.2+ / Python 3). Cache builds and reuse unchanged services.
+# Wait for backfill/live heartbeat before starting the platform. Protect running history work;
+# failures/interruption preserve services and diagnostic logs. CLI usage below remains Chinese.
 set -uo pipefail
 
 usage() {

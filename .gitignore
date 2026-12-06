@@ -26,6 +26,9 @@ playwright-report/
 .DS_Store
 Thumbs.db
 
+# Generated design preview; the template and generator are the maintained sources.
+docs/frontend-design-system-preview.html
+
 # local mongo backup archives
 deploy/backups/
 

@@ -4,11 +4,9 @@ import type { MaybeRefOrGetter } from "vue";
 /**
  * How the devices page is being looked at: list or map, and which map.
  *
- * Two independent preferences live here because there are two independent questions,
- * and an earlier note conflated them — it said the previous console `gps|scene` toggle was not
- * ported because the devices layout needs three states. That was wrong: the three-state
- * one is about **layout** (list vs map), and `gps|scene` is about **which map surface**.
- * Both are needed, so both are here.
+ * Layout and map surface are independent persisted preferences: `auto|list|map` chooses
+ * the page layout, while `gps|scene` chooses the map surface. Changing one must not reset
+ * the other.
  *
  * ## Layout: three stored states, two rendered ones
  *
@@ -18,16 +16,9 @@ import type { MaybeRefOrGetter } from "vue";
  * | `list`     | the list, whatever the fleet size          |
  * | `map`      | the map, whatever the fleet size           |
  *
- * `auto` exists because the right answer depends on how many vehicles there are: a
- * map of six is the best view of a site, and a map of two hundred is a cloud of
- * overlapping markers. What decides it is the map's readability, not list performance —
- * mounting 200 rows measured at 34.5 ms, which constrains nothing.
- *
- * **The threshold is 10, and that is an owner decision rather than the research figure.**
- * The first version produced 40, and it was replaced after the owner looked at a real fleet on a
- * real screen: past ten markers the map stops being the faster way to find one vehicle.
- * Recorded as a decision, not quietly overwritten, because the 40 was measured and
- * someone will otherwise wonder which of the two numbers is the mistake.
+ * `auto` depends on marker readability, not list-render performance: a small fleet is
+ * legible on a map, while overlapping markers make larger fleets easier to find in a list.
+ * `MAP_READABLE_LIMIT` is the agreed product threshold for automatic layout selection.
  *
  * An explicit choice outranks the threshold permanently, so `auto` is only ever
  * consulted until someone disagrees with it once. That is the whole reason the
@@ -35,13 +26,9 @@ import type { MaybeRefOrGetter } from "vue";
  * looking at the list for one crowded site would silently opt you out of ever
  * getting the map back automatically.
  *
- * ## Surface: the old key on purpose
- *
- * The surface preference keeps the previous console's `navfleet:map-mode` key and its exact value
- * set. `localStorage` is per-origin and the two frontends run on different ports
- * today, so nothing is shared yet — but the console takes over the old
- * frontend's origin, and at that point reusing the key means an operator's choice
- * survives the switchover instead of silently resetting to GPS.
+ * Stable storage keys preserve choices across console updates on the same origin.
+ * Both preferences are implemented here; localStorage remains specific to that browser
+ * and origin rather than shared between devices.
  */
 export type DeviceLayoutPreference = "auto" | "list" | "map";
 export type DeviceLayout = "list" | "map";
@@ -50,7 +37,7 @@ export type MapSurface = "gps" | "scene";
 const LAYOUT_STORAGE_KEY = "navfleet:device-layout";
 const SURFACE_STORAGE_KEY = "navfleet:map-mode";
 
-/** See the header: an owner decision, replacing the measured 40. */
+/** Automatic layout is a marker-readability choice, not a list performance cutoff. */
 export const MAP_READABLE_LIMIT = 10;
 
 const LAYOUT_VALUES: readonly DeviceLayoutPreference[] = ["auto", "list", "map"];

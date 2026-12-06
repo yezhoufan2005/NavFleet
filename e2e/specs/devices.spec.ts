@@ -53,11 +53,8 @@ test.describe("console devices", () => {
 
   test("the map is the body of the page, not a panel in the top third of it", async ({ page }) => {
     /*
-     * Measured, because this page's whole argument is that a site map has to be big: the
-     * ROADMAP criticises the previous console for showing one at «roughly 40% of the viewport». The map
-     * claimed `flex-1` of a parent that had no height, so it fell back to its intrinsic
-     * size — 279px inside an 852px `main`, i.e. 33%, with 570px of empty page beneath.
-     * jsdom computes no layout, so only a real browser can hold this line.
+     * A map needs a height-constrained flex parent to fill the main content area.
+     * jsdom cannot compute this layout, so measure the actual browser rectangles.
      */
     const heightOf = (selector: string) =>
       page

@@ -4,13 +4,13 @@
 
 ## 先读
 
-- 房规：@docs/conventions.md
-- 术语：@docs/glossary.md
+- 房规：@docs/development/conventions.md
+- 术语：@docs/reference/glossary.md
 - 流程与命令：`CONTRIBUTING.md`；架构：`ARCHITECTURE.md`；现状与计划：`ROADMAP.md`
 
 ## 红线
 
-- **只读监控**：不向设备下发任何控制指令。经 admin API 写 `config-runtime/*.json` 是运维配置，不算下发。
+- **只读监控**：不向设备下发任何控制指令。经配置 API 写 `config-runtime/*.json` 是运维配置，不算下发。
 - **单实例内网**：不做多租户、水平扩展、Redis pub-sub。
 
 ## 仓库

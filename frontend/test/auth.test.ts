@@ -8,13 +8,9 @@ import {
 import { useNotifications, __resetNotifications } from "@/composables/useNotifications";
 
 /**
- * The session, including the part the previous console got wrong.
- *
- * The refresh cases are the reason this file is long. In the previous console the refresh call
- * was `void request(...)` with the response discarded, so *every* one of the
- * outcomes below — expired token, backend restarting, network gone — produced
- * exactly the same behaviour: nothing at all, and a console that kept showing
- * stale data with no indication. `the earlier parity audit` 9.23.
+ * Session renewal distinguishes invalid credentials from temporary network/backend failure.
+ * A rejected refresh ends the session; outages retain identity and retry, with visible
+ * feedback rather than silently leaving an unattended display stale.
  */
 const jsonResponse = (body: unknown, status = 200): Response =>
   new Response(JSON.stringify(body), {
@@ -98,8 +94,7 @@ describe("fetchMe", () => {
   });
 
   it("distinguishes an unreachable backend from a missing session", async () => {
-    // the previous console rendered both as "you are logged out", which sends someone to retype
-    // a password that was never the problem.
+    // A network failure is not a missing session and must not ask for irrelevant credentials.
     vi.useFakeTimers();
     fetchMock.mockRejectedValue(new TypeError("Failed to fetch"));
     const { items } = useNotifications();

@@ -8,13 +8,9 @@ import type { DeviceSnapshot } from "@navfleet/shared";
  *
  * ## The default is 编号
  *
- * A change briefly made it 状态 — on the argument that a monitoring list should open on
- * the vehicles in trouble — and acceptance asked for the id order back. That is the right
- * call for *this* list, and the reason is that the page it belongs to is not the one
- * that answers «who needs me now»: 总览 does, with 待处理项, sorted by attention and
- * capped at five. The devices list is the register, and a register whose order changes
- * as vehicles develop faults is one you cannot keep your place in. 状态 is one click
- * away, and the click is remembered in the URL.
+ * The device list is a register, so ID order stays stable as devices develop faults.
+ * Overview owns the attention-ranked list; status sorting here is an explicit choice
+ * remembered in the URL, not an automatic rearrangement of the register.
  *
  * ## Three states per column, not two
  *
@@ -55,9 +51,8 @@ import type { DeviceSnapshot } from "@navfleet/shared";
  *
  * A vehicle with no battery reading is not at 0%, and one whose stamp will not parse is
  * not from 1970. Either treatment would put it at one end of the list as though it were
- * an extreme — the same class of lie as `formatNumber(null) → "0.00"`, which 1.0.3 just
- * finished removing from three places. They go last whichever way the column is
- * pointing, so that reversing a sort never promotes a hole to the top.
+ * an extreme. Missing values go last in either direction so reversing a sort never
+ * promotes absent telemetry to the top.
  *
  * ## The URL holds it
  *

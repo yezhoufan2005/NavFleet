@@ -1,12 +1,9 @@
 /**
  * Prometheus instrumentation, backed by `prom-client`.
  *
- * Note on the dependency: npm marks `prom-client` deprecated in favour of
- * `@prometheus-io/client` (the same codebase after its donation to the
- * Prometheus org). That successor published its first stable release only days
- * ago (0.16.0, three versions total, ~750 weekly downloads against 9M for
- * prom-client), so this stays on the proven package for now. The API is
- * identical, which makes the swap a one-line change once adoption catches up.
+ * Keep dependency selection tied to tested compatibility and package manifests,
+ * not changing download counts or release age. Migration to another client requires
+ * validating process hooks, registry isolation and exposition behavior.
  */
 import { Counter, Gauge, Histogram, Registry, collectDefaultMetrics } from "prom-client";
 import type { NextFunction, Request, Response } from "express";
@@ -163,7 +160,7 @@ export const createMetrics = ({
     numeric(store.buildSummary().onlineCount),
   );
   // One series per tier (three values, so the label costs nothing): `{severity="critical"}` is
-  // what the console calls 告警, `sum(navfleet_alerts_active)` every active message.
+  // the critical tier; sum(navfleet_alerts_active) counts all active messages.
   new Gauge({
     name: "navfleet_alerts_active",
     help: "Active messages across the fleet, by severity (critical is what the console calls 告警)",

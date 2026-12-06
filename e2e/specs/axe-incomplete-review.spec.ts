@@ -18,14 +18,11 @@ import { REPO_ROOT } from "../support/harness";
  * It runs only under AXE_REVIEW (set by `npm run axe:incomplete`); in CI the test
  * skips instantly, so it costs nothing and never gates. It writes a consolidated
  * report to playwright-report/axe-incomplete.md — see
- * docs/accessibility-incomplete-review.md for how to triage each entry.
+ * docs/design/accessibility-incomplete-review.md for how to triage each entry.
  */
 
-// The same signed-in surfaces the accessibility gate audits, at one representative
-// width. The incomplete bucket is driven by surface composition (overlays,
-// gradients, translucency), which does not meaningfully change across the viewport
-// scale the way a reflow violation would, so one width keeps the run short while
-// still visiting every distinct surface.
+// Representative signed-in routes at one width. This is a bounded review sample,
+// not a claim to cover every route or every responsive surface.
 const ROUTES: readonly { path: string; heading: string | RegExp }[] = [
   { path: "/", heading: "总览" },
   { path: "/devices", heading: "设备" },
@@ -51,7 +48,7 @@ const renderReport = (findings: readonly IncompleteFinding[]): string => {
     `生成于 ${when} · 共 ${findings.length} 条待人工判定 · 涉及规则：${rules.join(", ") || "（无）"}`,
     "",
     "> 这些是 axe 无法自动判定的检查（多为半透明/渐变/叠加表面上的对比度）。",
-    "> 逐条按 docs/accessibility-incomplete-review.md 的步骤判定：手动量一次有效对比度，",
+    "> 逐条按 docs/design/accessibility-incomplete-review.md 的步骤判定：手动量一次有效对比度，",
     "> 达标则记为已复核，不达标则开修复。**空清单是好事，不是出错。**",
     "",
   ];

@@ -7,18 +7,9 @@
  * page nobody navigates to twice, and it competes for a slot in the primary navigation
  * with things a whole shift depends on.
  *
- * Built on Reka UI's `DropdownMenu`, and that is the point of introducing it here:
- * focus management, roving focus through the items, Escape and outside-click
- * dismissal, and the `aria-expanded` / `aria-haspopup` wiring are the parts of a
- * menu that are tedious to get right and easy to get subtly wrong. This is the
- * first real use of the primitive library the design system committed to, so it is
- * also the cheapest place to find out it does not fit.
- *
- * ## One deliberate change from the previous console
- *
- * There, 退出 was a bare button in the header. It now sits inside this menu, which
- * costs the e2e logout case one extra step (open the menu, then click). That is the
- * IA decision showing up in the equivalence net, not an accident — see
+ * Reka's DropdownMenu owns focus, keyboard traversal, Escape/outside dismissal and ARIA
+ * wiring. Personal preferences and sign-out share this menu so occasional account actions
+ * do not compete with shift-critical pages in primary navigation.
  */
 import {
   DropdownMenuContent,

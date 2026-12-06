@@ -4,46 +4,15 @@ import { computed, onBeforeUnmount, readonly, ref, watch } from "vue";
  * Timeline playback for the history tab: the sample cursor, play/pause, the speed
  * multiplier, and the trail that grows behind the cursor.
  *
- * Ported from the previous console's `useHistoryPlayback`, with the trail moved *in* — because the
- * trail is where the one confirmed frontend performance defect was.
+ * Poses are extracted once when a track is set, not repeatedly from its growing prefix.
+ * Re-parsing every sample before each cursor position would make a playthrough quadratic.
+ * Advancing by one adds one point; scrubbing rebuilds from the pre-extracted poses, so
+ * rebuild work is array copying rather than repeated normalization and allocation.
  *
- * ## The O(N²) it replaces
- *
- * the previous console computed the trail in the view as "every pose from index 0 up to the
- * cursor", recomputed from scratch on every tick:
- *
- * ```js
- * for (let index = 0; index <= cursor.value; index += 1) {
- *   const pose = pickTrailPose({ …measurementsOf(samples.value[index]) });
- *   if (pose) points.push({ x: round(pose.x, 3), y: round(pose.y, 3) });
- * }
- * return { [deviceId.value]: points };   // a fresh object literal, every tick
- * ```
- *
- * At the endpoint's sample ceiling as it stood then (5000; it is `MAX_HISTORY_POINTS`, 500 by
- * default, now) and 4x playback (150 ms a frame) that was ~12.5 million pose extractions over
- * one playthrough, each allocating a point object, plus a new outer object every frame.
- *
- * Two changes fix it, and neither is a micro-optimisation:
- *
- * 1. **Poses are extracted once per track**, when the samples are set — not once per
- *    tick per sample. That alone turns quadratic work into one pass over the track.
- * 2. **The trail is maintained incrementally.** Playback advances the cursor by one,
- *    so the trail gains one point; there is nothing to recompute. Only a scrub (any
- *    jump that is not +1) rebuilds, and rebuilding then is O(n) of array copying
- *    rather than of parsing.
- *
- * ## What is *not* fixed, and why that is the right call
- *
- * The map still serialises the whole trail to an SVG `d` string once a frame, so that
- * part stays O(n) per tick. It is inherent to redrawing a growing polyline through a
- * `path` element, and at the few hundred points the history endpoint actually returns
- * it is string building, not parsing — the cost the previous console paid was in the pose extraction
- * and the per-point allocation, and those are what moved.
- *
- * The tests assert the *algorithmic* property — how many times `poseOf` is called —
- * rather than a wall-clock number, because a duration assertion on a shared CI runner
- * measures the runner.
+ * The map still serializes the growing trail into an SVG path each frame. That is O(n)
+ * string building inherent to the current rendering shape; the avoidable pose extraction
+ * is already outside the timer. Tests assert `poseOf` call counts rather than wall-clock
+ * timings that would mostly measure the CI runner.
  */
 
 /** One history sample. The caller knows the payload shape; this module does not. */
@@ -126,8 +95,7 @@ export const useHistoryPlayback = (options: UseHistoryPlaybackOptions) => {
       return;
     }
     cursor.value += 1;
-    // Stop on arrival rather than on the following tick. the previous console waited for the next
-    // one, so the button stayed on "pause" for up to 600ms after the track had ended.
+    // Stop on arrival so the play control cannot remain active after the track ends.
     if (cursor.value >= samples.value.length - 1) stopPlayback();
   };
 

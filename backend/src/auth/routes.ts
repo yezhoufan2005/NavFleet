@@ -58,7 +58,9 @@ const issueSessionCookies = (response: Response, user: UserRecord, sessionId: st
   );
 };
 
-/** 个人中心's account view of a stored user (no hash, no lockout or token internals). */
+/**
+ * Own-account view without password hash, lockout or token internals.
+ */
 const toAccountProfile = (user: UserRecord, groups: AccountGroup[]): AccountProfile => ({
   ...toPublicUser(user),
   displayName: user.displayName,
@@ -71,7 +73,9 @@ const toAccountProfile = (user: UserRecord, groups: AccountGroup[]): AccountProf
   groups,
 });
 
-/** Account events a user did themselves, shown in their 账户活动. */
+/**
+ * Events performed by the account owner, for their recent account activity.
+ */
 const OWN_ACCOUNT_ACTIONS: AuditAction[] = [
   "login",
   "login_failed",
@@ -81,9 +85,13 @@ const OWN_ACCOUNT_ACTIONS: AuditAction[] = [
   "session_revoke",
   "profile_update",
 ];
-/** Account events an administrator did *to* a user, shown in that user's 账户活动 as well. */
+/**
+ * Administrative events affecting the owner, also included in their activity.
+ */
 const DONE_TO_ACCOUNT_ACTIONS: AuditAction[] = ["password_reset", "force_logout", "user_update"];
-/** How many 账户活动 rows the page gets — a recent window, not the audit trail. */
+/**
+ * Recent account activity only, not the complete audit trail.
+ */
 export const ACCOUNT_ACTIVITY_LIMIT = 10;
 
 const toActivity = (entry: AuditEntry): AccountActivity => {
@@ -112,7 +120,9 @@ export const buildAuthRouter = (
   authService: AuthService,
   audit: AuditService,
   resolveCapabilities?: CapabilityResolver,
-  /** The groups a user belongs to and the roles they grant, for 个人中心; none without RBAC. */
+  /**
+   * Membership and granted roles for the account profile; empty without RBAC.
+   */
   groupsOf: (username: string) => AccountGroup[] = () => [],
 ): Router => {
   const router = Router();
@@ -145,7 +155,7 @@ export const buildAuthRouter = (
     }
     const result = await authService.authenticate(parsed.data.username, parsed.data.password);
     // Where the attempt came from, on every sign-in row: it is what lets someone reading their own
-    // 账户活动 tell their own failed attempt from a stranger's.
+    // Account activity distinguishes the owner's typo from another client's attempt.
     const origin = sessionContext(request);
     if (!result.ok) {
       void audit.record({
@@ -235,9 +245,8 @@ export const buildAuthRouter = (
   });
 
   router.post("/logout", async (request, response) => {
-    // Revoke *this* session only: delete the row its `sid` names, so the tokens
-    // that carry it stop verifying, while the user's other devices stay signed in. This no
-    // longer bumps tokenVersion — that "all devices" hammer now belongs to force-logout.
+    // Revoke only this sid: other devices remain signed in and tokenVersion is unchanged.
+    // Account-wide revocation belongs to force-logout.
     // Identify the session from whichever token is still presented.
     const cookies = request.cookies as Record<string, string> | undefined;
     const refresh = cookies?.[REFRESH_COOKIE];
@@ -291,12 +300,12 @@ export const buildAuthRouter = (
   });
 
   router.get("/me", authenticate, (request, response) => {
-    // `authenticate` resolved the effective capabilities (1.6.1); hand them to the client so it
+    // `authenticate` resolved the effective capabilities; hand them to the client so it
     // can gate controls with `can(...)` rather than re-deriving them from the role.
     response.json({ user: request.user, capabilities: request.capabilities ?? [] });
   });
 
-  // ── Own account (个人中心) ──────────────────────────────────────────
+  // Own account
   router.get("/profile", authenticate, async (request, response) => {
     const username = request.user!.username;
     const user = await authService.findByUsername(username);
@@ -376,13 +385,13 @@ export const buildAuthRouter = (
     });
   });
 
-  // 下线其他设备: end every session but the one making the request.
+  // End every other session while preserving the requesting session.
   router.delete("/sessions", authenticate, async (request, response) => {
     const username = request.user!.username;
     const current = request.sessionId;
     if (!current) {
       // A token with no session id (auth disabled, or a pre-session token): there is no "this
-      // device" to keep, and ending everything is what 退出 is for.
+      // device" to preserve; refuse rather than silently revoke every session.
       response.status(409).json({ error: "no_current_session" });
       return;
     }

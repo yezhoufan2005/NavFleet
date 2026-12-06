@@ -1,18 +1,9 @@
 <script setup lang="ts">
 /**
- * 总览 — the default landing page, and the biggest single bet in the new IA.
- *
- * the previous console landed on a full-width map. The research says that is the wrong first
- * screen: supervisors running forty or more units stop looking at live positions
- * within the first week, because "where is everyone" is not the question a shift
- * starts with. **"Which few need me right now" is.** So the page is built around one
- * ordered list — `devicesByAttention` — with the counts above it as context, not as
- * the point.
- *
- * The tiles are stat tiles rather than charts on purpose: four single numbers have no
- * shape to show, and a donut of "6 online / 1 offline" is a worse way to read "6 / 7".
- * Each carries a word as well as a colour, because a coloured number alone says
- * nothing to a colourblind operator and nothing at all to a screen reader.
+ * Overview is the default landing page: an attention-ranked device list answers which
+ * devices need inspection, while fleet status, message counts, GPS coverage and formation
+ * summaries provide context. The full device list and maps remain separate projections.
+ * State is carried by labels and marks as well as colour, so hue is never the only signal.
  */
 import { computed } from "vue";
 import { RouterLink } from "vue-router";
@@ -98,9 +89,9 @@ const asPct = (part: number, whole: number): number =>
   whole > 0 ? Math.max(0, Math.min(100, (part / whole) * 100)) : 0;
 
 /**
- * 车队状态分布：五个 tone 的台数与占比，喂给总览顶部的「车队状态」分布卡（五色堆叠条 + 图例）。
- * 本地按 getDeviceTone 统计，与设备列表 / 地图同一口径。顺序是分布条从左到右的读法（正常 → 离线），
- * 与设备页的状态筛选一致；「最该先看的」排序是 `lib/fleet/deviceTone.ts` 的 `DEVICE_TONE_SEVERITY`，用于排名而不是这里。
+ * Fleet tone counts and shares use the same `getDeviceTone` derivation as the list and maps.
+ * Composition order is normal through offline, matching device filters; attention ranking
+ * uses `DEVICE_TONE_SEVERITY` instead and must not reorder the distribution.
  */
 const STATUS_ORDER = [
   { key: "normal", label: "正常", cls: "bg-success" },
@@ -191,21 +182,9 @@ const tiles = computed<Tile[]>(() => {
 });
 
 /**
- * Deliberately **not** a per-tone text colour on the number — that was the defect.
- *
- * Manual review reported «浅色模式数字颜色不清晰», and measuring it said the opposite of
- * what it sounded like: light mode had the *higher* contrast (`warning-ink` 10.59:1 and
- * `critical-ink` 11.05:1 against white, versus 7.45 / 6.63 in dark against slate-800).
- * So the problem was never contrast. `amber-800` / `rose-800` sit at **L=0.37**, and at
- * that lightness the hue is not identifiable: the number reads as "dark text", and the
- * one thing the colour was there to say — "this is a warning" — never arrives. Dark mode
- * uses L=0.88 (`amber-200` / `rose-200`), which reads as amber at a glance.
- *
- * The fix is the rule this project already follows on its charts: **text wears text
- * colours, and a saturated mark beside it carries the state.** So the number is
- * `text-ink` in both themes, and the tone goes on the card as an inset edge plus a
- * faint wash — the same treatment `DevicesView` gives a critical or warning row, which
- * makes it one visual language rather than two.
+ * Numeric text uses ink in both themes. A dark status-text colour can pass contrast yet
+ * lose its identifiable hue; saturated card marks carry state without sacrificing the
+ * number's readability. The inset edge and faint wash match the device-row treatment.
  */
 const TILE_VALUE_CLASS = "text-3xl font-semibold tabular-nums text-ink";
 
@@ -403,7 +382,7 @@ const alertRows = computed(() =>
           </span>
           <!-- The `value` variant reserves this element's own line box, so the card does
              not resize when the real number lands. -->
-          <!-- 数字与第三层说明同一行：数字在左，说明右对齐同基线，再到比例条。字体样式不变。 -->
+          <!-- Value and context share a baseline before the proportion bar. -->
           <template v-if="fleet.dataState === 'loading'">
             <div class="flex items-baseline justify-between gap-2">
               <UiSkeleton variant="value" />
@@ -600,9 +579,8 @@ const alertRows = computed(() =>
                       >{{ formation.onlineCount }} / {{ formation.deviceCount }}</span
                     >
                   </span>
-                  <!-- Configured per formation and shown nowhere in the previous console. Truncated on
-                     purpose: a description that wraps to two lines would make one row
-                     taller than the three the panel is sized for. -->
+                  <!-- Formation descriptions are truncated to keep each row within the panel's
+                     fixed row rhythm; overflow-title exposes the complete text. -->
                   <span
                     v-if="formation.description"
                     v-overflow-title

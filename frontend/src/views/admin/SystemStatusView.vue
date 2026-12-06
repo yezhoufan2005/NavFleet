@@ -2,26 +2,22 @@
 /**
  * 系统 / 状态 — the page that answers "whose fault is it".
  *
- * the current route structure sends the old settings page's connection diagnostics here
- * (personal preferences went to the user menu instead). The reason this is worth a
- * page rather than a tooltip on the top bar's status dot: that dot reports **one**
- * link, and an operator seeing 重连中 cannot tell which of three things broke.
+ * Connection diagnostics need a page rather than a tooltip: the top bar reports only the
+ * browser's link, not whether the backend can reach its own dependencies.
  *
  * ```
  * 浏览器 ──HTTP/WS──▶ 后端 ──MQTT──▶ broker
  *                      └──▶ MongoDB
  * ```
  *
- * So the page reads both ends. `/health/ready` is public and unproxied by nothing —
- * it is served through nginx in the image and through Vite's proxy in dev — and it
- * reports the backend's own view of Mongo and the broker. Put beside the console's
+ * The page reads both ends. `/health/ready` is public and served through nginx in the
+ * image or Vite's proxy in development; it reports the backend's dependency checks. Put beside the console's
  * view of its own socket, the pair separates "I cannot reach the backend" from "the
  * backend cannot reach the broker", which are different phone calls.
  *
- * A 503 from readiness is **an answer, not an error**: the endpoint returns it while
- * the store is still initialising. Only a fetch that throws means the backend is
- * unreachable — and then the failure to reach it *is* the diagnosis, which is why it
- * renders as one rather than as "加载失败".
+ * A readiness 503 is an answer, not a fetch failure: required checks may be unready.
+ * Failure to fetch or decode the response leaves no usable dependency report and is shown
+ * as an unreachable probe rather than as healthy zero values.
  *
  * The local-state section exists because half of the puzzling states in this console
  * come from a preference someone set months ago in a browser they have since
@@ -129,9 +125,10 @@ interface Check {
 }
 
 /**
- * The backend's own dependencies. Mongo and the broker are reported as **degraded**
- * rather than broken, because the store is designed to keep serving without either —
- * calling a running-but-degraded deployment "critical" would cry wolf.
+ * Dependency failures have different monitoring consequences: MongoDB disconnection is
+ * a warning because live state still serves without history; MQTT disconnection is critical
+ * because no fresh device reports arrive. Readiness and the console's diagnostic tones are
+ * separate indicators.
  */
 const backendChecks = computed<Check[]>(() => {
   if (probeState.value === "loading" && !ready.value) {

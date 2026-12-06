@@ -5,20 +5,11 @@
  * promise-returning loader with the usual single-flight guard. Two things about it
  * are worth reading before changing:
  *
- * **The script's own state is tracked, not inferred from events.** the previous console handled
- * "a loader tag already exists" by attaching `load`/`error` listeners to it — which
- * works only if the script has not finished yet. If it *had* finished, neither event
- * would ever fire again and the returned promise never settled: the GPS map sat on
- * its loading state forever, with no error and nothing to retry. That is reachable
- * in one step: a first attempt whose script loads but leaves `window.AMap` absent
- * rejects and clears the single-flight promise, so the next call takes exactly that
- * branch. A `data-amap-state` attribute makes the already-finished case answerable
- * instead of unobservable.
- *
- * **A failed load clears the guard, a successful one does not.** Retrying after a
- * network failure has to be possible; re-adding the tag after success would not be. A tag whose
- * script failed is removed, so the retry fetches the script again instead of reading the old
- * failure back from it (it used to stay, and every retry answered 「加载失败」 until a reload).
+ * Track `data-amap-state` rather than wait only for load/error events: those events do
+ * not replay for an already-finished tag. A loaded script without window.AMap must reject
+ * instead of leaving the next call waiting forever.
+ * Clear the single-flight guard and remove failed tags so network retries can fetch again;
+ * keep a successful tag and resolved promise to avoid loading the SDK twice.
  */
 
 declare global {
@@ -47,8 +38,7 @@ let amapPromise: Promise<unknown> | null = null;
 export const hasAmapConfig = (): boolean => Boolean(AMAP_KEY && AMAP_SECURITY_JS_CODE);
 
 export const getAmapConfigError = (): string => {
-  // Naming the file that actually needs editing, and `.env.example` beside it —
-  // the previous console pointed at `frontend/.env`, which is the wrong project for this console.
+  // Vite loads these build-time values from frontend/.env; the root .env.example documents them.
   if (!AMAP_KEY) {
     return "未配置高德地图 Key，请在 frontend/.env 中填写 VITE_AMAP_KEY（见 .env.example）";
   }

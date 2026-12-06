@@ -1,11 +1,11 @@
 /**
- * Three-way merge of a config file for concurrent edits (the "无感" half of optimistic concurrency).
+ * Three-way merge of a config file for concurrent edits.
  *
  * When an editor saves against version B but the file on disk has moved on to T (someone else
  * saved), plain optimistic concurrency refuses the save. That is safe but heavy-handed when the two
  * people touched different entries — one added a vehicle, the other renamed another. This module
  * merges such edits **only when it can prove the result is what both meant**, and reports a
- * conflict otherwise, so the caller falls back to refusing (409) exactly as before.
+ * conflict otherwise, so the caller falls back to refusing (409) safely.
  *
  * The rule for any unit (a whole value, one list entry, one record key), given base B, ours O and
  * theirs T:
@@ -17,7 +17,7 @@
  * and two different adds under one id conflict. Equality is structural (key order ignored).
  *
  * What counts as a unit is per file (`MERGE_SPECS`): list files merge per entry id; object files
- * merge per top-level key. A file without a spec is a single unit — any concurrent change conflicts.
+ * merge per top-level key. A file without a spec is a single unit — incompatible concurrent changes conflict.
  */
 import { isRecord } from "@navfleet/shared";
 
@@ -39,8 +39,8 @@ export const MERGE_SPECS = {
     fields: { channels: { kind: "list", key: "id" }, groups: { kind: "record" } },
   },
   reports: { kind: "record", fields: { schedules: { kind: "list", key: "id" } } },
-  // Each rule (lowBattery / offline) is one unit: two admins retuning different rules merge,
-  // both retuning the same rule conflict.
+  // Each rule is one unit: independent rules or identical edits merge;
+  // different edits to the same rule conflict.
   rules: { kind: "record" },
 } as const satisfies Record<string, MergeSpec>;
 

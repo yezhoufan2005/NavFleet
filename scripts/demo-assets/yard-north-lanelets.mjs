@@ -1,21 +1,10 @@
 #!/usr/bin/env node
 /**
- * Generates the 北区装卸场 road network: a small Lanelet2 map drawn over the yard's floor plan
- * (yard-north.svg), so the demo has a scene with both a raster backdrop and lanes on top of it.
- *
- *   node scripts/demo-assets/yard-north-lanelets.mjs
- *
- * Writes config-runtime/scene-maps/yard-north-lanes.osm. The lanes, in map metres from the yard's
- * lower-left corner (the floor plan is 144 × 89.28 m at 0.144 m/px):
- *
- * - the one-way loop round the 调度作业区 (anticlockwise, 3.6 m wide) the tugs drive — centreline
- *   (82, 22) → (132, 22) → (132, 70) → (82, 70), the hand-authored loop in backend/sim/routes.ts;
- * - three two-way spurs from the loop's west side to dock doors B1–B3;
- * - the two-way access road from the loop's south side to the gate on the campus road.
- *
- * Nodes are latitude/longitude, projected from map metres about `PROJECTION_ORIGIN` with the same
- * local-tangent-plane formula the backend's parser inverts (backend/src/laneletOsm.ts), so with
- * that origin set as the scene's `osmProjectionOrigin` every lane lands exactly on the floor plan.
+ * Generate yard-north Lanelet2 lanes over yard-north.svg. The drivable one-way ring matches
+ * the hand-authored simulator route, with two-way dock spurs and campus gate access.
+ * Latitude/longitude nodes use the same tangent-plane projection as backend/src/laneletOsm.ts;
+ * setting osmProjectionOrigin keeps them aligned with the 144 x 89.28 m floor plan.
+ * Run node scripts/demo-assets/yard-north-lanelets.mjs to write yard-north-lanes.osm.
  */
 import { writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";

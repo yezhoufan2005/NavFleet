@@ -91,9 +91,8 @@ export interface TimeSeriesOptionInput {
    */
   yScale?: boolean;
   /**
-   * Fix the value-axis bounds. Leave both unset for the default (anchored at 0, auto max — speed
-   * wants 下界0固定、上界随数据); set both for a known full range (电量 is 0–100, so it gets a
-   * fixed 0/100 axis rather than a dynamic one that would make a 70→72% wiggle look dramatic).
+   * Fix value-axis bounds. Unset bounds anchor at zero with an automatic maximum; set both
+   * for a known full range such as charge (0–100), avoiding dramatic rescaling of small changes.
    */
   yMin?: number;
   yMax?: number;
@@ -124,10 +123,9 @@ export interface TimeSeriesOptionInput {
    */
   dayAxis?: boolean;
   /**
-   * Tune the update for a ~1 Hz flowing window: the line morphs to its new state over roughly
-   * one tick (linear), so appending a second reads as the curve sliding left and extending, not
-   * redrawing from scratch. The component also skips `replaceMerge` while streaming so ECharts
-   * updates the existing series instead of replacing it (a replace restarts the draw animation).
+   * Flowing-window mode disables animation even when `animate` is true. The component
+   * merges updates into its fixed series; the advancing time axis supplies movement without
+   * entrance or rescaling tweens.
    */
   streaming?: boolean;
 }
@@ -182,9 +180,7 @@ export const buildTimeSeriesOption = ({
     typeof value === "number" && Number.isFinite(value)
       ? `${value.toFixed(2)}${readingUnit}`
       : "--";
-  // When the axis is pinned to a fixed window (reports), tilt the time labels so none is dropped
-  // for lack of room — 选 12 小时时 22:00 被挤掉就是平排标签相撞被 hideOverlap 丢了。A day axis
-  // is wide and its ticks are whole hours, so it stays flat instead.
+  // Tilt pinned-window labels to reduce overlap; a full day axis has whole-hour ticks and stays flat.
   const tilt = xMin !== undefined && xMax !== undefined && !dayAxis;
   const seriesColors = colors ?? palette.series;
   // A day-of-the-clock axis labels every tick HH:mm, and the far-right boundary (the next
@@ -197,9 +193,8 @@ export const buildTimeSeriesOption = ({
   };
 
   return {
-    // A streaming window renders every frame at its final position with no animation: the entrance
-    // tween (and the vertical re-tween when the auto max shifts) is what made the line "从上划到下"
-    // on load and each update. The flow comes from the window advancing ~1px/s, which needs none.
+    // Streaming frames render at their final positions. Entrance/rescale tweens would move the
+    // line independently of incoming telemetry; the advancing window already supplies motion.
     animation: streaming ? false : animate,
     // Colours are assigned in slot order and never cycled: slot N belongs to the
     // Nth series for as long as that series exists, so filtering the list cannot
@@ -215,9 +210,8 @@ export const buildTimeSeriesOption = ({
       left: 52,
       containLabel: false,
     },
-    // A right-side legend is rendered by the component as a scrollable HTML column beside the
-    // canvas (真·滑动，无上下翻页三角 — ECharts' built-in legend only scrolls via page buttons),
-    // so the option emits no ECharts legend for that case. A top legend is still ECharts' own.
+    // The component owns a smoothly scrolling HTML right legend; ECharts' legend uses page
+    // buttons instead. The option therefore emits only a top legend when needed.
     legend:
       !legendRight && series.length > 1
         ? {
@@ -329,8 +323,7 @@ export const buildTimeSeriesOption = ({
           name: showYAxis && showYAxisName ? unit : "",
           // Fold the axis to the data range when asked (在线率 hugs 100%); otherwise anchor at 0.
           scale: yScale,
-          // Fixed bounds win when given (电量 0–100). Left undefined, ECharts keeps its own —
-          // which with `scale: false` is 0 … auto-max, i.e. 下界0固定、上界随数据.
+          // Explicit bounds win; otherwise scale:false anchors at zero with an automatic maximum.
           min: yMin,
           max: yMax,
           nameTextStyle: {

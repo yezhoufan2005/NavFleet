@@ -1,28 +1,29 @@
-# Accessibility
+# 无障碍
 
-NavFleet aims to provide an accessible monitoring console for operators, administrators and wall-display viewers.
+NavFleet 为值班人员、管理员和大屏观看者提供可访问的监控控制台。目标与实践不等于整站 WCAG 认证；自动检查、人工复核和真实任务验收各有边界。
 
-The project applies these practices:
+## 界面实践
 
-- Keyboard navigation and visible focus indicators are part of the shared shell and UI primitives.
-- Dynamic loading, errors and empty results use distinct accessible states.
-- Historical and live device charts offer data tables with native column headers. The visible header stays above the content scrollbars; header help controls are not duplicated. Live device curves also expose the latest available reading and its timestamp.
-- Pie charts do not have a table alternative; severity and handling-duration cards switch only between pie and bar views. Their text legends and values remain available. See [the design system](docs/design-system.md#控制台组件组合) for these deliberate exceptions.
-- The ROS canvas does not draw a frame-wide focus outline; individual map controls retain visible keyboard focus.
-- Semantic severity and handling labels accompany colour and visual status cues.
-- Playwright plus axe-core checks serious and critical violations in light and dark themes. The suite checks all product routes at 1440 px, and checks representative routes at 1024, 1920 and 2560 px. Separate cases cover the open navigation drawer, account menu and an invalid formation form.
-- The map canvas has a separate contrast check because canvas-drawn graphics are outside the normal DOM contrast audit.
+- 公共外壳和 UI 基元提供键盘操作与可见焦点。表单关联标签、说明和字段错误；菜单与对话框保持焦点进入、返回和取消行为。
+- 首次加载、后端不可达、刷新失败和真实空结果分别表达。已有数据刷新时标记忙碌，不把失败写成「全部正常」。
+- 历史与实时设备曲线提供数据表及原生列头关联，实时曲线另呈现最近有效读数与时间。`UiScrollTable` 将可见表头与正文滚动区分离，内容表仍保留语义表头，帮助控件只显示一套。
+- 饼图**不提供数据表**；消息级别与处置时长分布只切换饼图/柱图，以图例、标签和读数辅助理解。这是已确认的例外，不用全局模板强行覆盖，见[设计系统](docs/design/design-system.md#控制台组件组合)。
+- 场景地图的 ROS 画布不显示整幅焦点框；地图控件仍有可见键盘焦点。不能因此移除其他滚动区域或交互控件的焦点指示。
+- 级别、处置与设备状态都有文字，不仅依赖颜色。缺失遥测用空档，不用延续旧值伪装为新读数。
 
-The automated accessibility suite is run with:
+## 检查与边界
 
 ```bash
+npm run check:map-contrast
 npm run e2e
 ```
 
-The axe `incomplete` result is a human-review queue rather than an automatic pass or failure. The review procedure is documented in [docs/accessibility-incomplete-review.md](docs/accessibility-incomplete-review.md). Run it on demand with:
+地图画布中的栅格、比例尺与定位标记由独立对比度脚本检查，因为它们不在普通 DOM 审计内。Playwright + axe 在两主题检查 serious/critical violations；覆盖的路由、代表宽度、抽屉、菜单和表单用例以 [accessibility.spec.ts](e2e/specs/accessibility.spec.ts) 与 [e2e/specs/](e2e/specs/) 为准，不用一份固定数字清单冒充持续全覆盖。
 
-```bash
-npm run axe:incomplete
-```
+axe 的 `incomplete` 表示需要人判断，既不是通过，也不是失败。按需运行 `npm run axe:incomplete`，然后遵循[人工复核流程](docs/design/accessibility-incomplete-review.md)。该流程不替代 violations 门禁，也不能证明所有视口、动态状态或辅助技术均已验证。
 
-Accessibility issues should include the affected route, role or interaction, theme and viewport when those details affect reproduction. Fixes should add a focused automated test when the behavior can be tested reliably.
+## 报告问题
+
+请描述路由、账号能力或角色、操作步骤、预期结果，以及影响复现的主题、视口、浏览器和辅助技术。不要附生产数据或凭据。可稳定自动化的修复补充针对性回归；视觉与版式变更先与负责人确认。
+
+设计方法见[设计系统](docs/design/design-system.md)，验证分层见[测试指南](docs/development/testing.md)。

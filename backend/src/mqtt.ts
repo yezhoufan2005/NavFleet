@@ -150,10 +150,10 @@ export const connectMqtt = ({ store, topicScheme, config, state }: MqttDeps): mq
         return;
       }
 
-      // `sheddable`: this is the only firehose in the system, and its frames are
-      // level-triggered — each one carries the device's complete current state, so
-      // under overload the newest is worth strictly more than an older one still
-      // queued. Status frames above are edge-triggered and are never shed.
+      // Telemetry is the only sheddable firehose: overload drops the oldest queued telemetry
+      // to keep ingestion bounded. Payloads may be partial updates, so a newer frame is not
+      // guaranteed to replace every dropped field; shedding is deliberately lossy.
+      // Status transitions above are never shed.
       // `checkDeviceClock`: a live frame's own stamp is checked against when it arrived, and a
       // frame older than the device's last one is dropped (see ApplyPayloadOptions).
       await store.applyPayload({ topic, payload }, "mqtt", {

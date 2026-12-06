@@ -1,14 +1,8 @@
 /**
- * 告警统计的聚合管道——**纯函数，不碰 db、不读 `Date.now()`**。
- *
- * 拆成纯 builder + 纯 mapper 的理由和图表 option builder 一样：jsdom/单测里没有 Mongo，但管道的形状
- * 与 facet→报表的映射恰恰是最该被钉住的部分（一条 `$group` 的 key 写错、median 取错元素，机检不会
- * 报，但数字会错）。persistence 只负责「有 db 就 `.aggregate(pipeline)`、把结果喂给 mapper；没 db 就
- * 诚实空态」，那一层用 fake db 验接线即可。
- *
- * **数据来源口径**：`alerts` 集合里，`firstSeenAt`/`clearedAt` 存的是 Mongo `Date`（`upsertAlerts`
- * 用 `new Date(...)` 写入，TTL 也建在 `lastSeenAt` 这个 Date 上），而 `ts` 是 ISO 字符串。所以按时间
- * 分桶/切日一律用 `firstSeenAt`（首次出现即告警发生的时刻），时长用 `clearedAt - firstSeenAt`。
+ * Pure alert-statistics pipeline and mapper, with no database access or implicit clock.
+ * Unit tests can pin grouping, disposition and exact median semantics without a Mongo server.
+ * Stored firstSeenAt/clearedAt are BSON dates; ts is ISO text. Bucket occurrence counts by
+ * firstSeenAt and measure duration as clearedAt - firstSeenAt; TTL uses lastSeenAt.
  */
 
 import type { Document } from "mongodb";
@@ -22,12 +16,14 @@ import type {
   Severity,
 } from "@navfleet/shared";
 
-/** 消息类型最多返回几类（按条数降序）；前端的 Top-N 选择在这之内截取。 */
+/**
+ * Server cap on message types; the console selects Top-N within these results.
+ */
 export const MESSAGE_TYPES_CAP = 50;
 
 /**
- * 处置三态的判定表达式，`totals` 与按天的 `daily` 共用，保证两处口径一字不差。三者互不重叠：
- * claimed = 认领且未忽略；ignored = 已忽略（忽略盖过认领）；autoRecovered = 已清除且无人处置。
+ * Shared mutually exclusive disposition predicates for totals and daily counts:
+ * claimed excludes ignored; ignored wins over a claim; auto-recovered is cleared without handling.
  */
 const IS_CLAIMED = {
   $and: [{ $ifNull: ["$claimedBy", false] }, { $not: [{ $ifNull: ["$ignoredBy", false] }] }],
@@ -56,7 +52,9 @@ const SEVERITY_RANK = {
   },
 };
 
-/** 时长（`$ms`）落在 `DURATION_BUCKETS` 的哪一档；与 shared 的 `durationBucketOf` 同一张表。 */
+/**
+ * Duration bucket from the same DURATION_BUCKETS table as the shared durationBucketOf helper.
+ */
 const DURATION_BUCKET_OF = {
   $switch: {
     branches: DURATION_BUCKETS.filter((bucket) => Number.isFinite(bucket.maxMs)).map((bucket) => ({
@@ -67,9 +65,11 @@ const DURATION_BUCKET_OF = {
   },
 };
 
-/** 已清除消息的处置时长（毫秒），`durations` 与 `durationBuckets` 共用。 */
+/**
+ * Cleared-occurrence durations reused by exact statistics and distribution buckets.
+ */
 const CLEARED_DURATION: Document[] = [
-  // 只有真正是 Date 的 `clearedAt` 才算时长：活跃告警在 Mongo 里没有这个字段。
+  // Require actual BSON dates; active occurrences have no clearedAt to measure.
   { $match: { clearedAt: { $type: "date" }, firstSeenAt: { $type: "date" } } },
   {
     $project: {
@@ -79,37 +79,47 @@ const CLEARED_DURATION: Document[] = [
       },
     },
   },
-  // 负时长（时钟回拨等）丢弃，别把它算进均值/中位数。
+  // Discard negative durations, such as clock rollback, before mean/median calculation.
   { $match: { ms: { $gte: 0 } } },
 ];
 
 export interface AlertStatsPipelineParams {
-  /** 区间下界（含），按 `firstSeenAt` 过滤；null 表示不设下界。 */
+  /**
+   * Inclusive onset lower bound; null leaves it unbounded.
+   */
   from: Date | null;
-  /** 区间上界（含）；null 表示不设上界。 */
+  /**
+   * Inclusive upper bound; null leaves it unbounded.
+   */
   to: Date | null;
-  /** 限定到这些设备（空/缺省 = 全车队）；与在线率报表同口径，让设备筛选同时收窄这半页。 */
+  /**
+   * Selected devices, or the whole fleet when absent/empty; matches availability filtering.
+   */
   deviceIds?: string[] | null;
-  /** Top-N 设备保留几个。 */
+  /**
+   * Maximum number of device ranking entries.
+   */
   topN: number;
-  /** 切日界用的 IANA 时区（如 `Asia/Shanghai`），交给 `$dateToString`。 */
+  /**
+   * IANA time zone for local-day dateToString buckets.
+   */
   timezone: string;
 }
 
 /**
- * 构造 `alerts` 集合上的 `$facet` 管道：一次扫描算齐严重度分布 / 设备 Top-N / 日频次 / 总数与处置计数 /
- * 已清除告警的时长样本。用 `$facet` 而不是发五条独立聚合，是为了只扫一遍 `firstSeenAt` 区间。
+ * One facet computes severity, rankings, daily counts, dispositions and cleared durations
+ * from one matched onset range rather than independent repeated scans.
  */
 export const buildAlertStatsPipeline = (params: AlertStatsPipelineParams): Document[] => {
   const { from, to, deviceIds, topN, timezone } = params;
   const pipeline: Document[] = [];
 
-  // 设备过滤先行：给了设备列表就只统计这些车，否则全车队。放在时间 `$match` 之前，和在线率报表一致。
+  // Filter selected devices before the onset range, matching availability semantics.
   if (deviceIds && deviceIds.length > 0) {
     pipeline.push({ $match: { deviceId: { $in: [...deviceIds] } } });
   }
 
-  // 只在给了边界时才加 `$match`——不给就是「TTL 窗口内全部」。边界打在 `firstSeenAt`（Date）上。
+  // No time bounds means the whole retained collection; bounds target BSON firstSeenAt.
   const range: Record<string, Date> = {};
   if (from) range.$gte = from;
   if (to) range.$lte = to;
@@ -122,7 +132,7 @@ export const buildAlertStatsPipeline = (params: AlertStatsPipelineParams): Docum
       bySeverity: [{ $group: { _id: "$severity", count: { $sum: 1 } } }],
       topDevices: [
         { $group: { _id: "$deviceId", count: { $sum: 1 } } },
-        // id 做二级键让并列计数的次序稳定（否则 Top-N 的截断点会随机漂）。
+        // Break count ties by id so the Top-N cutoff is stable.
         { $sort: { count: -1, _id: 1 } },
         { $limit: topN },
       ],
@@ -150,11 +160,11 @@ export const buildAlertStatsPipeline = (params: AlertStatsPipelineParams): Docum
             _id: { title: "$title", code: { $ifNull: ["$code", null] } },
             count: { $sum: 1 },
             rank: { $min: SEVERITY_RANK },
-            // 报码消息的 detail 是报码字典里的含义（同码同义），比通用标题「提示报码」更能说明是哪类。
+            // The stored code detail identifies the dictionary meaning more precisely than a generic title.
             detail: { $first: "$detail" },
           },
         },
-        // 标题做二级键让并列计数的次序稳定。
+        // Break count ties by title for a stable ranking.
         { $sort: { count: -1, "_id.title": 1 } },
         { $limit: MESSAGE_TYPES_CAP },
       ],
@@ -172,7 +182,7 @@ export const buildAlertStatsPipeline = (params: AlertStatsPipelineParams): Docum
           $group: {
             _id: null,
             total: { $sum: 1 },
-            // 处置三指标的计数，分母统一用 total（见 shared `AlertStatsReport`）。
+            // All disposition rates share total message count as their denominator.
             claimed: countIf(IS_CLAIMED),
             ignored: countIf(IS_IGNORED),
             autoRecovered: countIf(IS_AUTO_RECOVERED),
@@ -181,8 +191,8 @@ export const buildAlertStatsPipeline = (params: AlertStatsPipelineParams): Docum
       ],
       durations: [
         ...CLEARED_DURATION,
-        // 样本量有界（告警远比遥测稀疏），推给应用层算精确的均值+中位数，
-        // 免得依赖 `$percentile` 的近似语义。
+        // Messages are sparser than telemetry; pass duration samples to the exact mean/median mapper,
+        // rather than depend on approximate percentile semantics.
         { $group: { _id: null, values: { $push: "$ms" } } },
       ],
     },
@@ -191,14 +201,18 @@ export const buildAlertStatsPipeline = (params: AlertStatsPipelineParams): Docum
   return pipeline;
 };
 
-/** facet 里一个 `{_id, count}` 桶。`_id` 是被 `$group` 的那个字符串字段（严重度 / deviceId /
- * 切日后的日期串），可能为 null（字段缺失时）。 */
+/**
+ * One facet count bucket. The grouped string (severity, device id or local day) may be null
+ * when the source field is absent.
+ */
 interface CountBucket {
   _id: string | null;
   count: number;
 }
 
-/** `$facet` 单文档结果的松形状——每个键是一段子管道的输出数组。 */
+/**
+ * Loose single-document facet shape: each key holds one subpipeline's result array.
+ */
 export interface AlertStatsFacet {
   bySeverity?: CountBucket[];
   topDevices?: CountBucket[];
@@ -226,13 +240,15 @@ const median = (sortedOrNot: readonly number[]): number | null => {
   return sorted.length % 2 === 0 ? (sorted[mid - 1]! + sorted[mid]!) / 2 : sorted[mid]!;
 };
 
-/** 把未知/缺失的严重度归到最轻一档，和前端的 `severityOf` 保持一致。 */
+/**
+ * Normalize absent/unknown severity to the lightest tier, matching the console.
+ */
 const normalizeSeverity = (value: unknown): Severity =>
   (SEVERITIES as readonly string[]).includes(value as string) ? (value as Severity) : "notice";
 
 /**
- * facet 结果 → `AlertStatsReport`（纯映射，`available` 由调用方决定）。这里做三件机检看不出对错的事：
- * 未知严重度归并、处置三率的零除保护、时长中位数的取值。
+ * Map facets to report counts, zero-safe rates and exact duration statistics. This mapper
+ * returns an available report; the persistence layer owns the unavailable case.
  */
 export const mapAlertStatsFacet = (facet: AlertStatsFacet): AlertStatsReport => {
   const bySeverity: Record<Severity, number> = {
@@ -265,7 +281,7 @@ export const mapAlertStatsFacet = (facet: AlertStatsFacet): AlertStatsReport => 
     count: bucket.count,
   }));
 
-  // 每档都在（空档为 0），顺序按 DURATION_BUCKETS；未知档位的桶丢弃。
+  // Keep every known duration bucket in canonical order; unknown buckets are discarded.
   const durationBuckets = emptyDurationBuckets();
   for (const bucket of facet.durationBuckets ?? []) {
     const slot = durationBuckets.find(

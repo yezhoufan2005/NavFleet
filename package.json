@@ -35,10 +35,11 @@
     "screenshots": "npm run e2e:install && playwright test -c e2e/screenshots.config.ts",
     "dev:frontend": "npm run dev -w navfleet-frontend",
     "check:deploy": "node scripts/check-deploy-wiring.mjs",
+    "check:docs": "node scripts/check-markdown-links.mjs",
     "check:markers": "node scripts/check-generation-markers.mjs",
     "format": "npm run format --workspaces --if-present && npm run format:e2e && prettier --write \"*.{md,json,mjs}\" \"docs/**/*.md\" \"deploy/**/*.{md,yml}\" \".github/**/*.{yml,md}\" \"scripts/**/*.mjs\"",
     "test:coverage": "npm run test:coverage --workspaces --if-present",
-    "check:static": "npm run lint && npm run format:check && npm run typecheck && npm run check:map-contrast && npm run check:deploy && npm run check:markers",
+    "check:static": "npm run lint && npm run format:check && npm run typecheck && npm run check:map-contrast && npm run check:deploy && npm run check:docs && npm run check:markers",
     "check": "npm run check:static && npm run test:coverage && npm run build",
     "check:all": "npm run check && npm run e2e",
     "format:check:repo": "prettier --check \"*.{md,json,mjs}\" \"docs/**/*.md\" \"deploy/**/*.{md,yml}\" \".github/**/*.{yml,md}\" \"scripts/**/*.mjs\""

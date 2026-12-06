@@ -21,8 +21,8 @@ import {
  * Module-level singleton: one fetch is shared by every consumer (the device-detail card and
  * the admin 报码字典 page), and `entries` starts at the built-in table so `describeDevice`
  * always resolves — a first paint before the fetch lands shows built-in meanings rather than
- * nothing, then refreshes. Admin import replaces `entries` with the merged table the backend
- * returns, so the page reflects the change without a reload.
+ * nothing, then refreshes. An authorized codebook write adopts the backend's merged result
+ * without a page reload.
  */
 type LoadStatus = "idle" | "loading" | "ready" | "error";
 
@@ -65,7 +65,7 @@ const load = async (force = false): Promise<void> => {
   await inflight;
 };
 
-/** Replace the deployment codebook (admin) and adopt the merged table the backend returns. */
+/** Replace the codebook with `codebook:write` and adopt the backend's merged result. */
 const importCodebook = async (items: ReportCodeEntry[]): Promise<void> => {
   const result = await fleetApi.importCodebook(items);
   // A GET started before the write completed must not replace its confirmed result.

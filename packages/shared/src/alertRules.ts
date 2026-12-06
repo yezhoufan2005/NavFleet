@@ -3,11 +3,11 @@
  *
  * The backend is the configurable authority: it loads `rules.json` and passes the merged
  * config in, so a deployment can retune thresholds / disable a rule / scope it to some
- * devices without a rebuild. The frontends call `evaluateRuleAlerts(device)` with the
+ * devices without a rebuild. The frontend calls `evaluateRuleAlerts(device)` with the
  * built-in defaults — they cannot see backend config, and they do not need to: they keep
  * the `alerts` array the backend already put on every snapshot, and only fall back to
  * deriving from defaults for a frame that arrives without one. So a retuned threshold
- * changes what the backend emits, and the frontends display exactly that.
+ * changes what the backend emits, and the frontend displays exactly that.
  */
 
 import type { DeviceAlert, DeviceSnapshot } from "./index";
@@ -63,9 +63,8 @@ export interface AlertRulesConfig {
 }
 
 /**
- * The built-in rules — exactly the behaviour that was hardcoded before this module: low
- * battery below 20%, offline on the flag. A deployment's `rules.json` is layered over
- * these, and the frontends use them unchanged.
+ * Built-in defaults used as the base of deployment `rules.json` and by the frontend's
+ * fallback evaluator. Offline evaluation reads the online flag; timing belongs to the backend.
  */
 export const DEFAULT_ALERT_RULES: AlertRulesConfig = {
   lowBattery: { enabled: true, thresholdPct: 20, debounceSeconds: 0 },

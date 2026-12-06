@@ -1,56 +1,17 @@
 <script setup lang="ts">
 /**
- * The frame every page sits in: title, optional lede, actions slot, content.
+ * Shared page frame: title, optional information lede, actions and content. The title is
+ * an h2 below the shell's product h1, keeping heading levels consistent across pages.
  *
- * Exists so the page heading is one decision made once rather than twelve. the previous console
- * had no such thing, and the result is visible in `the earlier parity audit`: heading
- * levels, spacing and whether a page even has a title vary page by page.
+ * A lede is content, not an explanation of what the page is. Repeated page descriptions
+ * consume space without helping returning operators; device identity and a missing-page
+ * explanation can be useful. State-dependent guidance belongs with the affected content.
  *
- * The title is an `h2`. The product name in the top bar is the document's `h1`, so
- * a page heading is one level below it — that also matches the previous console, which keeps the
- * existing Playwright `getByRole("heading", …)` queries working (they match on
- * name, not level, but the reading order they imply should still be right).
- *
- * ## `lede` is for information, not for describing the page
- *
- * Seven of the nine pages used to carry a sentence explaining what the page was
- * («列表与地图是同一批设备的两种投影»), and manual review asked for all of them gone.
- * Rightly: an operator who opens 设备 twice a shift reads that line zero times, and
- * it costs a permanent band of vertical space on every page above the content they
- * came for. The pages that keep a lede are the two where the line *is* content —
- * 404's explanation, and the device id on 设备详情.
- *
- * If a page genuinely has something to state (场景's read-only red line), it goes in
- * the body, where it sits with the rest of the page's content and can react to state.
- *
- * ## `scrollContent`
- *
- * Two page shapes exist in this console, and originally one of them was accidental.
- * 总览 / 设备 / 报表 / 管理 fill the viewport and scroll *inside* a panel; 系统状态
- * (measured at 1650px against an 852px content area) instead scrolled as a document,
- * so the page title left the screen and, on a page that also has a scrollable table,
- * there were two scrollbars whose targets depended on where the pointer was. Manual
- * review reported that as a bug, and it is: the shell is fixed to `h-dvh`, so a page
- * that outgrows it hands the operator a second, unexpected scroller.
- *
- * Opting in keeps the heading and the actions in place and gives the content its own
- * scroller. It is a prop rather than the default because a page whose content fits has
- * nothing to gain from an extra scroll container, and one that lays out its own
- * viewport-filling panels (设备) must not get a second one wrapped around them.
- *
- * ## `fillHeight`, and the third of a screen 设备 was throwing away
- *
- * That last clause was doing double duty and hiding a defect. 设备 laid out its map with
- * `flex min-h-0 flex-1`, which claims the free space of a parent that **has** a height —
- * and this root had none, because `h-full` was tied to `scrollContent` and 设备 must not
- * have the scroller. So the map resolved to its own intrinsic height: measured at **279px
- * inside an 852px `main`**, with 570px of empty page under it. The devices page exists to
- * make the map the body of the page rather than one cell of a dashboard — the ROADMAP
- * criticises the previous console for showing a site map at «roughly 40% of the viewport», and this was
- * 33%. Found while investigating why the GPS surface rendered nothing at all (a missing
- * `frontend/.env`); the height was the defect underneath that one.
- *
- * `fillHeight` is the height half without the scroller half. `scrollContent` implies it.
+ * `scrollContent` keeps the title/actions fixed and gives long content its own scrollport.
+ * It is opt-in because a page with its own viewport-filling panels must not gain a nested
+ * scroller. `fillHeight` supplies the height without adding that scrollport: flex-1 map
+ * panels need a sized ancestor to use the available space instead of intrinsic height.
+ * `scrollContent` implies `fillHeight`. See docs/design/ux-decisions.md.
  */
 defineProps<{
   title: string;

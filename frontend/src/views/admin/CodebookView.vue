@@ -4,8 +4,8 @@
  *
  * The console describes a vehicle's report codes against the table **in effect**: the built-in
  * reference table with the deployment's `codebook.json` layered over it. This page shows that
- * merged table and lets an admin change it two ways, both writing `PUT /api/v1/codebook`
- * (admin-only, audited, whole-table replace — the config volume must be writable):
+ * merged table and lets a `codebook:write` holder change it two ways through `PUT /api/v1/codebook`
+ * (audited whole-table replacement; the config volume must be writable):
  * - **row-level** : 新建 / 编辑 / 删除 a single code through a form, then the whole table
  *   is re-sent. The quick path for a one-off correction.
  * - **file**: export the current table as a starting point, edit the JSON, import it back.

@@ -1,21 +1,10 @@
 /**
- * The outbound-notification service. It turns a freshly-created alert into zero or more channel
- * sends, applies the delivery policy (silence / re-notify dedup / digest / escalation), records
- * each send, and answers the read-only 外发 page's two questions (recent sends, effective channels).
- *
- * **Fire-and-forget, off `alert.created`, never on the ingest path**: that event is emitted
- * synchronously inside the store's serial mutation queue, so the composition root subscribes
- * `dispatch` un-awaited and `dispatch` catches everything — an escaping rejection would land on
- * `unhandledRejection`.
- *
- * Policy, all off by default (zero-config sends immediately to every matching channel):
- * - **silence**: an alert falling in a channel's quiet-hours window is dropped (logged, not recorded).
- * - **re-notify dedup**: the same `(eventKey, channel)` is not re-sent within `renotifySeconds`.
- * - **digest**: a channel's `digestSeverities` are buffered and flushed as one combined send every
- *   `digestSeconds`; **critical is never digested** (always immediate).
- * - **escalation**: a critical alert nobody has claimed or ignored, still active after `afterSeconds`,
- *   is re-sent to another channel. A claim or ignore pauses it; a release or un-ignore restarts it.
- *   Timers are in-memory (single-instance); a restart forgets pending escalations (documented).
+ * Dispatch newly created alerts to matching configured channels, off the ingest queue.
+ * The composition root does not await dispatch; failures must be contained here.
+ * Missing config has no channels and sends nothing. Per-channel policy defaults are immediate
+ * sends, with optional silence, renotify deduplication, digests and escalation. Critical messages
+ * are never digested. Escalation requires an active unhandled occurrence: claim/ignore pauses it,
+ * release/un-ignore restarts the delay. Pending timers are in-memory and lost on restart.
  */
 import { worstSeverity } from "@navfleet/shared";
 import { moduleLogger } from "../logger";
@@ -392,7 +381,7 @@ export class NotifyService {
       deviceName: devices.size === 1 ? contexts[0]!.deviceName : `${devices.size} 台设备`,
       alertId: "digest",
       severity,
-      // Digests never hold a critical (see `shouldDigest`), so these are not 告警: 消息 is the umbrella.
+      // Digests exclude critical messages; use umbrella-message wording, not the critical-tier label.
       title: `${contexts.length} 条消息汇总`,
       detail,
       source: "notify-digest",
@@ -490,8 +479,8 @@ export class NotifyService {
   }
 
   /**
-   * The message is back to 待处理 (released, or un-ignored): escalation starts its full delay again,
-   * counted from now, as it would for a message nobody had touched.
+   * An occurrence became unhandled again after release or un-ignore: restart the full escalation
+   * delay from now, provided no retained claim still handles it.
    */
   onAlertReopened(eventKey: string): void {
     const specs = this.escalationSpecs.get(eventKey);
@@ -532,8 +521,8 @@ export class NotifyService {
   }
 
   /**
-   * The effective channels for the read-only 外发 page — each channel minus its `urlEnv`, plus a
-   * `configured` boolean saying whether that env var is set. **Never exposes the URL / SMTP string.**
+   * Read-only effective channels: omit urlEnv and expose only whether its value is configured.
+   * Never return the credential-bearing URL or SMTP value.
    */
   effectiveConfig(): NotifyChannelView[] {
     return this.deps.getNotifyConfig().channels.map((channel) => ({

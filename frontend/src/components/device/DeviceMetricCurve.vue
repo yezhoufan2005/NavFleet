@@ -238,7 +238,7 @@ const historyHasData = computed(() =>
   history.value.series.some((entry) => entry.points.length > 0),
 );
 
-// Switching into 历史 for the first time loads it; 实时 costs no history request until then.
+// First selection of history loads its separate day range; the live view already seeds its own window.
 watch(mode, (next) => {
   if (next === "history" && historyStatus.value === "idle") {
     void loadHistory(deviceId);

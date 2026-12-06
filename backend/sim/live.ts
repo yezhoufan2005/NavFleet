@@ -110,10 +110,9 @@ const takeInjections = (stateDir: string, at: number, known: ReadonlySet<string>
 };
 
 /**
- * How the demo receivers answer, by path: mostly accepted, with the failures real endpoints have
- * now and then — the ticket system's gateway timing out (the backend retries it), the 钉钉 robot
- * refusing a burst (a business error in an HTTP 200, not retried). Counted per path rather than
- * drawn at random, so the rate is exact over any stretch.
+ * Deterministic per-path demo receiver outcomes: mostly acceptance, occasional ticket
+ * gateway failures retried by the backend, and DingTalk business refusal within HTTP 200
+ * which is not retried. Counters fix the rate without random network-dependent behavior.
  */
 const HOOK_FAILURES: Record<string, { every: number; status: number; body: string }> = {
   "/ticket": { every: 29, status: 502, body: '{"error":"bad gateway"}' },
@@ -141,7 +140,7 @@ const startHookReceiver = (host: string, port: number): http.Server => {
       response.writeHead(request.method === "POST" ? 200 : 204, {
         "content-type": "application/json",
       });
-      // 企业微信 / 钉钉 robots answer `{"errcode":0}`; a generic webhook ignores the body.
+      // WeCom/DingTalk accept with errcode 0; generic webhooks ignore the response body.
       response.end(request.method === "POST" ? '{"errcode":0,"errmsg":"ok"}' : undefined);
     });
   });

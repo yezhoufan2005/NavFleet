@@ -88,11 +88,10 @@ export interface ApplyPayloadOptions extends NormalizePayloadOptions {
   /**
    * Whether the ingest queue may drop this frame when it is full.
    *
-   * Off by default — only the MQTT firehose opts in, and it may because its frames
-   * are *level-triggered*: each one carries the device's complete current state, so
-   * the newest is a strict superset of the value of any older one still waiting.
-   * Status frames, config reloads, the seed and the debug endpoint are all
-   * edge-triggered or operator-driven and are never shed.
+   * Off by default; only MQTT telemetry opts in to bound the firehose under overload.
+   * Dropping the oldest queued telemetry is lossy: partial updates do not guarantee
+   * that a later frame repeats every field. Status frames, config reloads, seeds and
+   * debug requests are never shed.
    */
   sheddable?: boolean;
 
@@ -148,8 +147,8 @@ export class DashboardStore extends EventEmitter {
   private evictedDevices = 0;
   /**
    * The stamp of the last live frame accepted per device, for dropping a frame that arrives
-   * after a newer one. Frames are level-triggered — each carries the whole current state —
-   * so an older one landing late would roll the vehicle back to where it was. Kept apart
+   * after a newer one. Even a partial old update could roll newer fields back, so
+   * rejecting it protects ordering rather than guaranteeing complete frames. Kept apart
    * from `DeviceSnapshot.stamp`, which a status frame also sets (to server time).
    */
   private lastFrameStamp = new Map<string, number>();
@@ -515,7 +514,7 @@ export class DashboardStore extends EventEmitter {
       // historical snapshot, not a live report: resurrecting one whose id has since left
       // vehicles.json seeds an off-roster ghost into the fleet that nothing prunes until
       // DEVICE_RETENTION_SECONDS of silence (evictSilentDevices exempts configured ids and
-      // only reaps the rest after that window) — the "设备列表里多出几台" report. A device
+      // only reaps the rest after that window). A device
       // that is genuinely still publishing reappears on its next report and is shown like
       // any live unconfigured device; this filter drops only the stale ones a roster change
       // left behind in device_latest.
@@ -897,12 +896,8 @@ export class DashboardStore extends EventEmitter {
   }
 
   /**
-   * Broadcast what changed between two snapshots of one device.
-   *
-   * Synchronous, and now says so. It was `async` with no `await` in it and was awaited at
-   * all three call sites, which read as「广播要等一等」—— broadcasting is `this.emit`, it
-   * returns when the last listener returns. `require-await` is what surfaced
-   * it; the cost of the old shape was not performance but a false claim about the model.
+   * Broadcast device changes synchronously through EventEmitter. This returns when the
+   * listeners return, not when any asynchronous work a listener starts has completed.
    */
   private emitChangeEvents(
     previous: DeviceSnapshot | null,
@@ -1081,7 +1076,7 @@ export class DashboardStore extends EventEmitter {
     return this.applyConfigWrite(() => this.configRegistry.writeFormations(raw, expectedVersion));
   }
 
-  // ── Outbound-notification config (1.6.1): read + write notify.json ──
+  // ── Outbound-notification config: read + write notify.json ──
   /** The full outbound-notification config (`notify.json`), for the write editor's load side. */
   getNotifyConfig(): NotifyConfig {
     return this.configRegistry.getNotifyConfig();
@@ -1092,8 +1087,10 @@ export class DashboardStore extends EventEmitter {
     return this.applyConfigWrite(() => this.configRegistry.writeNotifyConfig(raw, expectedVersion));
   }
 
-  // ── Alert-rule config (1.6.1): read + write rules.json ──
-  /** The effective alert rules (built-ins ⊕ `rules.json`), for the 告警规则 editor's load side. */
+  // ── Alert-rule config: read + write rules.json ──
+  /**
+   * Effective rules, including deployment overrides, for the configuration editor.
+   */
   getAlertRules(): AlertRulesConfig {
     return this.configRegistry.getAlertRules();
   }
@@ -1103,8 +1100,10 @@ export class DashboardStore extends EventEmitter {
     return this.applyConfigWrite(() => this.configRegistry.writeAlertRules(raw, expectedVersion));
   }
 
-  // ── Scheduled-report config (1.6.1): read + write reports.json ──
-  /** The scheduled-report config (`reports.json`), for the 定时报表 editor's load side. */
+  // ── Scheduled-report config: read + write reports.json ──
+  /**
+   * Scheduled-report configuration for its editor.
+   */
   getReportsConfig(): ReportsConfig {
     return this.configRegistry.getReportsConfig();
   }
@@ -1247,7 +1246,7 @@ export class DashboardStore extends EventEmitter {
       this.updatedAt = this.nowIso();
       // An authoritative snapshot rather than a new "device removed" event: a
       // long-lived tab has no other way to learn a device is gone, and the
-      // frontends already treat a fleet-shaped payload as a replacement. Only
+      // the console treats a fleet-shaped payload as a replacement. Only
       // emitted when something was actually evicted, which is rare.
       this.broadcast({ type: "fleet.snapshot", payload: this.snapshot() });
     }
@@ -1257,8 +1256,8 @@ export class DashboardStore extends EventEmitter {
     const devices = [...this.devices.values()];
     const onlineCount = devices.filter((device) => device.online).length;
     const alertCount = devices.reduce((sum, device) => sum + device.alerts.length, 0);
-    // Per tier, for the metric: 告警 is the critical tier only, and a total over all three read as
-    // 「活跃告警 2」 in Grafana while the console showed no 告警 at all (two 提示).
+    // Count each severity separately: the critical tier is not the umbrella message count,
+    // so monitoring agrees with console labels even when only notices are active.
     const alertsBySeverity: Record<Severity, number> = { critical: 0, warning: 0, notice: 0 };
     for (const device of devices) {
       for (const alert of device.alerts) alertsBySeverity[alert.severity] += 1;

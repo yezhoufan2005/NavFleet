@@ -6,7 +6,7 @@ FROM node:24-alpine AS build
 WORKDIR /app
 # The registry `npm ci` downloads from (compose passes NPM_CONFIG_REGISTRY through, for a site
 # behind a mirror). npm reads it from the environment; the lockfile's registry.npmjs.org URLs are
-# rewritten to it. Declared again in the runtime stage, which starts from a fresh base.
+# rewritten to it. Runtime dependencies are copied from the pruned stage; runtime does no install.
 ARG NPM_CONFIG_REGISTRY=https://registry.npmjs.org/
 
 # Manifests + root lockfile first for a cache-friendly install layer. Every workspace

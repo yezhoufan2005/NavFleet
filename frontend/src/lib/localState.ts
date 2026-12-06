@@ -92,13 +92,9 @@ export const readStoredState = (): StoredEntry[] =>
 /**
  * Removes one `navfleet:` key. Reports whether anything was actually there.
  *
- * The reason this exists beside `clearStoredState`: the old settings page cleared
- * **categories**, and deliberately left theme / map mode / device layout / sound
- * preferences alone. The port replaced that with one 全清 button, which is not the same
- * capability with a nicer label — it is a strictly more destructive action offered in
- * place of a narrower one. Per-key clearing is finer than the previous console's categories rather than
- * a reconstruction of them, because the inventory here is *discovered*, and a category
- * list would be exactly the hand-kept thing this file's header argues against.
+ * Per-key clearing is narrower than clearing all preferences. The inventory is discovered
+ * by prefix rather than a hand-maintained category list, so newly added preferences stay
+ * inspectable without duplicating their catalog.
  *
  * Like `clearStoredState` it does not reset the composable that wrote the key — the
  * caller reloads, for the reason given below.

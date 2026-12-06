@@ -1,26 +1,23 @@
 /**
- * 报表聚合的共享契约。
+ * Shared report results and pure presentation helpers. Aggregation pipelines and execution
+ * belong to `backend/src/reports/`, not this package imported by both client and server.
  *
- * 只放**后端算、前端渲染**的聚合结果形状——和 `notify.ts` 同样的分家理由：聚合管道的构造与执行
- * 是后端独有逻辑（`backend/src/reports/`），不进这个前后端都 import 的包。
- *
- * **口径**：这些数字**只在有 Mongo 时才算得出来**。时序库与 `alerts` 集合是历史的唯一来源，内存
- * 回退只有活跃告警、没有历史（同消息史的先例）。所以每个报表都带一个 `available` 标志：`false` 表示
- * 这个部署没有历史后端，页面据此显示诚实空态，而不是把「零条」画成「一切正常」。
- *
- * 时间戳一律是 ISO-8601 字符串（Mongo 的 `Date` 经 JSON 序列化后就是它）。
+ * MongoDB supplies historical telemetry and message occurrences; the in-memory fallback
+ * has active messages but no history. `available: false` distinguishes missing historical
+ * storage from a genuinely empty window, so the UI never presents missing data as healthy.
+ * Timestamps are ISO-8601 strings, matching serialized MongoDB dates.
  */
 
 import { csvField } from "./csv";
 import type { Severity } from "./index";
 import type { NotifyRecipient } from "./notify";
 
-/** 消息统计里「消息最多的设备」最多列几台；报表页的图按它写明「前 N 台」。 */
+/** Device-ranking cap in the aggregate result and CSV; the UI chart ranks message types. */
 export const ALERT_STATS_TOP_N = 8;
 
 /**
- * 告警统计按「首次出现时间」（`firstSeenAt`）分桶。日频次按**部署配置的时区**切日界（见
- * `REPORT_TIMEZONE`），而不是 UTC——UTC+8 的部署若按 UTC 切日，午夜后的告警会落到"昨天"，那是错的。
+ * Message statistics bucket onset (`firstSeenAt`) by the deployment's `REPORT_TIMEZONE`,
+ * not UTC, so records near local midnight stay on the correct calendar day.
  */
 export interface ReportDeviceCount {
   deviceId: string;
@@ -28,14 +25,15 @@ export interface ReportDeviceCount {
 }
 
 export interface ReportDailyCount {
-  /** 本地日历日 `YYYY-MM-DD`，按部署时区切界。 */
+  /** Local calendar day `YYYY-MM-DD`, with deployment-timezone boundaries. */
   day: string;
   count: number;
 }
 
 /**
- * 某一天的处置构成，四段互不重叠、加起来等于 `count`：已认领（未被忽略）/ 已忽略 / 自动恢复（已清除且
- * 无人处置）/ 余下的未处置（仍活跃且无人处置）。口径与报表的三率一致，只是按天拆开。
+ * Daily disjoint handling segments: claimed but not ignored, ignored, cleared with no
+ * intervention, and the remaining active/unhandled messages. They sum to `count` and
+ * use the same definitions as the report's three rates.
  */
 export interface ReportDailyDisposition extends ReportDailyCount {
   claimed: number;
@@ -43,21 +41,21 @@ export interface ReportDailyDisposition extends ReportDailyCount {
   autoRecovered: number;
 }
 
-/** 一类消息：同标题、同报码（规则消息无报码）归为一类。 */
+/** Same title and code define one message type; rule messages have no report code. */
 export interface ReportMessageType {
   title: string;
-  /** 车端报码；规则引擎产生的消息没有。 */
+  /** Device report code; absent for rule-engine messages. */
   code: number | null;
-  /** 报码消息的含义（报码字典文案）；规则消息为空串，其详情因条而异、不代表一类。 */
+  /** Codebook meaning; rule details vary by occurrence and therefore use an empty string. */
   detail: string;
-  /** 该类里最重的一档严重度。 */
+  /** Worst severity observed within the type. */
   severity: Severity;
   count: number;
 }
 
 /**
- * 处置时长的分档（已清除的消息，`clearedAt - firstSeenAt`）。上界不含，最后一档无上界。
- * 档位取「几分钟内自愈 / 半小时内处理 / 一小时内处理 / 拖过一小时」的分界。
+ * Duration buckets for cleared messages (`clearedAt - firstSeenAt`), not time to human
+ * handling. Upper bounds are exclusive; the final bucket has no ceiling.
  */
 export const DURATION_BUCKETS = [
   { key: "lt5m", label: "< 5 m", maxMs: 5 * 60_000 },
@@ -68,13 +66,13 @@ export const DURATION_BUCKETS = [
 
 export type DurationBucketKey = (typeof DURATION_BUCKETS)[number]["key"];
 
-/** 一档时长里各严重度的条数。 */
+/** Severity counts within one duration bucket. */
 export interface ReportDurationBucket {
   bucket: DurationBucketKey;
   bySeverity: Record<Severity, number>;
 }
 
-/** 毫秒时长落在哪一档。 */
+/** Bucket containing a duration in milliseconds. */
 export const durationBucketOf = (ms: number): DurationBucketKey =>
   (
     DURATION_BUCKETS.find((bucket) => ms < bucket.maxMs) ??
@@ -82,54 +80,52 @@ export const durationBucketOf = (ms: number): DurationBucketKey =>
   ).key;
 
 export interface ReportDurationStats {
-  /** 同时有起点（`firstSeenAt`）与清除时间（`clearedAt`）、因而算得出时长的告警条数。 */
+  /** Cleared messages with both onset and clear times, hence a measurable duration. */
   count: number;
   meanMs: number | null;
-  /** 中位数（p50）；样本为空时 null。 */
+  /** Median duration; null without samples. */
   p50Ms: number | null;
 }
 
 /**
- * `alerts` 集合上的服务端聚合。不受 `/api/alerts` 那 500 条读取上限约束——这正是把统计从消息史的
- * 前端就地算下沉到服务端聚合的理由（消息史的注释当时已预告这一步）。
- *
- * `topDevices` 只带 `deviceId`：`alerts` 文档不存 `deviceName`（它属于实时设备状态，不属于告警），
- * 前端渲染时用在线设备列表把 id 映射成名字即可，两边都不必让告警文档冗余一份会过期的名字。
+ * Server aggregation over the complete matching `alerts` window, independent of the list
+ * endpoint's default 500-row page and its separately configured hard ceiling.
+ * `topDevices` feeds CSV and carries IDs only; the console resolves current names from the
+ * fleet rather than duplicating a mutable name in every stored occurrence. The ranking chart
+ * uses `topTypes`, with the display cut-off chosen by the viewer.
  */
 export interface AlertStatsReport {
   total: number;
   bySeverity: Record<Severity, number>;
-  /** 按告警条数降序的设备 Top-N。 */
+  /** Device Top-N, count-descending, used by CSV. */
   topDevices: ReportDeviceCount[];
-  /** 按天升序，每天带处置构成。 */
+  /** Ascending local days with handling composition. */
   daily: ReportDailyDisposition[];
-  /** 消息类型按条数降序（全部类型，前端按 Top-N 截取）。 */
+  /** All message types, count-descending; the console applies its display cut-off. */
   topTypes: ReportMessageType[];
-  /** 已清除消息的处置时长分档，按 `DURATION_BUCKETS` 顺序、每档都在（空档为 0）。 */
+  /** Every duration bucket in `DURATION_BUCKETS` order, with zeros for empty buckets. */
   durationBuckets: ReportDurationBucket[];
   /**
-   * 处置三指标，分母统一为窗口内消息总数 `total`，`total` 为 0 时均为 null。三者互不重叠，余下部分
-   * 是「待处理·未结案」（仍活跃且无人处置）：
-   * - `claimRate` 认领率：被认领且未被忽略（处理中 / 处理后消除）÷ 总数；
-   * - `ignoreRate` 忽略率：已忽略（含已忽略后消除）÷ 总数；
-   * - `autoRecoverRate` 自动恢复率：已清除且无人处置（自动恢复·无人介入）÷ 总数。
+   * Disjoint handling rates, all divided by the window's `total` (null when total is zero).
+   * Claim excludes ignored messages; ignore includes cleared-after-ignore; automatic recovery
+   * means cleared with neither claim nor ignore. The remainder is still active and unhandled.
    */
   claimRate: number | null;
   ignoreRate: number | null;
   autoRecoverRate: number | null;
   duration: ReportDurationStats;
-  /** 是否有历史后端（Mongo）。false ⇒ 诚实空态，其余字段是零值而非"真的没有告警"。 */
+  /** False means no historical storage; zero fields must not be read as a healthy empty window. */
   available: boolean;
 }
 
-/** 每一档都在、计数为 0 的时长分档。 */
+/** Complete duration-bucket shape with all counts zero. */
 export const emptyDurationBuckets = (): ReportDurationBucket[] =>
   DURATION_BUCKETS.map((bucket) => ({
     bucket: bucket.key,
     bySeverity: { critical: 0, warning: 0, notice: 0 },
   }));
 
-/** 空报表：无 Mongo（`available:false`）或区间内确无告警（`available:true`）时的零值形状。 */
+/** Zero result; `available` distinguishes missing storage from a genuinely empty window. */
 export const emptyAlertStatsReport = (available: boolean): AlertStatsReport => ({
   total: 0,
   bySeverity: { critical: 0, warning: 0, notice: 0 },
@@ -144,52 +140,52 @@ export const emptyAlertStatsReport = (available: boolean): AlertStatsReport => (
   available,
 });
 
-/** 可用率/电量时序的分桶粒度。时序库按此 `$dateTrunc` 降采样。 */
+/** Time-bucket units for telemetry availability and charge aggregation. */
 export type ReportBucketUnit = "hour" | "day" | "month";
 
 /**
- * 一个时间桶内、单台设备的可用率与电量。
- *
- * `onlineRatio = onlineSeconds / spanSeconds`：按**时间**加权——桶在窗口内的时长里，有多少被在线帧
- * 覆盖（每帧覆盖到同车下一帧，最多覆盖离线判定阈值；没有帧的时段算离线）。按帧数算会漏掉离线时段，
- * 因为车离线时不上报。`onlineSamples`/`totalSamples` 仍给出帧数，用于电量加权和样本量参考。`socMean`/`socMin`/`socMax` 来自 `vehicleInfo.soc`；桶内没有任何数值样本时为 null（`$avg`/`$min`/`$max`
- * 会跳过缺失/非数值，不会把 null 当 0）。
+ * One device's availability and charge within a time bucket.
+ * `onlineRatio = onlineSeconds / spanSeconds` is time-weighted: each online frame covers
+ * until the next frame, capped by the offline threshold; uncovered time is offline. Counting
+ * frames alone would miss the periods when an offline device sends nothing.
+ * Sample counts remain available for charge weighting and context. Charge statistics come
+ * from `vehicleInfo.soc`; missing/non-numeric samples are skipped, never coerced to zero.
  */
 export interface AvailabilityBucket {
-  /** 桶起点 ISO（`$dateTrunc` 的结果，按部署时区切界）。 */
+  /** ISO bucket start, with boundaries in the deployment timezone. */
   bucketStart: string;
   onlineSamples: number;
   totalSamples: number;
-  /** 被在线帧覆盖的秒数。 */
+  /** Seconds covered by online frames. */
   onlineSeconds: number;
-  /** 这个桶落在报表窗口内的秒数（分母）。 */
+  /** Bucket seconds inside the report window, the online-rate denominator. */
   spanSeconds: number;
   onlineRatio: number;
   socMean: number | null;
   socMin: number | null;
-  /** 期内最高电量读数；无样本时 null。后加入的字段，故可选——缺省按「无最高样本」(null) 处理。 */
+  /** Highest charge sample; absent is treated like null for clients reading partial results. */
   socMax?: number | null;
 }
 
 export interface AvailabilityDeviceSeries {
   deviceId: string;
-  /** 按桶起点升序。 */
+  /** Ascending bucket starts. */
   buckets: AvailabilityBucket[];
 }
 
 export interface AvailabilityReport {
   bucket: ReportBucketUnit;
   devices: AvailabilityDeviceSeries[];
-  /** 是否有历史后端（Mongo）。false ⇒ 诚实空态（同消息史「无 Mongo 无历史」先例）。 */
+  /** False means no historical storage, not a healthy empty result. */
   available: boolean;
   /**
-   * 桶按哪个时区切界（部署的 `REPORT_TIMEZONE`），由接口附上。导出时桶起点按它写成本地时刻：日桶的
-   * 起点在 UTC+8 是前一天 16:00Z，原样写进 CSV，表格软件会把它读成前一天。
+   * Deployment timezone used for bucket boundaries. CSV uses this local time rather than
+   * raw UTC so spreadsheet readers do not assign a local-midnight bucket to the previous day.
    */
   timeZone?: string;
 }
 
-/** 空的可用率报表：无 Mongo 或区间内无遥测时的零值形状。 */
+/** Zero availability result for missing MongoDB or a window without telemetry. */
 export const emptyAvailabilityReport = (
   bucket: ReportBucketUnit,
   available: boolean,
@@ -234,20 +230,18 @@ export const summarizeAvailability = (report: AvailabilityReport): AvailabilityS
   };
 };
 
-// ── 定时报表───────────────────────────────────────────────────────────────
-//
-// 把报表按周期（每天/每周某时）生成并邮件推送给收件方。配置在盘上 reports.json（configRegistry），
-// 控制台的「定时报表」页经 `PUT /reports/config` 整份写入（`reports:write`），也可盘上手改。收件方沿用告警外发的
-// NotifyRecipient（email 字面量或 user 引用），groups 引用 notify.json 的用户组——「复用外发渠道」。
-//
-// **红线（照搬告警外发那批规矩）**：出厂零配置 = 不发。`DEFAULT_REPORTS_CONFIG.schedules` 为空。
-// SMTP 连接串（含凭据）走 env（schedule 里只记 `smtpEnv` 变量名），绝不落 reports.json。
+// ── Scheduled reports ────────────────────────────────────────────────────
+// Daily/weekly report emails use reports.json, written as a whole config through
+// `PUT /reports/config` with `reports:write`, or edited on disk. Recipients reuse the
+// outbound email/user references; named recipient groups come from notify.json.
+// No schedules means no sends. SMTP credentials stay in environment variables;
+// reports.json contains only the `smtpEnv` variable name.
 
-/** 报表回看窗口。生成时以「现在」为上界、往回取这么久。 */
+/** Report lookback ending at generation time. */
 export type ReportRangePreset = "24h" | "7d" | "30d";
 export const REPORT_RANGE_PRESETS: readonly ReportRangePreset[] = ["24h", "7d", "30d"];
 
-/** 各回看窗口的叫法：报表页、定时报表编辑页与报表邮件共用，同一档在三处读法一致。 */
+/** Shared range labels for the report page, schedule editor and email. */
 export const REPORT_RANGE_LABELS: Record<ReportRangePreset, string> = {
   "24h": "近 24 小时",
   "7d": "近 7 天",
@@ -255,26 +249,26 @@ export const REPORT_RANGE_LABELS: Record<ReportRangePreset, string> = {
 };
 
 /**
- * 一条定时报表。`time` 是部署时区（`REPORT_TIMEZONE`）的 `HH:MM`；给了 `weekday`（0=周日…6=周六）就是
- * 每周那一天发，不给就是每天。`smtpEnv` 指名一个装 SMTP 连接串的环境变量（同 notify email 的 urlEnv
- * 口径，密钥不落盘）。收件人为空 ⇒ 这条静默跳过（记一次日志，不发）。
+ * One scheduled email at `HH:MM` in `REPORT_TIMEZONE`; a weekday (Sunday=0) makes it
+ * weekly, otherwise daily. `smtpEnv` names the environment variable holding the SMTP URL,
+ * keeping credentials out of config. An empty resolved recipient list is logged and skipped.
  */
 export interface ReportScheduleConfig {
   id: string;
   enabled: boolean;
-  /** 回看窗口。 */
+  /** Lookback window. */
   range: ReportRangePreset;
-  /** 发送时刻，部署时区的 `HH:MM`（24 小时制）。 */
+  /** Send time in the deployment timezone, `HH:MM` (24-hour clock). */
   time: string;
-  /** 每周第几天发（0–6，周日起）；缺省为每天。 */
+  /** Sunday=0 through Saturday=6; omitted means daily. */
   weekday?: number;
-  /** 装 SMTP 连接串的环境变量名（值不落 reports.json）。 */
+  /** Environment variable holding the SMTP URL; its value is never stored here. */
   smtpEnv: string;
-  /** 发件人地址（`From:`）。 */
+  /** Sender address (`From:`). */
   from: string;
-  /** 内联收件人（email 字面量或 user 引用）。 */
+  /** Literal email or username recipient references. */
   recipients?: NotifyRecipient[];
-  /** 引用 notify.json 里的用户组名。 */
+  /** Named recipient groups from notify.json. */
   groups?: string[];
 }
 
@@ -282,10 +276,10 @@ export interface ReportsConfig {
   schedules: ReportScheduleConfig[];
 }
 
-/** 出厂零配置：不发任何定时报表（红线）。 */
+/** No schedules means no scheduled-report sends. */
 export const DEFAULT_REPORTS_CONFIG: ReportsConfig = { schedules: [] };
 
-/** 桶起点在 `timeZone` 里的本地时刻，`YYYY-MM-DD HH:mm`（24 小时制）。读不出的值原样返回。 */
+/** Local bucket time as `YYYY-MM-DD HH:mm`; an invalid timestamp is returned unchanged. */
 export const formatBucketStart = (iso: string, timeZone: string): string => {
   const at = new Date(iso);
   if (!Number.isFinite(at.getTime())) return iso;
@@ -303,9 +297,9 @@ export const formatBucketStart = (iso: string, timeZone: string): string => {
 };
 
 /**
- * 在线率/电量按（设备 × 桶）的 CSV，控制台导出与定时报表邮件的附件共用这一份（BOM 由调用方加）。
- * 时间桶按部署时区写成本地时刻，列名里写明时区；在线率写成百分比（一位小数），与页面一致。`null`
- * 的电量留空而不是写 0：空单元格是「这段没有电量样本」，0 会被读成「没电」。
+ * Device-by-bucket CSV shared by console exports and scheduled email attachments; callers
+ * add the BOM. Bucket times use the named deployment timezone and online rates use one-decimal
+ * percentages. Missing charge stays blank: zero would falsely imply an empty battery.
  */
 export const buildAvailabilityCsv = (
   report: AvailabilityReport,
@@ -351,8 +345,8 @@ export const buildAvailabilityCsv = (
 };
 
 /**
- * 电量单独导出（设备 × 桶）：只含电量均值/最低/最高，供「导出详情」里的「导出电量」用。与在线率共用时区/
- * 分桶口径；`null` 的电量同样留空而非写 0——空是「这段没有电量样本」，0 会被读成「没电」。
+ * Charge-only device-by-bucket export, using the same timezone and bucket definitions
+ * as availability. Missing mean/min/max samples remain blank, never a fabricated zero.
  */
 export const buildBatteryCsv = (
   report: AvailabilityReport,

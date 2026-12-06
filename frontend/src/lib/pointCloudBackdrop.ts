@@ -1,22 +1,11 @@
 /**
  * The scene map's point-cloud backdrop: fetch, rasterize, cache.
  *
- * Everything with arithmetic in it is in `lib/fleet/pointCloud.ts` (and has 23 tests
- * there). What is left here is the canvas — `createImageData` / `putImageData` /
- * `toDataURL` — plus the cache, which is where this file's own two fixes live.
- *
- * **Fix 1: the palette is an argument, and it is in the cache key.** the previous console wrote
- * the obstacle and floor colours inline (values chosen for a dark canvas) and keyed
- * the cache on the scene alone. Making the palette injectable without keying on it
- * would be worse than leaving it hardcoded: switching themes would serve the PNG
- * rasterized for the *previous* theme, and it would look like the switch had simply
- * failed. The colours themselves are chosen by the caller, which takes them from
- * the map tokens, picked with the map on screen to judge them against.
- *
- * **Fix 2: the cache is bounded.** the previous console never evicted an entry; the only `delete`
- * was the error path. Each entry holds a full-scene PNG as a base64 data URL, so a
- * console left open across a shift's worth of scenes — now multiplied by themes —
- * grew a set of multi-megabyte strings that nothing could reclaim.
+ * Arithmetic lives in `lib/fleet/pointCloud.ts`; this module owns canvas image creation
+ * and the cache. Palette values belong in the cache key because raster colours are baked
+ * into PNGs: a theme switch must not reuse an image drawn for another theme.
+ * Cache size is bounded because each scene/theme entry retains a full base64 image;
+ * an unattended console must not accumulate those strings indefinitely.
  */
 
 import { buildOccupancyGrid, paintOccupancy } from "@/lib/fleet";

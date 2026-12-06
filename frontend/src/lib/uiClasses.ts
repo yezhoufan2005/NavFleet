@@ -1,16 +1,9 @@
 /**
  * One table dialect, shared.
  *
- * The console had grown three: 审计/用户/外发/个人 used `rounded-sm` + a
- * `bg-surface-sunken` uppercase head + `border-t` rows; 设备 used `rounded-md` +
- * `bg-surface-raised` + a mono no-background head + `border-b` rows + tabular
- * numerals; 报码字典 used `text-xs font-medium` heads. Same widget, three looks.
- *
- * These constants are that widget once. The chosen shell is 设备's (a raised,
- * rounded, clipped panel) with 审计's head (a sunken, uppercase, muted strip) and
- * `border-b` row rules. A view still owns its own structure — 设备's sortable
- * header buttons, 审计's scroll-region role — and borrows only these surface
- * classes, so the tables finally read as one component.
+ * Shared raised/clipped table panels, muted sunken headers and row rules keep every list
+ * in one visual dialect. Views still own their structure, sorting and scroll-region semantics;
+ * these classes standardize surfaces rather than impose a new table abstraction.
  *
  * ## Column widths (one standard for every list)
  *

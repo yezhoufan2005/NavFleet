@@ -11,10 +11,8 @@ import { fileURLToPath } from "node:url";
 import { describe, it, expect } from "vitest";
 
 /**
- * Machine checks for the token layer, specified in
- * docs/frontend-design-system.md §6.2. They are cheap, they run without a
- * browser, and they guard the two mistakes that are invisible until someone
- * switches themes and finds half the page wrong.
+ * Static token-layer checks described in docs/design/design-system.md. They run without
+ * a browser and pin theme-token parity plus the indirection that makes overrides effective.
  */
 
 const HERE = dirname(fileURLToPath(import.meta.url));

@@ -13,10 +13,9 @@
  * be chosen by whoever picked the scales — the single most common way a chart misleads. Each metric
  * is its own `DeviceMetricCurve`, which takes one `unit`, so a dual axis is inexpressible.
  *
- * The tab itself is thin: each card owns its own live buffer, history fetch and view state. A
- * device opened on 实时 costs no history request — this is a lazy child route, so arriving at 实时
- * mounts neither card until 曲线 is entered, and even then each card fetches history only once 历史
- * is first selected.
+ * Each card owns its live buffer, seed request and history view state. Opening the live-detail
+ * route mounts neither card; entering this curves route seeds each live window from history.
+ * The separate calendar-day history range loads only when its mode is first selected.
  */
 import DeviceMetricCurve from "@/components/device/DeviceMetricCurve.vue";
 

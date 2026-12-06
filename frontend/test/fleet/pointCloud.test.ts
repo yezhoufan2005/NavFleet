@@ -13,13 +13,9 @@ import {
 import type { PointCloudPalette } from "@/lib/fleet/pointCloud";
 
 /**
- * The point-cloud pipeline had no tests at all in the previous console — it was 375 lines of
- * binary parsing and pixel arithmetic inside the frontend, and the only way to find
- * out whether it worked was to look at a map.
- *
- * These build real binary PCD buffers rather than mocking the parser, because the
- * offsets and the little-endian reads are exactly the part that a mock would assume
- * correct.
+ * Binary PCD parsing and occupancy arithmetic use real buffers, not a mocked parser:
+ * offsets, strides and little-endian reads are precisely the invariants a mock would
+ * assume correct.
  */
 interface TestPoint {
   x: number;
@@ -403,9 +399,8 @@ describe("paintOccupancy", () => {
   });
 
   it("uses the palette it is given rather than a hardcoded pair", () => {
-    // FIXED: the previous console wrote rgb(182,237,255) / rgb(108,132,148) into the loop —
-    // values chosen for a dark canvas — so the light theme drew its backdrop for
-    // the wrong background, and no CSS could undo it once it was a PNG.
+    // Raster colours are baked into PNG pixels, so the caller's palette must be honored;
+    // later CSS cannot correct a hardcoded background-specific colour pair.
     const pixels = paintOccupancy(gridOf([CELL_FLOOR]), palette);
     expect([...pixels.slice(0, 3)]).toEqual([40, 50, 60]);
   });

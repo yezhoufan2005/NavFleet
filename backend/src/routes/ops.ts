@@ -95,8 +95,8 @@ export const buildOpenApiRouter = (): express.Router => {
 };
 
 /**
- * The configuration's health in detail — which file is held back and why — for the 系统 / 状态
- * page. Behind the session gate (the messages name config files and their contents' problems).
+ * Detailed configuration fallback status behind authentication: messages identify files
+ * and configuration problems, unlike the public readiness boolean.
  */
 export const buildConfigStatusRouter = (getStatus: () => unknown): express.Router => {
   const router = express.Router();

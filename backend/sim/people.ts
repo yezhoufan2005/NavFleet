@@ -1,30 +1,10 @@
 /**
- * The people side of the history: who signed in, from where, and what they changed — the audit
- * trail a site accumulates around its fleet, over the same window the backfill generates.
- *
- * Deterministic per local day (a hash of the date picks what happens that day), so a catch-up that
- * resumes over a window already written produces the same entries — and only entries inside the
- * window it is asked for, so no day is written twice.
- *
- * What a month at the site holds:
- * - every working day both shift operators sign in at shift change, from their workstations
- *   (and sometimes their phones), and sign out at the end of it;
- * - the admin signs in most weekdays; the supervisor, the auditor and IT now and then;
- * - configuration is maintained: the codebook, rules, the outbound channels, report schedules,
- *   scenes (and an uploaded floor plan), vehicles and formations — a handful of writes a week;
- * - accounts are kept: a role or group adjusted, a password reset for someone who forgot it, a
- *   session ended on a lost phone, a temporary account created and removed;
- * - the odd password change, a 个人中心 contact edit, and a failed sign-in from a typo; once in the
- *   month a guessing script from outside the office trips the lockout on the contractor account.
- *
- * Claims, releases and ignores of messages are written with the messages (`sink.ts`), at the
- * moment they happen.
- *
- * Besides the everyday, a few things happen once in the site's story — a dispatcher promoted to
- * operator, a leaver's account disabled, a lost phone signed out (`STORIES`). They are placed
- * relative to the story's anchor (`stories.json` in the state directory: where the history the
- * first catch-up generated begins), so each happens exactly once however many catch-ups and live
- * hours later write the trail, and `accounts.ts` dates the accounts from the same events.
+ * Synthetic people-side audit history over the same backfill window as the fleet.
+ * Local-day deterministic entries model sign-ins, configuration/account work and lockouts;
+ * claims/releases/ignores are written with occurrences in sink.ts. These records describe
+ * the demo story, not real user actions. Once-only events are placed relative to stories.json
+ * anchor/span, and writtenUntil prevents repeated catch-up ranges. accounts.ts uses that
+ * same story to align account dates. Calendar helpers here use fixed UTC+8.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -209,7 +189,7 @@ const STORIES: readonly Story[] = [
   },
   {
     // Someone tries the day-shift lead's account from an address and browser that are not his —
-    // what his 个人中心「账户活动」 is there to show him.
+    // what the owner's recent account activity is meant to expose.
     day: 28,
     hour: 3.15,
     entries: (at) => {
@@ -346,10 +326,10 @@ const dayOf = (midnight: number): AuditEntryDoc[] => {
       detail: { fields: ["phone"], changes: {} },
     });
   } else if (own < 0.13) {
-    // 下线其他设备 from 个人中心.
+    // Synthetic self-service revocation of other devices.
     write("zhaoyun", "session_revoke", ownAt, { detail: { others: 1 } });
   } else if (own < 0.16) {
-    // One device signed out from 个人中心 (the session's own id).
+    // One synthetic device revocation, identified by the session id.
     const id = `${new Date(midnight).toISOString().slice(0, 10).replaceAll("-", "")}a7`;
     write("qianwei", "session_revoke", ownAt, { target: id });
   }

@@ -301,7 +301,7 @@ const claimedCount = computed(() => rateCount(alertStats.value?.claimRate));
 const ignoredCount = computed(() => rateCount(alertStats.value?.ignoreRate));
 const autoRecoveredCount = computed(() => rateCount(alertStats.value?.autoRecoverRate));
 
-/** 严重度占比条（顶部「消息总数」卡）：已取到的分布，按 critical→warning→notice 堆叠。 */
+/** Fetched severity shares in the total-message card, stacked worst first. */
 const severityBar = computed(() => {
   const stats = alertStats.value;
   if (!stats || stats.total === 0) return [];
@@ -320,7 +320,7 @@ const SEVERITY_SEGMENT_CLASS: Record<string, string> = {
   notice: "bg-notice",
 };
 
-/** 按设备明细行（「在线率与电量」分区可展开表）：每台真实设备一行，无聚合折叠。 */
+/** Expandable availability details keep one row per real device rather than a fleet fold. */
 const availabilityRows = computed(() =>
   availability.value ? deviceAvailabilityRows(availability.value, nameOf) : [],
 );

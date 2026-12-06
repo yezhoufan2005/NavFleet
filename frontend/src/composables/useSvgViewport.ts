@@ -13,12 +13,10 @@
  * backdrop. Everything reactive is injected as refs so this stays a pure state
  * machine over the viewport.
  *
- * **Ported from the previous console deliberately unchanged in behaviour.** Four of the comments
- * below record defects that each took multiple attempts to locate — the placeholder
- * panel size, the moving world anchor, the 22.22x default close-up, the off-centre
- * focus. Rewriting this file would mean rediscovering all of them. The only changes
- * are: one `getBoundingClientRect` per wheel event instead of two, and a persistence
- * flush on unmount (see `useSceneViewportPersistence` for why writes are coalesced).
+ * Hydration must wait for a real panel size and stable world bounds; otherwise fit and
+ * focus are computed against placeholders. Wheel events read the container rect once,
+ * and pending viewport persistence flushes on unmount. Keep those invariants alongside
+ * the coordinate math rather than treating pan/zoom as independent offsets.
  *
  * `saveViewportState` / `restoreViewportState` live here rather than in
  * `useSceneViewportPersistence` because they are viewport math (they need

@@ -3,10 +3,9 @@
  * One rule's editor block — the shape the 低电量预警 and 设备离线 rules share: an 启用 toggle, the
  * rule's own knobs (the default slot), and a 作用范围 (设备 / 编队 multi-select + 标签 free text).
  *
- * Extracted because the two rules were two near-identical `<section>`s in `RulesView`, and the
- * 作用范围 block was copied verbatim — so a tweak to one drifted from the other. The knobs are the
- * only part that differs between rules, so they come in through the slot, which is handed a
- * `disabled` flag (true while saving *or* the rule is off) so a rule's inputs grey out together.
+ * Shared rule scope and enable controls stay in one block; only the rule-specific knobs
+ * belong to the slot. Its disabled flag combines saving with the rule's enabled state,
+ * so the whole rule consistently greys out.
  *
  * `scope` is a plain model object (not the wire `RuleScope`): 设备/编队 as id arrays, 标签 as comma
  * text. Empty across all three means whole-fleet; the three dimensions are a **union** (a vehicle

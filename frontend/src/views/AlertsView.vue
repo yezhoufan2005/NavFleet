@@ -1,13 +1,13 @@
 <script setup lang="ts">
 /**
- * 告警 — the live message list.
+ * Messages: the live list and its shared history filter frame.
  *
  * What this page owes the current console: severity buckets, a device filter, a search box,
  * message disposition, and pagination. It also keeps filter state in the URL, announces empty
  * results, and links each row to its device.
  *
  * Disposition is server-backed: it records who handled each occurrence, syncs across open consoles
- * over WebSocket, and is gated by the operator capability. A re-fired message starts unhandled,
+ * over WebSocket, and writes require effective `alerts:ack` plus a non-kiosk session. A re-fired message starts unhandled,
  * because a disposition belongs to one occurrence, not to the code itself.
  */
 import { computed, onMounted, ref, watch } from "vue";
@@ -44,13 +44,8 @@ import {
 import { ALERT_DISPOSITION_LABELS, type AlertDisposition, type Severity } from "@navfleet/shared";
 
 /**
- * The four `source` values the normalizer produces, in words.
- *
- * `source` has been computed and carried on every alert and read by nothing in
- * this front end — the previous console rendered it in the row footer
- * (`frontend/src/views/AlertsView.vue:16-21,226`). It answers a question the title cannot:
- * whether a row came off a vehicle's own report code or was derived by the rule engine,
- * which decides whether the vehicle or the platform is the thing to look at.
+ * Source labels distinguish device report codes from platform-derived rules, which tells
+ * the reader whether to inspect the device or the platform's rule configuration.
  *
  * A snapshot-sourced alert can carry any string (`lib/fleet/fleetNormalize.ts` defaults it to
  * `"snapshot"`), so unknown values fall through to the raw value rather than being hidden.
@@ -73,9 +68,9 @@ const disp = useAlertDisposition();
 const { notify } = useNotifications();
 
 /**
- * `alerts:ack` is the 处理消息 capability. Operator/admin presets hold it by default, and custom
- * roles can grant it. Viewers still read the list and see who handled a message; they do not see
- * mutation controls, and the backend enforces the same capability.
+ * Effective `alerts:ack`, not base role, controls mutation UI. Operator/admin presets
+ * include it; custom roles may grant it to non-kiosk viewers. Kiosk accounts and readers
+ * without the capability see disposition state but no mutation controls.
  */
 const canAck = computed(() => disp.canWrite());
 
@@ -104,10 +99,8 @@ const severity = computed<Severity[]>(() => {
     : [];
 });
 /**
- * 设备 is a **multi-select** now (消息 页 was single until the filter-polish sweep). The URL
- * keeps one `device` key, comma-joined, so a shareable link still carries the whole set:
- * `?device=agv-02,agv-07`. An empty list means 全部设备. `AlertHistoryPanel` parses the same
- * key the same way, so the history tab honours a multi-device link too.
+ * Device IDs are comma-joined in one `device` query key, so a shared link carries the
+ * whole selection. Empty means all devices; history parses the same key and selection.
  */
 const deviceFilter = computed(() => {
   const raw = readParam("device");
@@ -448,7 +441,7 @@ const ignoreSelected = async (): Promise<void> => {
 const claimOne = (alert: { deviceId: string; id: string }): void => {
   void disp.claim(alert.deviceId, alert.id);
 };
-/** Release one's own claim back to unhandled. */
+/** Release a claim as its owner or an administrator, subject to the shared guards. */
 const releaseOne = (alert: { deviceId: string; id: string }): void => {
   void disp.release(alert.deviceId, alert.id);
 };
@@ -507,7 +500,7 @@ const {
 );
 
 // Seed the disposition overlay when the page that displays it opens. Any role may read it; only
-// the actions are operator+. Between reads the WS stream keeps it live.
+// actions require effective `alerts:ack` and a non-kiosk session. WS events keep it live.
 onMounted(() => {
   void fleet.seedDispositions();
 });
@@ -692,8 +685,8 @@ onMounted(() => {
             :data-severity="alert.severity"
             :data-disposition="disp.dispositionOf(alert.deviceId, alert.id)"
           >
-            <!-- Select to ignore in bulk: ticking rows feeds 忽略选中 above. Operator+ only;
-               viewers never see it. -->
+            <!-- Selection feeds bulk ignore. Only non-kiosk capability holders see it;
+               shared guards disable messages they cannot currently ignore. -->
             <input
               v-if="canAck"
               type="checkbox"
@@ -756,9 +749,9 @@ onMounted(() => {
               </span>
             </div>
 
-            <!-- Per-row handling controls (operator+). The set shown depends on the state: 待处理
-               offers 我来处理 + 忽略; 处理中 offers 释放认领 to the claimant or an admin; 已忽略
-               offers 取消忽略. The backend enforces the same rules. -->
+            <!-- Non-kiosk capability holders can claim or ignore unhandled messages. The claimant
+               or an admin can release/ignore an investigation; the ignorer or an admin can cancel
+               an ignore, restoring any retained claim. Shared guards and the backend enforce this. -->
             <div
               v-if="canAck"
               class="flex shrink-0 gap-1"
@@ -838,10 +831,8 @@ onMounted(() => {
  * on a runtime severity, and Tailwind only sees literal strings. Every value is a token,
  * so this follows the theme — no `dark:` here and there should not be.
  *
- * the previous console tinted only the border (`alert-drawer.css:126-136`). Kept as a border tint here
- * too rather than promoted to a background: the row already sits on `surface-raised`
- * inside a list of siblings, and a filled row at three severities turns the page into a
- * colour chart. The border is enough to group them at a glance.
+ * A border tint groups severity without filling every row: sibling rows already use
+ * `surface-raised`, and three full severity backgrounds would overwhelm the list.
  */
 .alert-row[data-severity="critical"] {
   border-color: color-mix(in oklab, var(--color-critical) 45%, transparent);

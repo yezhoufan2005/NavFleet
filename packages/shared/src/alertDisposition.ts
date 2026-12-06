@@ -130,8 +130,8 @@ export const canRelease = (
   return null;
 };
 
-/** Ignore an unhandled message, or one's own investigation. The retained claim is restored
- *  when the ignorer (or an admin) cancels the ignore. Capability checks precede these guards. */
+/** Ignore an unhandled message, or an investigation owned by the actor (or any claim as admin).
+ *  Cancelling the ignore restores the retained claim. Capability checks precede these guards. */
 export const canIgnore = (
   state: DispositionState,
   actor: string,

@@ -15,22 +15,11 @@ import {
 import { MAX_NOTIFY_PER_QUERY } from "../persistence";
 
 /**
- * Outbound-notification read API. Both routes require `notify:read` on top of the
- * session gate: a send record names the endpoints an alert was pushed to, and the channel
- * overview says which are wired up — operational detail on the same footing as the audit trail.
- *
- * Since 1.6.1 the config is editable from the console (`PUT /notify/config`, `notify:write`) — the
- * same operator-domain config-write motion as the codebook and vehicles/formations. Endpoint
- * secrets still live in env; the file only records each channel's `urlEnv` variable name, so a
- * write never persists a credential.
- *
- * `GET /notify/log` — recent send records (newest first, capped server-side), filterable by
- * device / channel / status / time. `GET /notify/config` — the effective channels with secrets
- * redacted (`configured` says whether each channel's endpoint env is set; the URL is never
- * returned). `GET /notify/config/raw` + `PUT /notify/config` — the editable config (`notify:write`,
- * 1.6.1): the raw `{ channels, groups }` for the editor, and a validate-first whole-file write.
- * Endpoint secrets never enter this file — only their `urlEnv` variable *names* — so writing it is
- * operator-domain config, not command dispatch: the read-only red line holds.
+ * Notification records and effective-channel views require notify:read; they identify channels
+ * and configuration readiness without returning endpoint secrets. Raw configuration and whole-file
+ * writes require notify:write, validate before writing, and use ETag/If-Match merge protection.
+ * Only urlEnv names are persisted; credential-bearing values stay in the environment.
+ * This is deployment configuration, not vehicle command dispatch.
  */
 export const buildNotifyRouter = (
   notify: NotifyService,

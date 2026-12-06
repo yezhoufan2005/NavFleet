@@ -10,11 +10,9 @@ import OverviewView from "@/views/OverviewView.vue";
 import { useFleetStore } from "@/stores/fleet";
 
 /**
- * The overview page, which is the one page in the new IA with no the previous console counterpart.
- *
- * Its whole claim is "which few need me right now", so the cases below are mostly
- * about ordering and about not crying wolf: a healthy fleet has to say so in one line
- * rather than show forty rows nobody reads.
+ * Overview pins attention ordering and honest fleet-state summaries: healthy, missing
+ * and stale data must not be confused, and the bounded attention list must expose its
+ * relationship to the full device list.
  */
 enableAutoUnmount(afterEach);
 
@@ -80,8 +78,7 @@ describe("the counts", () => {
         [
           device(),
           device({ deviceId: "agv-02", online: false }),
-          // No fix: it counts against GPS coverage, which is the number the previous console's
-          // backend computed and no frontend ever read.
+          // A missing fix must count against GPS coverage, not disappear from its denominator.
           device({ deviceId: "agv-03", gps: null }),
         ],
         {
@@ -153,16 +150,8 @@ describe("the counts", () => {
 
 describe("where a tile's tone lives", () => {
   /**
-   * The rule that measuring arrived at, asserted so it cannot drift back.
-   *
-   * The number used to wear `text-warning-ink` / `text-critical-ink`. Manual review said
-   * «浅色模式数字颜色不清晰», and measuring found light mode had the *higher* contrast
-   * (10.59:1 and 11.05:1 against white). The defect was never contrast: `amber-800` and
-   * `rose-800` sit at L=0.37, where the hue is not identifiable, so the number read as
-   * "dark text" and the one thing the colour was there to say never arrived.
-   *
-   * So: text wears text colours, and a saturated mark beside it carries the state — the
-   * rule this project already follows on its charts.
+   * Numeric text stays in ink; saturated card marks carry status. Contrast alone does not
+   * guarantee that a dark status hue remains recognizable as warning or critical.
    */
   const seedWarningAndCritical = () =>
     store.ingestPayload(
@@ -383,9 +372,8 @@ describe("who needs attention", () => {
     expect(wrapper.find("button").text()).toContain("重试");
   });
   it("reserves the stat values rather than letting the cards resize", async () => {
-    // A placeholder of the wrong height does not remove the layout jump, it moves it to
-    // the moment the data lands — 13px per card in the previous console before this existed. The
-    // `value` variant is pinned to the same line box as the number it stands in for.
+    // The value placeholder reserves the same line box as the real number, so arrival
+    // cannot introduce a second layout jump.
     const wrapper = await mountPage();
     // One per tile, and the real number is not also rendered underneath it.
     expect(wrapper.findAll(".skeleton-value")).toHaveLength(3);

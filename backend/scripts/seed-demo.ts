@@ -1,25 +1,13 @@
 /**
- * Demo seed for the Mongo-backed objects the config files and the simulator cannot carry: the
- * people who work at the site (see `DEMO_USERS` — every kind of account the console treats
- * differently: admin, operators in and out of groups, a viewer managing accounts through a group,
- * a viewer reading the 外发 log, the kiosk wall, a never-signed-in new hire, a disabled leaver, a
- * locked outsider), custom roles (one granted to nobody), and the groups that bind them. It talks
- * to a *running backend* over the admin API (cookie session), not to Mongo directly — no password
- * hashing / schema coupling — so it works the same against dev.sh (in-memory, for the session) and
- * the full compose stack (durable). Idempotent: anything that already exists is left as-is.
- *
- * It also seeds the surrounding records as a side effect:
- *   - 会话记录: each active user signs in from each of their devices (real browser user-agents,
- *     office addresses) → one session per device.
- *   - 审计记录: user/role/group creation, the logins, and the deliberate lockout are all audited.
- *   - 已锁定 state: one account is locked by failed sign-ins from an address outside the office.
- *
- * The 30 days of history before today — shift sign-ins, claims and ignores, the odd password reset
- * or configuration change — come from the simulator's backfill (backend/sim), not from here.
- *
- *   SEED_BASE_URL   backend base (default http://127.0.0.1:3000; use the nginx edge for compose)
- *   ADMIN_USERNAME / ADMIN_PASSWORD   admin login (defaults match dev.sh's dev admin)
- *   SEED_DEMO_PASSWORD   override the shared demo-account password suffix
+ * Seed demo users, custom roles and groups through a running backend's capability-gated API.
+ * The roster includes admins, operators with/without grants, an operator managing lower-rank
+ * accounts through a group, read-only users with extra read grants, kiosk and inactive users.
+ * Works with the backend's actual memory or Mongo persistence mode; it does not choose that mode.
+ * Existing users/roles/groups are not duplicated, but reruns update contacts and disabled state,
+ * create fresh sessions/audit records and repeat the intentional lockout. Historical activity
+ * comes from simulator backfill over its configured window, not a fixed 30-day seed.
+ * SEED_BASE_URL selects the backend; ADMIN_USERNAME/ADMIN_PASSWORD authenticate the seed;
+ * SEED_DEMO_PASSWORD overrides the demo-account password suffix.
  */
 
 import { DEMO_DEVICES, LOCKOUT_DEVICE, SEED_SCRIPT_DEVICE, type DemoDevice } from "../sim/devices";
@@ -77,12 +65,16 @@ interface DemoUser {
   username: string;
   role: "admin" | "operator" | "viewer";
   displayName: string;
-  /** So the 外发 groups' `@user` references and scheduled reports resolve to someone. */
+  /**
+   * Email for username-recipient references and scheduled reports.
+   */
   email?: string;
   phone?: string;
   kiosk?: boolean;
   state: UserState;
-  /** One session per device on the 会话 pages; none for an account that has never signed in. */
+  /**
+   * One seeded session per listed device; none for never-signed-in accounts.
+   */
   devices: readonly DemoDevice[];
 }
 
@@ -91,7 +83,7 @@ const devicesOf = (username: string): readonly DemoDevice[] => DEMO_DEVICES[user
 // A plausible small-site roster. The protected bootstrap `admin` stays a deployment account; the
 // people below are who works here: a platform admin, two shift operators (claims and ignores in
 // the history are theirs, by shift — see sim/sink.ts `operatorAt`), a plain operator outside any
-// group, an IT colleague who manages accounts through a group, a dispatcher who may read the 外发
+// group, an IT colleague managing accounts through a group, a dispatcher reading notification
 // log, a read-only auditor, the wall display, a new hire who has not signed in yet, a leaver kept
 // disabled, and an outsourced account that locked itself out.
 const DEMO_USERS: DemoUser[] = [
@@ -131,7 +123,7 @@ const DEMO_USERS: DemoUser[] = [
   },
   {
     // An operator who manages accounts through a group: the hierarchy lets her manage viewers whose
-    // capabilities she holds herself, so 用户 shows her a mix of manageable and greyed rows.
+    // capabilities are contained in hers, so the user list mixes manageable and protected rows.
     username: "chenjing",
     role: "operator",
     displayName: "陈静 · IT 支持",
@@ -231,8 +223,8 @@ async function ensureUser(cookie: string, user: DemoUser): Promise<void> {
 
 const DEMO_ROLES: { name: string; capabilities: string[] }[] = [
   { name: "报码维护", capabilities: ["codebook:write"] },
-  // Write only: reading the 外发 page comes with it (notify:write implies notify:read), which is
-  // what 个人中心 shows as 「随「外发配置」附带」.
+  // notify:write implies notify:read; the account profile explains this
+  // as a capability inherited from the notification-configuration grant.
   { name: "外发值守", capabilities: ["notify:write"] },
   { name: "外发查看", capabilities: ["notify:read"] },
   { name: "审计查看", capabilities: ["audit:read"] },
@@ -325,9 +317,8 @@ async function ensureRolesAndGroups(cookie: string): Promise<void> {
 }
 
 /**
- * Log in as each active user from each of their devices → one 会话 row per device and a login
- * audit entry with its address and browser. Re-running adds a fresh session per device, as signing
- * in again would; the old ones expire on their own.
+ * Log each active demo user in from every listed client. Reruns create fresh sessions
+ * and login audit entries; prior sessions expire independently.
  */
 async function seedSessions(): Promise<void> {
   for (const user of DEMO_USERS) {

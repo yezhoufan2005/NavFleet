@@ -1,4 +1,4 @@
-<!-- PR 标题用 Conventional Commits，摘要写用户能感知的效果，例如：feat(alerts): 消息支持批量忽略。写法见 docs/conventions.md §10 -->
+<!-- PR 标题用 Conventional Commits，摘要写用户能感知的效果，例如：feat(alerts): 消息支持批量忽略。写法见 docs/development/conventions.md §10 -->
 
 ## 变更内容
 
@@ -19,7 +19,7 @@
 - [ ] `npm run check` 通过（与 CI 同一组门禁）
 - [ ] 涉及界面或接口的改动已跑 `npm run e2e`
 - [ ] 涉及部署或运行时行为的改动已用 `scripts/verify-stack.sh` 验证
-- [ ] 界面文案与注释符合 `docs/conventions.md`
+- [ ] 界面文案与注释符合 `docs/development/conventions.md`
 - [ ] 已更新相关文档
 
 ## 影响面与风险

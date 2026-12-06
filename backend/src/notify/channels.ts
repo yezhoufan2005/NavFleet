@@ -1,18 +1,8 @@
 /**
- * Per-channel message bodies for the outbound HTTP channels.
- *
- * Three channel types, three body shapes, all "POST one JSON": a generic webhook gets the
- * alert as a flat JSON object; 企业微信 and 钉钉 group-robot webhooks each get their documented
- * markdown envelope. The builders are **pure** (context in, body out) so they are unit-tested
- * without any network, and the one function that touches the wire (`sendToChannel`) only
- * resolves the endpoint from env and delegates to `postWithRetry`.
- *
- * **Secrets never appear here.** The endpoint URL (which for 企业微信/钉钉 embeds the bot key) is
- * read from the env var the channel names, at send time — never logged, never in a record.
- *
- * Security modes: 企业微信 and 钉钉 group robots that use the plain webhook URL (钉钉「自定义关键词」
- * or「IP 白名单」, 企业微信 key-in-URL) work as-is. 钉钉「加签」(per-request HMAC) needs a second
- * secret and is an extension — out of scope here, and noted so it is a decision, not a gap.
+ * Pure message builders for generic, WeCom and DingTalk HTTP channels. Keeping body construction
+ * separate from sendToChannel permits network-free tests; the sender delegates bounded retry.
+ * Endpoint values contain credentials and are supplied through environment names, not records.
+ * URL-based robot authentication is supported; DingTalk per-request HMAC signing is not implemented.
  */
 import { SEVERITY_LABELS, type NotifyChannelType, type Severity } from "@navfleet/shared";
 import { formatInstantInZone } from "../localTime";
@@ -79,13 +69,17 @@ export const buildWebhookBody = (context: NotifyAlertContext): Record<string, un
   ts: context.ts,
 });
 
-/** 企业微信 群机器人 markdown 消息。 */
+/**
+ * WeCom group-robot markdown envelope.
+ */
 export const buildWecomBody = (context: NotifyAlertContext): Record<string, unknown> => ({
   msgtype: "markdown",
   markdown: { content: markdownLines(context).join("\n") },
 });
 
-/** 钉钉 群机器人 markdown 消息。 */
+/**
+ * DingTalk group-robot markdown envelope.
+ */
 export const buildDingtalkBody = (context: NotifyAlertContext): Record<string, unknown> => ({
   msgtype: "markdown",
   markdown: {

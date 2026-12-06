@@ -15,9 +15,8 @@ export const toPublicUser = (user: UserRecord): PublicUser => ({
 
 /**
  * The bootstrap administrator (`ADMIN_USERNAME`) is a protected system account: it is seeded and
- * changed only out of band (env / bootstrap). No *other* account may demote, disable, delete, reset
- * or log it out through the user-management API — that keeps a debug/superuser entry the demo roles
- * cannot touch. The bootstrap admin itself is the one exception: signed in as itself it operates on
+ * protected from other accounts through the user-management API. No other account may demote,
+ * disable, delete, reset or log it out, even with a management grant. The bootstrap admin itself is the one exception: signed in as itself it operates on
  * its own row like any user (see `protectedMutationBlocked`). Compared case-insensitively, the same
  * way usernames are matched everywhere else.
  */
@@ -104,7 +103,7 @@ export class AuthService {
 
   /**
    * Seed the initial administrator from ADMIN_USERNAME/ADMIN_PASSWORD. Runs on
-   * startup and is idempotent: it upserts the admin's password so operators can
+   * startup: it refreshes the admin's credential and base role so operators can
    * rotate it via env. When ADMIN_PASSWORD is unset and no users exist yet, a
    * dev-only default is used and a prominent warning is logged.
    */
@@ -222,7 +221,7 @@ export class AuthService {
     return user?.enabled ? (user.email ?? null) : null;
   }
 
-  /** Record a successful login timestamp (best-effort). */
+  /** Persist the successful login timestamp; the login route awaits this write. */
   recordLogin(username: string): Promise<void> {
     return this.persistence.recordLogin(username, new Date().toISOString());
   }
@@ -278,9 +277,8 @@ export class AuthService {
   }
 
   /**
-   * End every session a user has except the one making the request (个人中心「下线其他设备」).
-   * Unlike `revokeAllSessions` the token version is left alone, which would end this device too;
-   * the per-request session check is what turns the other devices away.
+   * End every session except the requesting one. Keep tokenVersion unchanged, since a bump
+   * would invalidate the preserved session too; per-session checks revoke the others.
    */
   async revokeOtherSessions(username: string, keepSessionId: string): Promise<number> {
     const ended = await this.persistence.deleteSessionsExcept(username, keepSessionId);
@@ -289,9 +287,8 @@ export class AuthService {
   }
 
   /**
-   * A user editing their own 显示名 / 邮箱 / 手机 (个人中心). Role and enabled are not reachable
-   * from here — those stay with `users:manage`. Returns the stored record before and after, so
-   * the route can audit what changed; null when the account does not exist.
+   * Self-service profile fields only; role and enabled require users:manage. Return the stored
+   * before/after records for audit, or null when the account no longer exists.
    */
   async updateProfile(
     username: string,

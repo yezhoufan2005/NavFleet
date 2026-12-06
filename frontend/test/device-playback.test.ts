@@ -12,15 +12,9 @@ import { delayFor } from "@/composables/useHistoryPlayback";
 import { useFleetStore } from "@/stores/fleet";
 
 /**
- * The playback tab, mounted directly rather than through the device page — the tab
- * shell is `device-detail.test.ts`'s subject, and routing through it for every case
- * would test Reka's tab switching twenty times over.
- *
- * Most of these are about the previous console's dead ends rather than about playback, because
- * playback itself worked: it was reachable only by choosing the same vehicle a second
- * time, it opened empty, Enter did nothing in its inputs, a preset filled the boxes and
- * left you to press the button, `from > to` came back as "加载失败", and switching
- * device kept the old vehicle's samples playing under the new one's name.
+ * The playback tab is mounted directly; device-detail.test.ts covers its route shell.
+ * These cases pin arrival loading, Enter/preset queries, invalid-window feedback and
+ * resetting samples when the selected device changes, without repeatedly mounting navigation.
  */
 enableAutoUnmount(afterEach);
 
@@ -133,8 +127,7 @@ describe("the window", () => {
   };
 
   it("loads on arrival, over the last hour", async () => {
-    // the previous console opened empty and waited to be told what everyone already knew: which
-    // device (the route) and roughly when (recently).
+    // The route already identifies the device; arriving at playback should query its recent window.
     await mountPlayback();
 
     expect(getHistory).toHaveBeenCalledTimes(1);
@@ -158,9 +151,8 @@ describe("the window", () => {
   });
 
   it("sends no limit and asks for the window spread evenly", async () => {
-    // the previous console's 最大点数 input accepted 5000 and got 500: its min/max constrained
-    // nothing (no `<form>`) and the server clamps to `MAX_HISTORY_POINTS` regardless.
-    // `even` makes that cap cover the whole window instead of its newest minutes.
+    // Let MAX_HISTORY_POINTS bound the request. Even sampling spreads that cap over the
+    // complete window rather than returning only its newest minutes.
     await mountPlayback();
 
     expect(getHistory.mock.calls[0]![1]).not.toHaveProperty("limit");
@@ -205,8 +197,7 @@ describe("the window", () => {
   });
 
   it("queries straight away when a preset is picked", async () => {
-    // the previous console filled the two inputs and left the button unpressed, which reads as a
-    // control that did nothing.
+    // Choosing a preset is a query action, not merely an edit that needs another button press.
     const wrapper = await mountPlayback();
     getHistory.mockClear();
 
@@ -219,8 +210,7 @@ describe("the window", () => {
   });
 
   it("refuses a backwards window before asking the server", async () => {
-    // the previous console let it through and surfaced the 400 as "加载失败", which blames the
-    // backend for the operator's typo.
+    // Invalid user input needs a range explanation without issuing a doomed backend query.
     const wrapper = await mountPlayback();
     getHistory.mockClear();
 
@@ -406,7 +396,7 @@ describe("the map and the curve", () => {
     // `(0, "%")` — one form across 实时 / 回放 / 设备列表. It printed `77.0%` here and
     // `77 %` on the live tab for the same reading.
     expect(text).toContain("77%");
-    // `taskStatus: 2` — a bare `2` is what the previous console printed here. The row is 设备任务 now.
+    // taskStatus is decoded to its label, not displayed as a bare numeric enum.
     expect(text).not.toMatch(/设备任务\s*2/);
     expect(text).toContain("北区堆场");
   });
@@ -438,9 +428,8 @@ describe("the empty states", () => {
   });
 
   it("distinguishes a track with no pose from one with no map", async () => {
-    // the previous console's last branch covered both "nothing loaded yet" and "loaded but the scene
-    // is unknown", so a missing scene definition told you to press a button you had
-    // already pressed.
+    // Missing pose and missing scene definition are distinct results, neither a request
+    // to load a track that has already been fetched.
     getHistory.mockResolvedValue({
       deviceId: "agv-01",
       items: [sample(2), sample(5)],
@@ -465,8 +454,7 @@ describe("the empty states", () => {
 
 describe("changing device", () => {
   it("clears the previous vehicle's track instead of playing it on", async () => {
-    // the previous console had no watch on its picker: the old samples kept playing while the name,
-    // the trail key and the scene had already switched.
+    // A new device must not inherit samples under its new name, trail key or scene.
     vi.useFakeTimers();
     const wrapper = await mountPlayback();
     await button(wrapper, "播放")!.trigger("click");

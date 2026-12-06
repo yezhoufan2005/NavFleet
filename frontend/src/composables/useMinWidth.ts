@@ -1,8 +1,7 @@
 import { onScopeDispose, readonly, ref } from "vue";
 
 /**
- * Viewport scale, matching the current route structure §3.3 and the `--breakpoint-*`
- * tokens in `styles/ramp.css`.
+ * Behavioural viewport thresholds matching `--breakpoint-*` in `styles/ramp.css`.
  *
  * The two ends are a tablet and a wall display, not a phone: a fleet console is
  * used at a duty desk, on a tablet during a walk of the floor, and on a mounted
@@ -29,9 +28,8 @@ export type BreakpointName = keyof typeof BREAKPOINTS;
  * Reactive `min-width` test for one breakpoint. Returns a readonly ref that is
  * `true` while the viewport is at least that wide.
  *
- * The listener is torn down with the owning scope. The the previous console `useTheme` registered
- * a `matchMedia` listener and never removed it, which is harmless in a singleton
- * and wrong in something a component calls.
+ * The media listener is removed with the owning scope, so repeated component mounts
+ * cannot retain obsolete listeners.
  */
 export const useMinWidth = (name: BreakpointName) => {
   const query = `(min-width: ${BREAKPOINTS[name]}px)`;

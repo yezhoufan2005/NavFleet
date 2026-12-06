@@ -1,18 +1,14 @@
 #!/usr/bin/env python3
-"""生成设计系统预览页（docs/frontend-design-system-preview.html）。
+"""Generate the ignored docs/frontend-design-system-preview.html and frontend token CSS.
 
-为什么仍由脚本产出而不是手写 CSS：预览页与线上 `ramp.css`/`semantic.css` 由**同一份数据**
-生成，所以预览页里那张对比度审计审的就是线上真正用的值，两者结构上无法漂移；语义层深浅
-成对定义，**不可能漏 key**。色阶值本身现在是字面量（照 GitHub Primer 的 Light/Dark default
-取值，见下方 RAMPS/SEMANTIC 注释），不再由 oklch 公式推导。
+Preview and production ramp/semantic CSS use the same data so colour pairs cannot drift.
+Light/dark semantics are defined together; ramps use literal Primer values rather than
+interpolated colours. See docs/design/design-system.md for the design contract.
 
-模板用 __PLACEHOLDER__ 占位而不是 str.format：CSS 满是花括号，转义成 {{ }} 是上一版
-连续失败两次的原因。
+Named placeholders avoid str.format's conflicts with CSS braces. Generated HTML/CSS is
+passed through Prettier to keep output stable across generation and repository formatting.
 
-用法：
-    python3 docs/tools/gen-design-system-preview.py
-生成后会自动跑一次 prettier —— 替换进去的那几段（色阶、表格行）不可能天然符合 prettier 的
-换行规则，而 pre-commit 的 lint-staged 又会格式化它，不在这里定型就会来回颠。
+Usage: python3 docs/tools/gen-design-system-preview.py
 """
 
 import subprocess
@@ -20,27 +16,13 @@ from pathlib import Path
 
 ORDER = [25, 50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950]
 
-# ── 色阶层：直接采用 GitHub Primer 的实际取值，不再用 oklch 公式推导 ──────────────
-#
-# 为什么不再自己生成：过去用「明度阶梯 + 彩度向 500 收敛」的公式凑色阶，好处是均匀，
-# 坏处是它永远只是「像」某个成熟系统，深浅两端的表面/文字/边框始终对不齐真实产品的手感
-# —— 反复微调仍停在「差一点」。本轮按用户要求**照 GitHub Primer 重来**：浅色取 Light
-# default，深色取 **dark_dimmed（GitHub 外观里的「Soft dark / 暗淡」）**，色阶与语义值都取
-# Primer 的字面量（primer/primitives），语义层再把它们映射到本项目的 token 名。
-#
-# **slate 是一条跨主题的中性阶**：浅色端（25–300）是 Primer 浅色的 canvas/border 灰，
-# 深色端（600–950）是 Primer **dark_dimmed** 的 canvas/border（#22272e…#444c56，比 Dark
-# default 更柔、不是纯黑）。这行得通是因为语义层里浅色 surface/border 只引用浅端、深色只引用
-# 深端，两组步值**互不重叠**（见 tokens.test 的 border≠surface 判定，它比对的是引用的步名）。
-# 需要跨主题冲突的那些（正文/品牌/状态色）在 SEMANTIC 里直接写**字面量**，不走 slate。
-#
-# 一处必要的偏离：dark_dimmed 的 fg.muted/subtle 本就是低对比（在 canvas.overlay 上仅
-# ~3.3:1 / ~2.4:1），扛不住本项目「文字在最亮的深色表面 raised 上也要 ≥4.5」的审计。
-# 所以深色正文三级改用 dark_dimmed 的 gray.0/1/2（比 Primer 默认的 1/3/4 各提一档）——
-# 仍是 Primer 的真实取值，只是映射更亮，柔和观感来自 #22272e 系的**背景**而非压低文字。
-#
-# 其余 5 条（indigo/blue/amber/rose/zinc）现在只作预览页的参考色板 —— 语义层已改字面量，
-# 不再 var() 引用它们；保留是为了在预览页展示 Primer 的 accent/success/attention/danger 阶。
+# Primitive ramps use literal Primer values so surfaces, text and borders keep a consistent
+# reference palette. Slate combines light canvas/border steps with dark_dimmed dark steps;
+# light and dark surface/border references occupy separate ranges.
+# Text, brand and status semantics use literals where theme-specific values are needed.
+# Dark text uses brighter Primer greys so even the raised surface keeps readable contrast;
+# the soft appearance comes from the background, not from dimming text.
+# Other ramps remain reference swatches; semantics need not reference every primitive.
 RAMPS = [
     ("indigo", {25: "#f2f8ff", 50: "#ddf4ff", 100: "#b6e3ff", 200: "#80ccff",
                 300: "#54aeff", 400: "#218bff", 500: "#0969da", 600: "#0550ae",
@@ -69,86 +51,64 @@ RAMPS = [
 ]
 
 SEMANTIC = [
-    # 表面与边框走 slate 阶（var 引用）：浅色引浅端、深色引深端，两组步值不重叠，
-    # 所以 tokens.test 的 border≠surface（比对步名）恒成立。浅色＝Primer canvas.default/
-    # subtle/inset；深色＝dark_dimmed canvas.default(#22272e)/overlay(#2d333b)/inset(#1c2128)。
+    # Surface/border references use separate light and dark slate steps.
     ("surface", "slate-25", "slate-900"),
     ("surface-raised", "white", "slate-800"),
     ("surface-sunken", "slate-50", "slate-950"),
-    # 交互态填充（hover / 选中）：半透明中性，浮在任意表面上都成立，且与 sunken(表头)、
-    # raised(卡片) 都不同色 —— 修的正是用户点名的「表头和悬停行同色」那类组合错误。
+    # Translucent neutral hover differs from both the sunken header and raised card.
     ("surface-hover", "rgba(31, 35, 40, 0.06)", "rgba(144, 157, 171, 0.10)"),
-    # 正文三级写字面量。浅色＝Primer fg.default 与两级更柔的灰；深色用 dark_dimmed 的
-    # gray.0/1/2（见色阶层注释里的偏离说明）：subtle 落在最亮的 raised 上仍 ≥4.5。
+    # Literal text colours are checked even against the brightest dark raised surface.
     ("ink", "#1f2328", "#cdd9e5"),
     ("ink-muted", "#424a53", "#adbac7"),
     ("ink-subtle", "#59636e", "#909dab"),
     ("border", "slate-200", "slate-700"),  # border.default / dark_dimmed #444c56
     ("border-strong", "slate-300", "slate-600"),
-    # 更弱的分隔线（列表内的行线），比 border 更隐；不进 border≠surface 判定（只判 border/strong）。
+    # Recessive list separators are distinct from the border/surface inequality checks.
     ("border-muted", "#e4e8ec", "#373e47"),
-    # 遮罩：两主题同值的近黑，带透明度使用（压暗下层），不进 4.5:1 审计表。
+    # Shared near-black scrim is used with alpha, not audited as opaque text.
     ("scrim", "#010409", "#010409"),
-    # 焦点环：非文本 UI（WCAG 1.4.11 只要 3:1），不进 4.5:1 审计表。accent.emphasis / dark accent.fg
+    # Focus rings are non-text UI, outside the preview's 4.5:1 text-pair table.
     ("border-focus", "#0969da", "#539bf5"),
-    # 品牌＝GitHub accent（蓝）。实心用 emphasis（白字），链接/淡底文字用 fg。
-    # 深色 brand-ink 用 #58a6ff 而非 dark_dimmed 的 accent.fg(#539bf5)：正文内联链接会落在
-    # 最亮的深色表面 raised(#2d333b) 上，#539bf5 在那儿只有 4.47:1（axe 判 serious），#58a6ff 达 5.0。
+    # Brand uses accent blue: emphasis for white-on-solid, foreground for links/washes.
+    # Dark inline links need the brighter foreground to stay readable on raised surfaces.
     ("brand", "#0969da", "#316dca"),  # accent.emphasis / dark_dimmed accent.emphasis
     ("brand-hover", "#0550ae", "#4184e4"),
     ("brand-contrast", "#ffffff", "#ffffff"),
-    ("brand-ink", "#0969da", "#58a6ff"),  # accent.fg（链接）：深色用更亮的蓝，见下方说明
-    ("brand-wash", "#ddf4ff", "#212d40"),  # accent.subtle（深色实心化以过对比）
-    # notice＝同一支 accent 蓝（GitHub 的信息态即 accent）。
+    ("brand-ink", "#0969da", "#58a6ff"),  # accent foreground; dark links use brighter blue for raised-surface contrast.
+    ("brand-wash", "#ddf4ff", "#212d40"),  # accent wash; dark uses an opaque fill for predictable contrast.
+    # Notice shares accent blue; healthy status uses independent success green.
     ("notice", "#0969da", "#316dca"),
     ("notice-contrast", "#ffffff", "#ffffff"),
     ("notice-ink", "#0969da", "#58a6ff"),
     ("notice-wash", "#ddf4ff", "#212d40"),
-    # warning＝attention（金）。dark_dimmed 的 emphasis(#966600) 能扛白字（5.0:1），两主题白字。
+    # Attention emphasis supports white text in both themes.
     ("warning", "#9a6700", "#966600"),
     ("warning-contrast", "#ffffff", "#ffffff"),
     ("warning-ink", "#9a6700", "#c69026"),  # attention.fg
     ("warning-wash", "#fff8c5", "#2b2517"),
-    # critical＝danger（红）。红能扛白字，两主题 contrast 都用白。
+    # Danger emphasis supports white text in both themes.
     ("critical", "#cf222e", "#c93c37"),  # danger.emphasis / dark_dimmed danger.emphasis
     ("critical-contrast", "#ffffff", "#ffffff"),
-    ("critical-ink", "#d1242f", "#ff7b72"),  # 错误文字需要同时满足卡片与告警薄底的对比度
+    ("critical-ink", "#d1242f", "#ff7b72"),  # Error text must contrast on both cards and the critical wash.
     ("critical-wash", "#ffebe9", "#2e2124"),
-    # offline＝中性灰。深色实心用 gray.5(#545d68) 才扛得住白字。
+    # Offline uses neutral emphasis that preserves white-text contrast.
     ("offline", "#6e7781", "#545d68"),
     ("offline-contrast", "#ffffff", "#ffffff"),
     ("offline-ink", "#59636e", "#909dab"),
     ("offline-wash", "#eaeef2", "#2d333b"),
-    # success＝正常/健康态（GitHub success/green）。搭应用外壳时因无法判色而没把状态点写死成绿；
-    # 这次是应验收要求「正常」与「提示」分色：提示＝accent 蓝，正常＝success 绿，两者色相独立。
-    # 实心用 emphasis（白字 5:1 过线），淡底文字用 fg；深色取 dark_dimmed success。
+    # Success green separates healthy state from notice blue. Emphasis supports white
+    # text while foreground/wash pairs carry quieter status text.
     ("success", "#1a7f37", "#347d39"),
     ("success-contrast", "#ffffff", "#ffffff"),
     ("success-ink", "#1a7f37", "#57ab5a"),
     ("success-wash", "#dafbe1", "#132a1c"),
 ]
 
-# ---------------------------------------------------------------------------
-# 图表系列色（chart-1…8）
-# ---------------------------------------------------------------------------
-#
-# **刻意不从上面那 6 条 ramp 里取。** 分类色靠的是色相彼此可分，而这套 ramp 只有 4 条
-# 有彩色相（indigo / blue / amber / rose），凑 8 个系列必然出现"同色相两档"的配对 ——
-# 而同色相配对恰好是分类编码最不该有的东西：第 1 与第 5 条曲线看起来像同一条。
-# 所以系列色是独立的一层，与状态色分开（设计系统最初定语义层时就这么定了）。
-#
-# 取值来自 dataviz 技能的参考调色板（已文档化的 8 色分类板，含明暗两套），**并按
-# NavFleet 自己的表面重跑了校验器**（浅色 #ffffff、深色 slate-800 #384243，
-# 图表都画在 surface-raised 上）：
-#
-#   浅色：明度带 PASS · 彩度下限 PASS · CVD 最差相邻 ΔE 9.1 · 正常视觉最差相邻 ΔE 19.6
-#   深色：明度带 PASS · 彩度下限 PASS · CVD 最差相邻 ΔE 8.4 · 正常视觉最差相邻 ΔE 19.3
-#
-# 两套都是**对比度 WARN**（浅色 3 个槽、深色 4 个槽低于 3:1）。按该方法的"救济规则"，
-# 这不是可以忽略的警告，而是一条义务：组件必须同时提供可见标签或数据表视图。
-# TimeSeriesChart 因此内置了表格视图，不是附加功能。
-#
-# 槽位**顺序本身就是 CVD 安全机制**，不是审美选择 —— 不要重排。
+# Chart series colours are independent of status colours and primitive ramps: repeating
+# two shades of one hue would imply a relationship between unrelated categories.
+# Fixed slot order is part of colour-vision-deficiency separation, not a sorting choice.
+# Labels and data tables remain necessary reading channels; palette checks do not certify
+# the complete chart's accessibility. See docs/design/design-system.md.
 CHART = [
     ("chart-1", "#2a78d6", "#3987e5"),  # blue
     ("chart-2", "#eb6834", "#d95926"),  # orange
@@ -170,26 +130,15 @@ HEAT = [
     ("heat-4", "#216e39", "#39d353"),
 ]
 
-# 图表的坐标轴与网格。它们是**非文本 UI**，WCAG 1.4.11 要 3:1 而不是 4.5:1，所以不进
-# 下面那张按 4.5:1 判定的审计表 —— 混进去会用错的标准误报。
+# Chart frame tokens are not text; the 4.5:1 text-pair table does not audit them.
 CHART_FRAME = [
     ("chart-grid", "slate-200", "slate-700"),
     ("chart-axis", "slate-400", "slate-500"),
 ]
 
-# ---------------------------------------------------------------------------
-# 地图表面
-# ---------------------------------------------------------------------------
-#
-# 这 6 个 `ros-*` 是**原值搬迁**，不是重新取色。理由有两条，都不是省事：
-#
-# 1. 设计系统定语义层时就定了"沿用现有 6 个"。它们是对着点云栅格与 lanelet 叠加层手调出来
-#    的 —— canvas 与 free 之间那一点点明度差，决定的是"可通行区域"看不看得出来。
-# 2. **改这几个值是对地图外观的改动，而当时地图还不在屏幕上。** 在看不见渲染结果的
-#    情况下重取一遍，跟搭应用外壳时那个"写死成绿色的状态点"是同一类错误：无法判断，就不该定。
-#
-# 与 CHART 一样是字面量而非 ramp token，还有一个具体原因：点云栅格化是往 ImageData 里
-# 逐像素写值，zrender 与 canvas 都自己解析颜色，两者都不认识 oklch。
+# Map surfaces are literal colours because point-cloud ImageData needs resolved channels.
+# Canvas/free/lanelet relationships affect map interpretation, so colour changes require
+# reviewing the actual map rather than treating this table as an isolated palette.
 MAP = [
     ("ros-canvas", "#e9eef4", "#071119"),
     ("ros-free", "#c4cfdc", "#8c9498"),
@@ -197,54 +146,36 @@ MAP = [
     ("ros-lanelet-line", "rgba(37, 99, 235, 0.55)", "rgba(133, 214, 255, 0.5)"),
     ("ros-lanelet-center", "rgba(30, 41, 59, 0.32)", "rgba(255, 255, 255, 0.28)"),
     ("ros-link", "rgba(30, 41, 59, 0.5)", "rgba(255, 255, 255, 0.72)"),
-    # 点云的两个类别色。深色两个是从旧前端原值搬来的；浅色那一对是后来新定的 —— 现在地图
-    # 真在屏幕上，才判得了。**四组都过机检**，判定见
-    # check-map-contrast.mjs：它们总是带 alpha 画的，所以按真实 alpha 合成到 ros-canvas
-    # 上再判，并且 obstacle 与 floor 之间也要够分（混淆"撞得到"和"开得过"才是真失效）。
+    # Point-cloud classes are checked after compositing their actual theme alpha over
+    # ros-canvas, including obstacle/floor separation: they encode collision vs traversability.
     ("ros-cloud-obstacle", "#123a52", "#b6edff"),
     ("ros-cloud-floor", "#5a6b7a", "#6c8494"),
-    # 激光定位修正点（ros-lidar）：一支紫，刻意不在四个状态色相里，读作「第二种定位」而非
-    # 「一种状态」——融合定位用的是品牌蓝，两者若同色就分不开。由 check-map-contrast.mjs
-    # 对着 ros-canvas 核对对比度；深色用更亮的紫。
+    # Violet distinguishes lidar localization from fused brand-blue position, not a status.
+    # check-map-contrast.mjs verifies it against the canvas in both themes.
     ("ros-lidar", "#7c3aed", "#a371f7"),
 ]
 
-# 点云两个类别色的 alpha 下限。**不是颜色，所以不带 --color- 前缀。**
-#
-# 为什么 alpha 必须跟着主题走：一层半透明的浅色洗在近黑底上读得很清楚，同样 64% 的
-# 不透明度洗在近白底上**无论取什么颜色都到不了 3:1** —— 剩下 36% 透出来的画布本身就把
-# 亮度垫在了 3:1 允许的上限之上。这不是挑色挑得不好，是 alpha 定死了上限。
-# 这条是机检算出来的：浅色第一版按 164 试，三组全 FAIL，且代数上无解。
+# Alpha is not a colour token. Obstacle opacity must vary by theme because a translucent
+# foreground over a bright canvas can have a contrast ceiling independent of hue.
+# check-map-contrast.mjs reads these exact alphas and tests the composited class colours.
 MAP_CLOUD_ALPHA = [
     ("ros-cloud-obstacle-alpha", 220, 164),
     ("ros-cloud-floor-alpha", 82, 82),
 ]
 
-# 网格与比例尺是设计系统语义层承诺要补的两个，取自 ramp（与 chart-grid / chart-axis 同源）。
-# 它们画在 ros-canvas 上而不是在语义表面上，所以不在下面那张审计表的覆盖范围内 ——
-# 改用 docs/tools/check-map-contrast.mjs 单独机检，两者判定标准不同（比例尺是内容，按
-# WCAG 1.4.11 的 3:1；网格是装饰参考线，只保 1.3:1 的可见性下限，理由见该脚本文件头）。
-#
-# 实测（该脚本输出，GitHub Primer / dark_dimmed 取值后重算）：grid 浅 1.72:1 / 深 2.85:1，
-# scale 浅 5.73:1 / 深 9.47:1。深色网格用 slate-600（dark_dimmed #545d68），在软深底
-# canvas(#071119) 上清晰可见且远过 1.3 下限。
-# **这条是机检抓出来的，不是看出来的。**
+# Map grid and scale reference the primitive ramp but render on ros-canvas, not a semantic
+# text surface. check-map-contrast.mjs uses separate thresholds: scale is content at 3:1;
+# the decorative grid has a 1.3:1 visibility floor rather than a claimed WCAG text requirement.
 MAP_FRAME = [
     ("map-grid", "slate-300", "slate-600"),
     ("map-scale", "slate-600", "slate-300"),
 ]
 
 PAIRS = [
-    # 文本 × 表面的组合，穷举而非挑几组。原先只审了四组，漏掉的正是搭应用外壳时 axe 抓到的
-    # 那一组：深色下 ink-subtle 落在 surface-raised 上只有 4.06:1。漏的原因很具体 ——
-    # 深色 surface-raised(slate-800) 比 surface(slate-900) **更亮**，所以"在 surface 上
-    # 够用"推不出"在 raised 上也够用"，而占位卡、下拉菜单、抽屉全都是 raised。
-    #
-    # 少一组：**ink-subtle × surface-sunken 在浅色下只有 4.43:1，是禁用组合**。它过不去
-    # 的原因是结构性的：浅色 ink-subtle 必须明显浅于 ink-muted(slate-700)，而 slate-600
-    # 在任何比 slate-25 更暗的底上都不够 4.5。色阶里没有 650 这一档，而插一档会改变
-    # chroma() 的索引距离、连带动到所有深色端的彩度 —— 代价远大于收益。
-    # 所以规则是：**凹陷区上的文字至少用 ink-muted**，见 frontend-design-system.md §2.5。
+    # Enumerate supported text/surface pairs: passing on surface alone does not imply
+    # passing on the brighter dark raised surface used by cards, menus and drawers.
+    # Sunken areas require at least ink-muted; ink-subtle/sunken is intentionally excluded.
+    # See docs/design/design-system.md for that usage constraint.
     ("ink", "surface", "正文"),
     ("ink", "surface-raised", "卡片上的正文"),
     ("ink", "surface-sunken", "凹陷区上的正文"),
@@ -292,7 +223,7 @@ SPACING_STEPS = (1, 2, 3, 4, 5, 6, 8, 10, 12, 16)
 
 
 def _is_literal(value):
-    """字面值（hex / rgb / oklch）直接输出；否则当作 ramp token 走 var()。"""
+    """Emit literal CSS colours directly; other values reference primitive tokens."""
     return value.startswith(("#", "rgb", "oklch", "hsl"))
 
 
@@ -312,27 +243,27 @@ def ramp_css():
 
 
 def semantic_css(index):
-    """语义层 + 图表层 + 地图层。表面/边框走 ramp（var 引用），文字/品牌/状态色写字面量。"""
+    """Semantic, chart and map layers: shared ramp references plus theme-specific literals."""
     lines = [_color_decl(r[0], r[index]) for r in SEMANTIC]
     lines.append("")
-    lines.append("    /* 图表：系列色为字面值，坐标轴/网格取自 ramp。 */")
+    lines.append("    /* Literal chart-series colours; axis/grid colours come from the primitive ramp. */")
     lines += [f"    --color-{r[0]}: {r[index]};" for r in CHART]
     lines += [f"    --color-{r[0]}: var(--color-{r[index]});" for r in CHART_FRAME]
     lines.append("")
-    lines.append("    /* 消息史热力图顺序色阶，由低到高。 */")
+    lines.append("    /* Sequential history-heatmap colours, low to high. */")
     lines += [_color_decl(r[0], r[index]) for r in HEAT]
     lines.append("")
-    lines.append("    /* 地图：ros-* 为原值搬迁的字面值，网格/比例尺取自 ramp。 */")
+    lines.append("    /* Literal ROS map colours; grid/scale colours come from the primitive ramp. */")
     lines += [f"    --color-{r[0]}: {r[index]};" for r in MAP]
     lines += [f"    --color-{r[0]}: var(--color-{r[index]});" for r in MAP_FRAME]
     lines.append("")
-    lines.append("    /* 点云 alpha 下限：不是颜色，所以不带 --color- 前缀。 */")
+    lines.append("    /* Point-cloud alpha floors are not colours and intentionally omit the --color- prefix. */")
     lines += [f"    --{r[0]}: {r[index]};" for r in MAP_CLOUD_ALPHA]
     return "\n".join(lines)
 
 
 def chart_chips():
-    """系列色的色板。值随主题切换，所以用 token 而不是写死那一列。"""
+    """Series swatches use semantic tokens so the preview follows theme changes."""
     return "".join(
         f'<i style="background: var(--color-{name})" title="{name}">'
         f"<em>{index}</em></i>"
@@ -341,7 +272,7 @@ def chart_chips():
 
 
 def map_chips():
-    """地图表面。画在 ros-canvas 上，所以整条带子先铺上它自己的底。"""
+    """Map swatches sit on ros-canvas, the surface they actually render against."""
     return "".join(
         f'<i style="background: var(--color-{name})" title="{name}">'
         f"<em>{name.replace('ros-', '').replace('map-', '')}</em></i>"
@@ -454,9 +385,7 @@ def main():
 
 
 
-# ── 同一份数据也生成 frontend 的真实 token ──────────────────────────────
-# 预览页与实际代码由同一处数据产出，所以预览页里那 14 组对比度审计审的就是线上
-# 真正用的值 —— 两者结构上无法漂移。
+# Production CSS and preview colours are generated from the same source data.
 
 STYLES = HERE.parent.parent / "frontend" / "src" / "styles"
 
@@ -465,26 +394,23 @@ TYPE_CSS = "\n".join(
 )
 WALL_CSS = "\n".join(f"  --text-{k}: {px}px;" for k, px, _ in WALL_SCALE)
 
-RAMP_FILE = '''/* 由 docs/tools/gen-design-system-preview.py 生成，不要手改。 */
+RAMP_FILE = '''/* Generated by docs/tools/gen-design-system-preview.py; edit the generator, not these tokens. */
 
 /*
- * 原始层：与主题无关的刻度。进 @theme 所以 Tailwind 为它们生成工具类
- * （bg-indigo-600 / text-lg / p-4 / rounded-md / shadow-raised / ease-standard / 3xl:）。
- *
- * 色阶取 GitHub Primer（Light default 的浅端灰 + Dark default 的深端 canvas/border）的
- * 字面量 hex，不再用 oklch 公式。感知是否均匀不再是这层的目标——目标是照抄成熟系统的手感；
- * 而「明度差不等于 WCAG 亮度比达标」这条老教训仍然成立，所以语义层的前景/背景配对必须单独
- * 验证，见 docs/frontend-design-system-preview.html 里那张实时算出的对比度审计。
+ * Theme-independent primitives live in @theme so Tailwind can generate utilities.
+ * Colour ramps use literal GitHub Primer values, not an interpolation formula.
+ * A perceptual lightness step does not guarantee a WCAG luminance ratio: semantic
+ * foreground/background pairs need separate validation. See docs/design/design-system.md.
  */
 @theme {
 __RAMPS__
 
   --color-white: oklch(1 0 0);
 
-  /* 字阶：基准 14px 而非 16px —— 这是控制台密度，不是文章。 */
+  /* A 14px base suits console density rather than long-form reading. */
 __TYPE__
 
-  /* 大屏字阶：仅在 wall 断点下使用，按"两米外可读"设计。 */
+  /* Wall type scale is reserved for the wall breakpoint and distance reading. */
 __WALL__
 
   --spacing: 4px;
@@ -499,12 +425,12 @@ __WALL__
   --shadow-drawer: 0 0 0 1px oklch(0.2 0.02 205 / 0.08), -12px 0 32px oklch(0.2 0.02 205 / 0.14);
   --shadow-modal: 0 8px 20px oklch(0.2 0.02 205 / 0.14), 0 32px 64px oklch(0.2 0.02 205 / 0.18);
 
-  /* 状态切换 / 进场 / 出场三类，用途不同不能共用一条。 */
+  /* State changes, entrance and exit use different motion curves. */
   --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
   --ease-entrance: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-exit: cubic-bezier(0.4, 0, 1, 1);
 
-  /* 断点：两端是平板与墙面看板，不是手机。 */
+  /* Breakpoints span tablet consoles through wall displays. */
   --breakpoint-md: 768px;
   --breakpoint-lg: 1024px;
   --breakpoint-xl: 1280px;
@@ -517,32 +443,26 @@ __WALL__
 }
 '''
 
-SEMANTIC_FILE = '''/* 由 docs/tools/gen-design-system-preview.py 生成，不要手改。 */
+SEMANTIC_FILE = '''/* Generated by docs/tools/gen-design-system-preview.py; edit the generator, not these tokens. */
 
 /*
- * 语义层。三条必须记住的规则：
- *
- * 1. 进 @theme 但**绝不能加 inline**。inline 会把值嵌进工具类
- *    （.bg-surface { background: var(--color-slate-25) }），于是下面两个覆盖块就失效了。
- *    不加 inline 时工具类引用的是 token 本身，主题覆盖才生效 —— 写错的症状是
- *    「深色主题下颜色完全不切换」。
- * 2. 深浅两套必须列出**同一组 token**。漏一个的表现是该处在深色下继续用浅色值。
- *    这两个块由脚本从同一份成对数据生成，所以结构上不可能漏。
- * 3. 绝大多数场景**不该用 dark: 前缀** —— 语义 token 已经把主题差异吸收掉了，
- *    写 dark: 说明该处漏了 token。
+ * Semantic tokens must stay in @theme without inline: utilities need to reference the
+ * semantic variable itself so theme overrides remain effective. Light and dark must
+ * define identical token sets, generated from paired data. Components should consume
+ * these tokens rather than reproduce theme differences with dark: utilities.
  */
 @theme {
 __LIGHT__
 }
 
-/* 跟随系统：未标记 data-theme 的默认态。 */
+/* Follow the system unless light mode was explicitly selected. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
 __DARK__
   }
 }
 
-/* 显式选深色，优先于系统偏好。 */
+/* Explicit dark mode overrides the system preference. */
 :root[data-theme="dark"] {
 __DARK__
 }

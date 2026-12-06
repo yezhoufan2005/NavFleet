@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * 部署 / 设备 — the device-override editor (admin; split out of the 设备接入 onboarding page).
+ * Device overrides within the deployment section, gated by `vehicles:write`.
  * Turns hand-editing `config-runtime/vehicles.json` on the server into a UI operation:
  * edit → validate → PUT → the backend writes atomically and hot-reloads. Writing config is
  * operator-domain, **not** vehicle control — the read-only red line (no command dispatch) holds.

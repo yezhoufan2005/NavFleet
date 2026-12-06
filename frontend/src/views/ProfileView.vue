@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * 个人中心 — the one authenticated-but-not-admin page (viewer+, no `roles`).
+ * Personal account page, available to every authenticated user without an extra capability.
  *
  * What a person needs to know and manage about their own account, top-down:
  * - 账户: who they are (display name, username, role) and their contact fields, which they may

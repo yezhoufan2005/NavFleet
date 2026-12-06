@@ -6,12 +6,9 @@ import { topicPatternProblem } from "./topics";
 const ENV_FILENAMES = [".env.local", ".env"];
 
 /**
- * The most rows a single `GET /api/alerts` may ask for through its `limit` param — the default
- * page is `MAX_ALERTS_PER_QUERY` (persistence), this is the hard ceiling a caller can raise it to.
- * 设备消息史 asks for up to 1000 over a 30-day window, 消息·消息史 for up to 10000; past this a
- * time window narrows the period instead, because one unbounded read is not a history browser.
- * Lives here (not in persistence) so the request schema can read it without importing the Mongo
- * layer — the same reason `maxHistoryPoints` is config, not a persistence constant.
+ * Hard ceiling for an alert list request, separate from the default 500-row page.
+ * Time bounds let callers reach older periods without an unbounded response. Kept outside
+ * the persistence module so request validation does not import MongoDB.
  */
 export const MAX_ALERTS_QUERY_LIMIT = 10_000;
 
@@ -176,13 +173,10 @@ const configSchema = z.object({
   MQTT_URL: envStr("mqtt://127.0.0.1:1883"),
   MQTT_USERNAME: envStr(""),
   MQTT_PASSWORD: envStr(""),
-  // MQTT over TLS: only consulted when MQTT_URL is a TLS scheme (mqtts:// / tls://
-  // / wss://). MQTT_CA_FILE points at a PEM the client should trust in addition to
-  // the system store — set it when the broker uses a private / self-signed CA, so
-  // the default `rejectUnauthorized: true` still holds. Leaving it empty with a
-  // public-CA broker just uses the system trust store. MQTT_TLS_REJECT_UNAUTHORIZED
-  // is an escape hatch for a lab with an untrusted cert; it defaults to true and
-  // should stay true anywhere real.
+  // TLS schemes only: MQTT_CA_FILE supplies an explicit PEM CA bundle, replacing Node's
+  // default CA list rather than extending it. Leave it empty to use default trust for a
+  // public-CA broker; include every required CA when supplying a private bundle.
+  // Keep certificate verification enabled outside a disposable lab.
   MQTT_CA_FILE: envStr(""),
   MQTT_TLS_REJECT_UNAUTHORIZED: envBool(true),
   MQTT_CLIENT_ID: z

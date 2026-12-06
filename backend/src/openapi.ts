@@ -110,23 +110,12 @@ const errorSchema = {
 } as const;
 
 /**
- * The API version reported by `/openapi.json`, read from the repository manifest
- * rather than written out here.
- *
- * It was hardcoded `0.1.0` and had been wrong since the first release — a third
- * version number nobody would think to update, in the one place a client actually
- * reads it from. The **root** manifest is the source of truth: that is the version
- * release-please tags and the GHCR image carries, whereas the workspace manifests
- * only follow a major by hand (see CONTRIBUTING). Reading the root one means the
- * API version cannot depend on someone remembering.
- *
- * Read with `fs` rather than `import`/`require`: a static import of a file above
- * `rootDir: "src"` breaks the build layout, and `require()` is banned by lint.
- * `src/openapi.ts` and `dist/openapi.js` sit at the same depth under `backend/`,
- * so `../../package.json` resolves to the repo root from both, and the runtime
- * image stage copies that file to `/app/package.json`. The fallback exists so a
- * missing manifest degrades to an obviously-unset value instead of throwing at
- * import time.
+ * Read a manifest version relative to __dirname; missing/unreadable manifests fall back to 0.0.0.
+ * Source execution finds the repository root this way. The production bundle is dist/index.js,
+ * and the runtime Dockerfile does not copy a root manifest, so do not assume a published image
+ * exposes its release version through this lookup. Deployment verification must check that
+ * separately; this fallback is metadata behavior, not an API compatibility guarantee.
+ * Use fs rather than a static import to avoid extending the TypeScript build root.
  */
 const apiVersion = ((): string => {
   try {
@@ -145,7 +134,7 @@ export const openApiDocument = {
     version: apiVersion,
     description:
       "AGV/智能车队实时监控后端。只读监控范围：设备/编队快照、历史轨迹、告警、场景地图，" +
-      "以及登录鉴权与可观测性探针。除公开探针外，接口需 httpOnly Cookie 会话。",
+      "以及登录鉴权与可观测性探针。认证接口位于 /api/auth；业务位于 /api/v1（兼容 /api）。业务与文档可用 httpOnly access Cookie 或 Bearer access token，公开探针无需认证；写操作按有效能力检查。",
   },
   servers: [{ url: "/", description: "Same-origin (behind nginx)" }],
   tags: [
@@ -157,9 +146,9 @@ export const openApiDocument = {
     { name: "codebook", description: "报码字典" },
     { name: "ops", description: "健康探针与指标" },
     { name: "debug", description: "调试注入（受限）" },
-    { name: "users", description: "用户管理（需 admin）" },
-    { name: "audit", description: "审计日志（需 admin）" },
-    { name: "notify", description: "消息外发：发送记录与生效渠道（需 admin）" },
+    { name: "users", description: "用户管理（需 users:manage）" },
+    { name: "audit", description: "审计日志（需 audit:read）" },
+    { name: "notify", description: "消息外发：发送记录与生效渠道（需 notify:read）" },
     {
       name: "config",
       description: "控制台可编辑的配置文件（读 + 校验后整份写入，带版本防并发覆盖）",
@@ -172,7 +161,8 @@ export const openApiDocument = {
         type: "apiKey",
         in: "cookie",
         name: "access_token",
-        description: "登录后由服务端下发的 httpOnly access token cookie。",
+        description:
+          "登录后由服务端下发的 httpOnly access token Cookie；运行时也接受 Authorization: Bearer access token。Cookie 存在时优先使用 Cookie。",
       },
     },
     schemas: {
@@ -312,7 +302,7 @@ export const openApiDocument = {
       },
       NotifySendRecord: {
         type: "object",
-        description: "一条告警外发记录",
+        description: "一条消息外发记录；历史演示回填的记录为策略模拟，不证明真实网络投递",
         properties: {
           ts: { type: "string", format: "date-time" },
           eventKey: { type: "string" },
@@ -408,7 +398,7 @@ export const openApiDocument = {
       AlertStatsReport: {
         type: "object",
         description:
-          "告警统计（服务端聚合，不受 /alerts 的 500 条上限约束）。" +
+          "消息统计（服务端聚合，不受 /alerts 默认 500 条、硬上限 10000 条的列表分页约束）。" +
           "available:false 表示该部署无 Mongo、无历史可聚合——其余字段是零值而非'确无告警'。",
         properties: {
           total: { type: "number" },
@@ -571,7 +561,7 @@ const usernamePath = { name: "username", in: "path", required: true, schema: { t
 const listCap = {
   truncated: {
     type: "boolean",
-    description: "还有更早的匹配记录超出服务端单次上限（只返回了最近的 limit 条）",
+    description: "返回数已达到 limit，可能还有更早的匹配记录；不是额外记录存在的证明",
   },
   limit: { type: "integer", description: "服务端单次查询上限（truncated 时给出）" },
 };
@@ -638,12 +628,12 @@ const ifMatchParameter = {
   in: "header",
   required: false,
   description:
-    "读到的 ETag。带上时，若他人已改过文件：两人改的是不同条目则自动合并，改了同一条目则 409 config_conflict、不写入。不带则直接整份覆盖。",
+    "读到的 ETag。版本已变且基线仍可用时三方合并：不同单元或同样修改可以合并，同单元不同修改或基线丢失返回 409 config_conflict。不带或用 * 则不做版本保护。",
   schema: { type: "string" },
 };
 const configWriteConflict = {
   description:
-    "未写入：config_conflict（他人在编辑期间改了同一条目，需刷新后重新编辑）、config_not_applied（校验通过但与其余配置一起生效失败，已回滚；detail 为原因），或 vehicle_in_use / formation_in_use / scene_in_use（要删除的车辆、编队、场景仍被编队、规则或外发范围、车辆引用；detail 列出引用方）",
+    "未写入：config_conflict（同一单元改成不同内容或合并基线不可用，需刷新后重新编辑）、config_not_applied（校验通过但与其余配置一起生效失败，已回滚；detail 为原因），或 vehicle_in_use / formation_in_use / scene_in_use（要删除的车辆、编队、场景仍被编队、规则或外发范围、车辆引用；detail 列出引用方）",
   content: { "application/json": { schema: { $ref: "#/components/schemas/Error" } } },
 };
 const jsonObject = { type: "object", additionalProperties: true } as const;
@@ -821,7 +811,8 @@ const [rbacGroups, rbacGroup] = rbacOperations({
     get: {
       tags: ["ops"],
       summary: "就绪探针（公开）",
-      description: "store 就绪返回 200；Mongo/MQTT 断开时仍 200 并置 degraded=true。",
+      description:
+        "store 未就绪为 503；store 就绪为 200。checks 包含 store/mongo/mqtt/config，依赖断开或配置回退会置 degraded=true，200 不证明全部依赖健康。",
       security: [],
       responses: { "200": ok("就绪"), "503": ok("未就绪") },
     },
@@ -829,7 +820,7 @@ const [rbacGroups, rbacGroup] = rbacOperations({
   "/metrics": {
     get: {
       tags: ["ops"],
-      summary: "Prometheus 指标（公开，可由 METRICS_ENABLED 关闭）",
+      summary: "Prometheus 指标（后端未鉴权，边缘不代理；可由 METRICS_ENABLED 关闭）",
       security: [],
       responses: {
         "200": {
@@ -951,7 +942,8 @@ const [rbacGroups, rbacGroup] = rbacOperations({
     },
     patch: {
       tags: ["auth"],
-      summary: "个人中心：修改本人的显示名 / 邮箱 / 手机（角色与启用仍只能由管理员改）",
+      summary:
+        "个人中心：修改本人的显示名 / 邮箱 / 手机（角色与启用修改仍需 users:manage，并受层级及保护规则限制）",
       requestBody: {
         required: true,
         content: { "application/json": { schema: fromValidator(profileUpdateSchema) } },
@@ -1225,7 +1217,7 @@ const [rbacGroups, rbacGroup] = rbacOperations({
         "401": unauthorized,
         "403": dispositionForbidden,
         "404": notFound,
-        // 乐观锁版本冲突，或已被他人认领 / 已忽略 / 已清除。
+        // Optimistic version conflict, or already claimed, ignored or cleared.
         "409": dispositionConflict,
         ...apiWideResponses,
       },
@@ -1499,7 +1491,7 @@ const [rbacGroups, rbacGroup] = rbacOperations({
       },
       responses: {
         "200": { ...ok("合并后的报码列表"), headers: etagHeader },
-        // 校验失败（非法码表）。
+        // Invalid codebook validation response.
         "400": badRequest,
         "401": unauthorized,
         "403": forbidden,
@@ -1587,7 +1579,8 @@ const [rbacGroups, rbacGroup] = rbacOperations({
   "/api/v1/debug/ingest": {
     post: {
       tags: ["debug"],
-      summary: "调试注入遥测（需 admin，且 DEBUG_INGEST_ENABLED=true，否则 404）",
+      summary:
+        "调试注入遥测（需 debug:ingest，且 DEBUG_INGEST_ENABLED=true；关闭时 404，生产开启会拒绝启动）",
       requestBody: {
         required: true,
         content: { "application/json": { schema: fromValidator(ingestBodySchema) } },
@@ -1608,7 +1601,7 @@ const [rbacGroups, rbacGroup] = rbacOperations({
   "/api/v1/users": {
     get: {
       tags: ["users"],
-      summary: "列出用户（需 admin）",
+      summary: "列出用户（需 users:manage）",
       responses: {
         "200": {
           description: "用户列表",
@@ -1630,7 +1623,7 @@ const [rbacGroups, rbacGroup] = rbacOperations({
     },
     post: {
       tags: ["users"],
-      summary: "创建用户（需 admin）",
+      summary: "创建用户（需 users:manage）",
       requestBody: {
         required: true,
         content: { "application/json": { schema: fromValidator(createUserSchema) } },
@@ -1648,7 +1641,7 @@ const [rbacGroups, rbacGroup] = rbacOperations({
   "/api/v1/users/{username}": {
     get: {
       tags: ["users"],
-      summary: "获取单个用户（需 admin）",
+      summary: "获取单个用户（需 users:manage）",
       parameters: [usernamePath],
       responses: {
         "200": ok("用户", "AdminUserView", "user"),
@@ -1660,7 +1653,7 @@ const [rbacGroups, rbacGroup] = rbacOperations({
     },
     patch: {
       tags: ["users"],
-      summary: "更新用户角色/资料/启禁用（需 admin；改角色或禁用会使已签发 token 立即失效）",
+      summary: "更新用户角色/资料/启禁用（需 users:manage；改角色或禁用会使已签发 token 立即失效）",
       parameters: [usernamePath],
       requestBody: {
         required: true,
@@ -1678,7 +1671,7 @@ const [rbacGroups, rbacGroup] = rbacOperations({
     },
     delete: {
       tags: ["users"],
-      summary: "删除用户（需 admin；受锁死防护约束）",
+      summary: "删除用户（需 users:manage；受锁死防护约束）",
       parameters: [usernamePath],
       responses: {
         "204": { description: "已删除" },
@@ -1693,7 +1686,7 @@ const [rbacGroups, rbacGroup] = rbacOperations({
   "/api/v1/users/{username}/reset-password": {
     post: {
       tags: ["users"],
-      summary: "管理员重置用户密码（需 admin；会使该用户所有会话失效）",
+      summary: "重置用户密码（需 users:manage；会使该用户所有会话失效）",
       parameters: [usernamePath],
       requestBody: {
         required: true,
@@ -1712,7 +1705,7 @@ const [rbacGroups, rbacGroup] = rbacOperations({
   "/api/v1/users/{username}/logout": {
     post: {
       tags: ["users"],
-      summary: "强制下线用户所有设备（需 admin；踢掉全部会话并使已签发 token 立即失效）",
+      summary: "强制下线用户所有设备（需 users:manage；踢掉全部会话并使已签发 token 立即失效）",
       parameters: [usernamePath],
       responses: {
         "204": { description: "已强制下线" },
@@ -1726,7 +1719,7 @@ const [rbacGroups, rbacGroup] = rbacOperations({
   "/api/v1/users/{username}/sessions": {
     get: {
       tags: ["users"],
-      summary: "查看某用户的活跃会话（需 admin）",
+      summary: "查看某用户的活跃会话（需 users:manage）",
       parameters: [usernamePath],
       responses: {
         "200": {
@@ -1755,7 +1748,7 @@ const [rbacGroups, rbacGroup] = rbacOperations({
   "/api/v1/users/{username}/sessions/{sessionId}": {
     delete: {
       tags: ["users"],
-      summary: "下线某用户的某个会话（需 admin）",
+      summary: "下线某用户的某个会话（需 users:manage）",
       parameters: [
         usernamePath,
         { name: "sessionId", in: "path", required: true, schema: { type: "string" } },
@@ -1772,7 +1765,7 @@ const [rbacGroups, rbacGroup] = rbacOperations({
   "/api/v1/audit": {
     get: {
       tags: ["audit"],
-      summary: "查询审计日志（需 admin；filters: actor / action / from / to）",
+      summary: "查询审计日志（需 audit:read；filters: actor / action / from / to）",
       parameters: queryParameters(auditQuerySchema, {
         action: "逗号拼接的动作列表，如 user_create,user_delete（每项须属 AUDIT_ACTIONS）",
       }),
@@ -1801,7 +1794,8 @@ const [rbacGroups, rbacGroup] = rbacOperations({
   "/api/v1/notify/log": {
     get: {
       tags: ["notify"],
-      summary: "查询告警外发记录（需 admin；filters: deviceId / channelId / status / from / to）",
+      summary:
+        "查询消息外发记录（需 notify:read；filters: deviceId / channelId / status / from / to）",
       parameters: queryParameters(notifyLogQuerySchema),
       responses: {
         "200": {
@@ -1839,7 +1833,7 @@ const [rbacGroups, rbacGroup] = rbacOperations({
     ).put,
     get: {
       tags: ["notify"],
-      summary: "生效外发渠道（需 admin；不含端点 URL）",
+      summary: "生效外发渠道（需 notify:read；不含端点 URL）",
       responses: {
         "200": {
           description: "渠道视图数组",

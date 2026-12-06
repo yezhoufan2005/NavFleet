@@ -2,12 +2,9 @@
 /**
  * The search input — `UiInput type="search"` fixed at one shared width.
  *
- * Every filter bar had rolled its own `type="search"` box (消息 / 设备 / 审计 / 外发), each sized by
- * whatever sat around it, so they lined up at different widths down the page. This is that box
- * once, bounded `min-w-36`…`max-w-72` (9–18rem): it never collapses below a readable floor nor
- * grows past 18rem, so every search field reads within the same band. Native `type="search"` keeps
- * the `searchbox` role and the browser's clear button; `enter` is forwarded so a caller that
- * debounces can commit immediately on Enter.
+ * Shared 9–18rem width bounds keep search fields readable without letting neighbouring
+ * controls determine arbitrary widths. Native type=search supplies the searchbox role
+ * and browser clear button; forwarding Enter lets debounced callers commit immediately.
  */
 import UiInput from "@/components/ui/UiInput.vue";
 

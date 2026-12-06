@@ -1,26 +1,23 @@
 import { isRecord } from "./normalizeHelpers";
 
 /**
- * 设备当前任务的只读内容（车端上报，平台只展示、不下发）。
- *
- * `taskStatus` / `platformTaskStatus` 只是两个状态枚举，说不出「在干什么」。车端在帧里附带一个
- * `task` 对象时，平台把它原样归一成这里的形状：任务编号、类型、起止位置、当前第几步共几步、步骤名、
- * 开始时间。**只读红线不变**：这是遥测，平台不据此调度、也不回写任何东西。
- *
- * 帧里 `task: null` 表示「当前没有任务」（清空）；帧里没有 `task` 键表示「这一帧没说」，沿用上一帧。
+ * Read-only task telemetry: status enums alone do not describe what a device is doing.
+ * The reported `task` supplies its route, progress and start time for display only;
+ * the platform neither schedules tasks nor sends anything back to the device.
+ * An explicit `task: null` clears the task; an absent key inherits the previous frame.
  */
 export interface DeviceTask {
   id: string;
-  /** 任务类型，车端给的文字（如 巡检 / 搬运 / 充电）。 */
+  /** Device-supplied task type, for display only. */
   type: string;
-  /** 起点、终点（站位名）；没有的一端为 null。 */
+  /** Named endpoints; null when not reported. */
   from: string | null;
   to: string | null;
-  /** 第几步（从 1 起）与共几步；车端不报时为 null。 */
+  /** One-based current step and total; null when not reported. */
   step: number | null;
   steps: number | null;
   stepName: string;
-  /** 任务开始时间（ISO）；车端不报时为 null。 */
+  /** ISO start time; null when not reported. */
   startedAt: string | null;
 }
 
@@ -33,11 +30,9 @@ const positiveInt = (value: unknown): number | null => {
 };
 
 /**
- * 帧（snake_case）或已归一快照（camelCase）里的 `task` → `DeviceTask`。
- *
- * - 键不在：返回 `fallback`（沿用上一帧）。
- * - `null`、非对象、或没有任务编号：返回 null（当前无任务）。
- * - `toIso` 把车端时间转成平台时间（后端用帧的校正时钟；前端读快照时原样转 ISO）。
+ * Parse snake_case telemetry or a camelCase snapshot. An absent key inherits `fallback`;
+ * null, invalid objects and missing IDs clear the task. `toIso` lets the backend apply its
+ * corrected frame clock while the frontend converts snapshot timestamps directly.
  */
 export const parseDeviceTask = (
   raw: Record<string, unknown>,
@@ -65,11 +60,11 @@ export const parseDeviceTask = (
   };
 };
 
-/** 「取货位 P03 → 卸货位 D07」；只有一端时只写那一端，两端都没有为空串。 */
+/** Route such as 「取货位 P03 → 卸货位 D07」; one endpoint alone, or empty if neither exists. */
 export const formatTaskRoute = (task: DeviceTask): string =>
   task.from && task.to ? `${task.from} → ${task.to}` : (task.to ?? task.from ?? "");
 
-/** 「第 2 / 4 步 · 装货」；没有步数时只写步骤名。 */
+/** Progress such as 「第 2 / 4 步 · 装货」; only the step name when counts are absent. */
 export const formatTaskStep = (task: DeviceTask): string => {
   const count =
     task.step !== null && task.steps !== null ? `第 ${task.step} / ${task.steps} 步` : "";

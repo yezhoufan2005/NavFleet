@@ -72,7 +72,7 @@ trap cleanup INT TERM
 
 # Keep a dev process alive: run it, and if it exits while we are NOT shutting down, restart it
 # after a short pause. tsx watch / vite are long-running watchers — one healthy run never
-# returns — so this only re-enters on a crash (the "改完就退出、报 npm error、要手动重开" case).
+# returns, so the supervisor re-enters only after a process exit.
 # Two stop conditions keep it from looping when it should not: the sentinel (set by cleanup /
 # the subshell's own INT-TERM trap on Ctrl+C), and a liveness check on the main script — if the
 # script was hard-killed (kill -9, no cleanup), an orphaned loop would otherwise respawn forever.
@@ -86,7 +86,7 @@ supervise() {
     local code=$?
     [[ -f "$SHUTDOWN_FLAG" ]] && break
     kill -0 "$MAIN_PID" 2>/dev/null || break
-    # 3 = 拒绝运行（如演示车队补历史拒绝写入已有数据的库），重启也是同样的结果，不再重试。
+    # Code 3 means an explicit refusal; restarting would repeat it, so stop retrying.
     if [[ "$code" == "3" ]]; then
       echo "✖ [$label] 拒绝运行（原因见上方），不再自动重启。"
       break
@@ -121,10 +121,10 @@ MQTT_SUBSCRIBER_PASS="${MQTT_PASSWORD:-$(deploy_var MQTT_SUBSCRIBER_PASSWORD)}"
 MQTT_PUBLISHER_USER="${MQTT_PUBLISHER_USERNAME:-$(deploy_var MQTT_PUBLISHER_USERNAME)}"
 MQTT_PUBLISHER_PASS="${MQTT_PUBLISHER_PASSWORD:-$(deploy_var MQTT_PUBLISHER_PASSWORD)}"
 
-# --demo：报表 / 会话 / 审计都靠 Mongo 聚合与落库，而默认 dev 后端是内存态（无 Mongo），
-# 所以这里起一个**一次性 Mongo 容器**（只绑 127.0.0.1:27017）供 host 上的 tsx 后端连。
-# 前后端仍走 tsx/vite 热更新 —— 唯一的容器就是这台 Mongo。容器在 Ctrl+C 后保留，复跑
-# --demo 会复用它（数据留存）；要清空重来：docker rm -f navfleet-dev-mongo。
+# --demo provisions a reusable local Mongo container for historical reports and durable
+# accounts/sessions/audit while the backend and single frontend keep hot reload.
+# Without --demo the backend still reads its normal environment/local config; memory mode
+# applies only when Mongo is unavailable, not unconditionally. Ctrl+C preserves this container.
 ensure_dev_mongo() {
   command -v docker >/dev/null 2>&1 || { echo "✗ --demo 需要 docker"; exit 1; }
   docker info >/dev/null 2>&1 || { echo "✗ Docker 没在跑"; exit 1; }
@@ -159,15 +159,15 @@ ensure_deps backend
 ensure_deps "$FRONTEND_WORKSPACE"
 [[ "$DEMO_MODE" == "1" ]] && ensure_dev_mongo
 
-# 高德 Key 是 Vite 的构建期变量，且**按 workspace 各自一份**。少了它 GPS 面板会显示
-# 「未配置 Key」而其余功能正常 —— 这个提示曾被当成前端缺陷报上来一次，所以这里明说。
+# AMap settings belong to the single frontend workspace and are Vite build-time inputs.
+# Missing keys disable GPS tiles, not the other console functions.
 if [[ ! -f "$ROOT/$FRONTEND_WORKSPACE/.env" ]]; then
   echo "ℹ 未找到 $FRONTEND_WORKSPACE/.env —— GPS 面板会显示「未配置 Key」，其余功能不受影响。"
-  echo "  需要地图时在该文件里写 VITE_AMAP_KEY 与 VITE_AMAP_SECURITY_JS_CODE（两个 workspace 各自一份）。"
+  echo "  需要地图时在该文件里写 VITE_AMAP_KEY 与 VITE_AMAP_SECURITY_JS_CODE（只配置 frontend workspace）。"
 fi
 
-# 后端/前端启动各封装成函数，交给 supervise 守护：进程崩溃（报 npm error 退出）即自动
-# 重启，不必手动重跑脚本。健康运行时 tsx watch / vite 不会返回，所以 supervise 只在崩溃后重入。
+# Separate backend/frontend functions let supervise restart a failed watcher without
+# creating an extra frontend lifecycle; healthy tsx/vite watchers do not return.
 run_backend() {
   cd "$ROOT/backend" || return 1
   export PORT="$BACKEND_PORT" \
@@ -179,7 +179,7 @@ run_backend() {
     DEBUG_INGEST_ENABLED="true" \
     MQTT_USERNAME="$MQTT_SUBSCRIBER_USER" \
     MQTT_PASSWORD="$MQTT_SUBSCRIBER_PASS"
-  # --demo 才接 Mongo（内存态下报表/会话/审计无法落库聚合）；否则留空走内存回退。
+  # --demo overrides Mongo with the provisioned container; otherwise preserve normal config resolution.
   if [[ "$DEMO_MODE" == "1" ]]; then
     export MONGO_URI="$DEV_MONGO_URI"
   fi
@@ -195,7 +195,7 @@ echo "启动前端 —— ${FRONTEND_LABEL} (${FRONTEND_URL})…"
 supervise 前端 run_frontend &
 PIDS+=($!)
 
-# 等待后端健康检查通过（最多 ~30s）
+# Wait up to about 30s for liveness; this is not full dependency readiness.
 echo -n "等待后端就绪"
 backend_ready=0
 for _ in $(seq 1 60); do
@@ -209,20 +209,21 @@ else
   echo "⚠ 后端 30s 内没有通过健康检查，原因见上方后端日志；它在守护下会继续重试。"
 fi
 
-# --demo：后端起来后注入演示账号/角色/组 + 会话/审计（走 admin API，幂等）。
+# Seed demo accounts/roles/groups after liveness. Reruns also update contacts/state and add sessions/audit.
 if [[ "$DEMO_MODE" == "1" ]]; then
   echo "注入演示数据：用户/角色/组 + 会话/审计…"
   (cd "$ROOT/backend" && SEED_BASE_URL="http://127.0.0.1:${BACKEND_PORT}" \
     ADMIN_USERNAME="$ADMIN_USER" ADMIN_PASSWORD="$ADMIN_PASS" \
     npm run seed:demo) || echo "⚠ seed:demo 失败（可稍后手动重试）"
-  # 账号日期按演示历史对齐；历史还没补完时（首次起栈）先按「30 天前」对齐，下次启动再对一次。
+  # Align account dates to the story; before first catch-up, accounts uses its fallback anchor.
   (cd "$ROOT/backend" && MONGO_URI="$DEV_MONGO_URI" CONFIG_ROOT_PATH="../config-runtime" \
     npm run -s sim:accounts) || echo "⚠ 演示账号日期对齐失败（可稍后执行 npm run sim:accounts）"
 fi
 
-# 演示车队（backend/sim）：走真实 MQTT 链路，每车每秒一帧，状态记在 backend/.demo-sim/。
-# --demo 时先把历史补到「现在」（首次 7 天，之后只补停下期间的空档），再转实时上报；
-# 没有 Mongo 时只发实时。补历史期间后端已在跑，补完前的几分钟车辆可能短暂显示离线。
+# The simulator publishes through real MQTT and stores its checkpoint under backend/.demo-sim.
+# --demo catches up history (initially at most seven days) before live publishing.
+# Otherwise this function starts live only; it does not determine backend persistence mode.
+# The backend is already running during catch-up, unlike Compose's history-first startup.
 run_sim() {
   cd "$ROOT/backend" || return 1
   export CONFIG_ROOT_PATH="../config-runtime" \
@@ -234,8 +235,8 @@ run_sim() {
   fi
   npm run sim:live
 }
-# compose 演示栈的 sim 容器在跑时，它已经在用同一个发布者身份发车队：再起一个，两边会互相顶掉
-# 会话，后端交替收到两条时间线。
+# Avoid starting another simulator when Compose already runs one. The fixed MQTT client id
+# makes a taken-over publisher permanently stand down rather than alternate timelines.
 compose_sim_running() {
   command -v docker >/dev/null 2>&1 &&
     [[ -n "$(docker ps -q --filter label=com.docker.compose.service=sim 2>/dev/null)" ]]

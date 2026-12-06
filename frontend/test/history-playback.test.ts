@@ -5,13 +5,9 @@ import { PLAYBACK_SPEEDS, delayFor, useHistoryPlayback } from "@/composables/use
 import type { HistorySample, TrailPoint } from "@/composables/useHistoryPlayback";
 
 /**
- * Playback, and mostly the trail — because the trail is where the previous console's one confirmed
- * frontend performance defect was: the whole prefix re-extracted on every tick, with a
- * fresh object literal each time, against a 5000-sample ceiling.
- *
- * The performance tests count **how many times `poseOf` is called** rather than timing
- * anything. A duration assertion on a shared CI runner measures the runner; a call
- * count measures the algorithm, which is what actually changed.
+ * Playback cursor and incremental trail. Pose extraction is once per track, not once
+ * per growing prefix on every tick. Call counts measure that algorithmic invariant
+ * without introducing CI-runner timing noise.
  */
 enableAutoUnmount(afterEach);
 
@@ -180,8 +176,8 @@ describe("the trail", () => {
 
 describe("the work it does", () => {
   it("extracts each sample's pose once per track, not once per tick", async () => {
-    // FIXED: the previous console re-extracted the whole prefix every tick. Playing 200 samples
-    // meant ~20,000 extractions; against the endpoint's 5000 ceiling, ~12.5 million.
+    // Re-extracting each growing prefix makes playback quadratic; extraction must stay
+    // bounded by the track length even after every timer step.
     const { api } = mountPlayback();
     const length = 200;
     api.setSamples(track(length));

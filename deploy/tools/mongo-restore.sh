@@ -1,11 +1,8 @@
 #!/usr/bin/env bash
-# NavFleet MongoDB 恢复脚本
-# 通过 docker compose 在 mongo 容器内运行 mongorestore，从 gzip 归档恢复整库。
-# ⚠ 破坏性：使用 --drop 会先删除同名集合再导入，请务必确认目标环境。
-# 用法:
-#   deploy/tools/mongo-restore.sh <归档路径> [--yes]
-# 环境变量同 mongo-backup.sh（MONGO_INITDB_ROOT_USERNAME/PASSWORD、MONGO_DB_NAME、COMPOSE、
-# NAVFLEET_PROJECT）。
+# Restore the selected Mongo archive through an existing Compose service.
+# Destructive: --drop replaces matching archived collections. Confirm project/database first.
+# Usage: deploy/tools/mongo-restore.sh <archive> [--yes]
+# Uses the same private environment and project selection as mongo-backup.sh.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -44,7 +41,8 @@ if [[ "$CONFIRM" != "--yes" ]]; then
   fi
 fi
 
-# --nsInclude 限定只恢复目标库；--drop 覆盖既有集合。密码经 env 传入容器。
+# nsInclude limits the target namespace; drop replaces matching collections. Credentials
+# enter through container environment, but remain observable by privileged operators.
 $COMPOSE -f "$COMPOSE_FILE" exec -T \
   -e MONGO_PASS="$MONGO_PASS" \
   mongo sh -c \

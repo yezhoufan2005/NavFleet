@@ -1,7 +1,6 @@
 <script setup lang="ts">
 /**
- * 定时报表 — the scheduled-report editor (admin, ; a tab of the 报表 section since ),
- * the console face of `reports.json`.
+ * Scheduled reports (`reports.json`), gated by `reports:write` within the reports section.
  *
  * A schedule mails a periodic report (24h / 7d / 30d look-back) at a wall-clock time — every day,
  * or one weekday a week — to inline recipients and/or notify.json recipient groups. The list is
@@ -10,7 +9,7 @@
  * is the authority (`parseReportsConfig` re-validates); a refused write comes back as
  * `invalid_reports` and is mapped to a sentence.
  *
- * 只读红线：choosing when a report is mailed is deployment-domain config, not vehicle command
+ * Read-only boundary: choosing when a report is mailed is deployment-domain config, not vehicle command
  * dispatch. SMTP secrets never enter this page — a schedule records only the *name* of the env var
  * holding its connection string (`smtpEnv`) — so the whole-file write persists no credential.
  */

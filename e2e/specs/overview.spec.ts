@@ -2,12 +2,8 @@ import { expect, signIn, test } from "../support/fixtures";
 import { CONFIGURED_FORMATION_COUNT, SEEDED_ALERTING, SEEDED_DEVICES } from "../support/seed";
 
 /**
- * 总览, the landing page — and the one page in the new IA with no the previous console counterpart,
- * so there is nothing to compare it against and everything to state outright.
- *
- * What only a browser can answer here: that signing in actually *lands* on this page,
- * that the counts reflect a real backend's real snapshot rather than a fixture, and
- * that the links reach the pages they claim to.
+ * The landing page must show the backend's seeded snapshot counts and usable
+ * links, not just render a heading or a local fixture.
  */
 test.describe("console overview", () => {
   test.beforeEach(async ({ page }) => {
