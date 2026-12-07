@@ -195,7 +195,7 @@ services:
   # internal 8081 listener mounted below — not the edge port, so connection counts
   # are never exposed to the host.
   nginx-exporter:
-    image: nginx/nginx-prometheus-exporter:1.5.0
+    image: nginx/nginx-prometheus-exporter:1.5.3
     command:
       - --nginx.scrape-uri=http://nginx:8081/stub_status
     networks:
