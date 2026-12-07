@@ -21,9 +21,9 @@
     "@navfleet/shared": "*",
     "echarts": "^6.0.0",
     "pinia": "^4.1.0",
-    "reka-ui": "^2.11.0",
-    "vue": "^3.5.46",
-    "vue-router": "^5.5.3"
+    "reka-ui": "^2.12.0",
+    "vue": "^3.5.47",
+    "vue-router": "^5.6.1"
   },
   "devDependencies": {
     "@eslint/js": "*",
