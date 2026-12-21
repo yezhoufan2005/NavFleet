@@ -16,7 +16,7 @@ services:
       - monitoring
 
   prometheus:
-    image: prom/prometheus:v3.16.0
+    image: prom/prometheus:v3.17.0
     # Scrapes backend:3000/metrics from inside the network, which is exactly why
     # the edge nginx does not route /metrics at all.
     command:
@@ -89,7 +89,7 @@ services:
     restart: unless-stopped
 
   grafana:
-    image: grafana/grafana:13.3.2
+    image: grafana/grafana:13.4.0
     depends_on:
       - prometheus
     environment:
@@ -136,7 +136,7 @@ services:
   # for a container healthcheck would only add a flakier second answer.
 
   mongodb-exporter:
-    image: percona/mongodb_exporter:0.55.0
+    image: percona/mongodb_exporter:0.56.0
     # URI (with the root credential) via env, not a --mongodb.uri flag, so the
     # password stays out of the command baked into `docker inspect` — same posture
     # as the backend's MONGO_URI and the mongo healthcheck's $$-expansion.
@@ -195,7 +195,7 @@ services:
   # internal 8081 listener mounted below — not the edge port, so connection counts
   # are never exposed to the host.
   nginx-exporter:
-    image: nginx/nginx-prometheus-exporter:1.5.0
+    image: nginx/nginx-prometheus-exporter:1.5.4
     command:
       - --nginx.scrape-uri=http://nginx:8081/stub_status
     networks:
