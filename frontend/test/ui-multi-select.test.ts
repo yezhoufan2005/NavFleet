@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { mount } from "@vue/test-utils";
 import UiMultiSelect from "@/components/ui/UiMultiSelect.vue";
 
@@ -40,11 +40,11 @@ describe("UiMultiSelect", () => {
     });
     await wrapper.find("button").trigger("click"); // open the popover
 
-    const item = document.body.querySelector<HTMLElement>(
-      "button[role='checkbox'][aria-checked='false']",
-    );
-    expect(item).toBeTruthy();
-    item!.click();
+    const findItem = () =>
+      document.body.querySelector<HTMLElement>("button[role='checkbox'][aria-checked='false']");
+    // Reka loads the popover content through an async component; wait until it mounts.
+    await vi.waitFor(() => expect(findItem()).toBeTruthy());
+    findItem()!.click();
 
     // Added "a" to the existing "c"; emitted in options order (a before c).
     const emitted = wrapper.emitted("update:modelValue");
