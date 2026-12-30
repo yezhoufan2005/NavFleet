@@ -100,6 +100,10 @@ const mouseAt = (clientX: number, clientY: number): MouseEvent =>
 beforeEach(() => {
   __resetSceneViewCache();
   sessionStorage.clear();
+  // jsdom only accepts the mouse pointer id in pointer capture; the pinch test uses a
+  // second finger id, which a real browser accepts, so the capture calls are stubbed.
+  vi.spyOn(Element.prototype, "setPointerCapture").mockImplementation(() => undefined);
+  vi.spyOn(Element.prototype, "releasePointerCapture").mockImplementation(() => undefined);
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({
     ...PANEL,
     top: 0,
