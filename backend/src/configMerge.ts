@@ -55,11 +55,11 @@ const canonical = (value: unknown): string | undefined => {
   if (value === undefined) return undefined;
   const sort = (input: unknown): unknown => {
     if (Array.isArray(input)) return input.map(sort);
-    if (input && typeof input === "object") {
+    if (isRecord(input)) {
       return Object.fromEntries(
-        Object.keys(input as Record<string, unknown>)
+        Object.keys(input)
           .sort()
-          .map((key) => [key, sort((input as Record<string, unknown>)[key])]),
+          .map((key) => [key, sort(input[key])]),
       );
     }
     return input;

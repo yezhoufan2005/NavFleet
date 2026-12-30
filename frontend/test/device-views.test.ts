@@ -349,11 +349,13 @@ describe("what else the scene map draws", () => {
     await flushPromises();
     expect(zoom()).not.toBe(before);
 
-    svg.dispatchEvent(new MouseEvent("pointerdown", { button: 0, clientX: 100, clientY: 100 }));
+    svg.dispatchEvent(
+      new PointerEvent("pointerdown", { pointerId: 1, button: 0, clientX: 100, clientY: 100 }),
+    );
     await flushPromises();
     expect(wrapper.find("svg").classes()).toContain("cursor-grabbing");
 
-    svg.dispatchEvent(new MouseEvent("pointerup", { clientX: 100, clientY: 100 }));
+    svg.dispatchEvent(new PointerEvent("pointerup", { pointerId: 1, clientX: 100, clientY: 100 }));
     await flushPromises();
     expect(wrapper.find("svg").classes()).toContain("cursor-grab");
   });
